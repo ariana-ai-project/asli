@@ -82,7 +82,7 @@
 
 | قابلیت | عنوان | مسیر | تست |
 |---|---|---|---|
-| [expert.comm](../features/expert.comm.md) | جدول کمیسیون | 5 | 11 |
+| [expert.comm](../features/expert.comm.md) | جدول کمیسیون | 5 | 12 |
 | [expert.letter](../features/expert.letter.md) | نامهٔ کمیسیون | 8 | 6 |
 
 ## گام 9 — تأیید کمیسیون و خاتمه

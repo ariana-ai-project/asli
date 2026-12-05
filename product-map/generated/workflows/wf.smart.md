@@ -74,7 +74,7 @@
 
 | قابلیت | عنوان | مسیر | تست |
 |---|---|---|---|
-| [expert.comm](../features/expert.comm.md) | جدول کمیسیون | 5 | 11 |
+| [expert.comm](../features/expert.comm.md) | جدول کمیسیون | 5 | 12 |
 | [support.dl](../features/support.dl.md) | 📥 تحویل‌های هوشمند | 3 | 2 |
 | [support.cm](../features/support.cm.md) | تأیید کمیسیون | 4 | 3 |
 

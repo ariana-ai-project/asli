@@ -24,7 +24,7 @@
     - ✉️ قالب پیام → [expert.msgtpl](features/expert.msgtpl.md) — 4 مسیر، 2 تست
   - جستجوی هوشمند `smart` → [expert.smart](features/expert.smart.md) — 2 مسیر، 3 تست | کد: expert.js › dcBlock، expert.js › vSmart
   - استعلامات `quotes` → [expert.quotes](features/expert.quotes.md) — 10 مسیر، 12 تست | کد: expert.js › ro، expert.js › vGuard
-  - جدول کمیسیون `comm` → [expert.comm](features/expert.comm.md) — 5 مسیر، 11 تست | کد: expert.js › vComm
+  - جدول کمیسیون `comm` → [expert.comm](features/expert.comm.md) — 5 مسیر، 12 تست | کد: expert.js › vComm
     - 📨 فراخوان پیش‌فاکتور رسمی و 📦 بستهٔ کمیسیون → [expert.finalcall](features/expert.finalcall.md) — 7 مسیر، 2 تست | کد: expert.js › vFinalCall
   - نامهٔ کمیسیون `letter` → [expert.letter](features/expert.letter.md) — 8 مسیر، 6 تست | کد: expert.js › vLetterIntro، expert.js › vLetterAsk، expert.js › vLetterDone، expert.js › st
 - تیم کارشناسی `team` → [expert.team](features/expert.team.md) — 3 مسیر، 2 تست | کد: expert.js › vTeam

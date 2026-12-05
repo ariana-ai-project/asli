@@ -12,6 +12,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { proformaData, termRows, renderProformaDoc, proformaHtml } from "../../../worker/pfdoc.js";
 import { unzip } from "../../../worker/docx.js";
+import { commissionSheet } from "../../../worker/sheets.js";
 import { inflateRawSync } from "node:zlib";
 
 import { sqliteD1 } from "./run.mjs";
@@ -60,6 +61,23 @@ test("پیش‌فاکتور تولیدی: فایل Word و پیش‌نمایش �
   assert.match(html, /pf-miss/);
   assert.match(html, /شرایط تسویه<\/th><td>— لازم است/);
   assert.match(html, /<b>۲,۰۵۰,۰۰۰,۰۰۰<\/b>/, "قیمت‌ها درشت و با رقم فارسی");
+});
+
+test("مالیات اقلام مختلط مستقل از ترتیب، برای قیمت نقد، اعتبار و فرمول اکسل", () => {
+  const rows = ["دارد", "ندارد"].map((vat, i) => ({
+    item_id: i + 1, supplier_name: "الف", qty: 2, price: 50000, prices: { c1: 60000 }, vat, saved: 1, final: 1,
+  }));
+  for (const quotes of [rows, rows.slice().reverse()]) {
+    const d = proformaData({ lines: quotes, terms: { vat: quotes[0].vat } });
+    assert.deepEqual([d.sum, d.vat, d.grand], [200000, 10000, 210000]);
+    assert.deepEqual(d.credit[0], { m: 1, sum: 240000, vat: 12000, grand: 252000 });
+    const sheet = commissionSheet({ items: [{ id: 1 }, { id: 2 }], quotes });
+    const tax = [...sheet.cells.values()].find((c) => c.f?.includes("SUMIF("));
+    assert.equal(tax.v, 10000);
+    assert.match(tax.f, /ارزش افزوده دارد\*/);
+  }
+  const rounded = proformaData({ lines: [5, 5].map((price) => ({ price, qty: 1, vat: "دارد" })) });
+  assert.equal(rounded.vat, 1);
 });
 
 /* ---------- مسیرِ خاموشِ «خوانش هوشمند» روی SQLite واقعی ---------- */
@@ -259,6 +277,12 @@ test("شرایط و پیش‌نمایش: اعتبار پیش‌فاکتور اج
 
 test("ارسال ← «تأیید» همان تأیید نهایی با مقدارهای خودِ تأمین‌کننده و Word تولیدی در پیش‌فاکتورها", { skip: SKIP }, async () => {
   const H = { "X-SP-Session": S.sess };
+  for (const [id, vat] of [[S.l11, "دارد"], [S.l12, "ندارد"]]) {
+    assert.equal((await call(`/sp/line/${id}`, { method: "PUT", headers: H, body: { terms: { vat } } })).status, 200);
+  }
+  assert.equal((await call(`/sp/thread/${S.th}/terms`, { headers: H, body: { vat: "" } })).status, 200);
+  const preview = await call(`/sp/thread/${S.th}/preview`, { headers: H, body: {} });
+  assert.match(preview.data.html, /۹۷۵,۰۰۰/);
   for (const id of [S.l11, S.l12]) assert.equal((await call(`/sp/line/${id}/ready`, { headers: H, body: { on: true } })).status, 200);
   const sub = await call(`/sp/thread/${S.th}/submit`, { headers: H, body: {} });
   assert.equal(sub.status, 200, JSON.stringify(sub.data));
@@ -276,10 +300,14 @@ test("ارسال ← «تأیید» همان تأیید نهایی با مقدا
   assert.equal(doc.status, 200);
   assert.match(doc.type, /wordprocessingml/);
   assert.match(await docXml(doc.buf), /آهن‌آلات الف/);
+  for (const output of [html.data.html, await docXml(doc.buf)]) {
+    for (const amount of ["۹۰۰,۰۰۰", "۷۵,۰۰۰", "۹۷۵,۰۰۰"]) assert.ok(output.includes(amount));
+  }
   /* کارشناس: «آماده برای تأیید نهایی» از خودِ مقدارها، بی جدول تطابق */
   const xb = (await call(`/sp/thread/${S.th}`, { headers: EX })).data;
   assert.equal(xb.pf_read, false);
   const b = xb.bundles.find((x) => x.id === S.b);
+  assert.deepEqual(b.totals, { sum: 900000, vat: 75000, grand: 975000 });
   assert.deepEqual([b.state, b.ready, b.problems, b.gen], ["pending", true, [], true]);
   const n = calls.length;
   const fin = await call(`/sp/x/bundle/${S.b}/decide`, { headers: EX, body: { action: "approve" } });
@@ -289,6 +317,7 @@ test("ارسال ← «تأیید» همان تأیید نهایی با مقدا
   assert.equal(fin.data.gen, true, "صفحهٔ مکاتبات می‌داند Word تولیدی نشست");
   const q = (item) => DB.raw.prepare("SELECT * FROM quotes WHERE assignment_id=1 AND item_id=? AND supplier_name='آهن‌آلات الف'").get(item);
   const q11 = q(11), q12 = q(12);
+  assert.equal(q12.vat, "ندارد");
   assert.deepEqual([q11.qty, q11.unit, q11.price, q11.dtime, q11.pay, q11.invoice, q11.vat, q11.valid_days, q11.saved, q11.final, q11.origin],
     [60, "عدد", 12500, "1405/08/01", "نقدی", "رسمی", "دارد", "7", 1, 1, "supplier"]);
   assert.equal(q11.spec, "نوع قلم: پیچ، عنوان پیشنهادی: پیچ آلن M8 استیل، اندازه: M8، جنس: استیل، برند: البرز، وزن: 5 کیلوگرم، توضیح تأمین‌کننده: تحویل از انبار تهران",

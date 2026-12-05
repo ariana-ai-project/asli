@@ -24,7 +24,7 @@ const qtyTxt = (n) => (n == null || n === "" ? "" : Number(n).toLocaleString("en
 /* A4 عمودی با حاشیهٔ ۱٫۵ سانتی‌متر */
 const PAGE_W = 11906, PAGE_H = 16838, MARGIN = 850, USABLE = PAGE_W - 2 * MARGIN;
 const HEAD_SHD = "D9D9D9";
-export const PF_COLUMNS = [["ردیف", 0.06], ["شرح کالا و مشخصات", 0.42], ["مقدار", 0.1], ["واحد", 0.09], ["قیمت واحد (ریال)", 0.15], ["مبلغ کل (ریال)", 0.18]];
+export const PF_COLUMNS = [["ردیف", 0.06], ["شرح کالا و مشخصات", 0.42], ["مقدار", 0.1], ["واحد", 0.09], ["قیمت واحد خالص (ریال)", 0.15], ["مبلغ خالص (ریال)", 0.18]];
 
 /** شرحِ هر ردیف: عنوان، بعد لایه‌ها («قطر: ۱۲ میلی‌متر · جنس: آهنی») و لایه‌های افزودهٔ تأمین‌کننده، و توضیحِ همان قلم */
 const layerLine = (l) => [...(l.layers || []), ...(l.extras || [])].filter((x) => x && x.k && String(x.v || "").trim()).map((x) => `${x.k}: ${x.v}${x.u ? ` ${x.u}` : ""}`).join(" · ");
@@ -34,20 +34,36 @@ const layerLine = (l) => [...(l.layers || []), ...(l.extras || [])].filter((x) =
  * خروجی: همان، با جمع‌ها — یک‌جا تا Word و HTML یک عدد بگویند.
  */
 export function proformaData(d) {
-  const lines = (d.lines || []).map((l, i) => {
+  const t = { ...d.terms };
+  const lines = (d.lines || []).filter((l) => !l.unavailable).map((l, i) => {
     const qty = l.qty == null || l.qty === "" ? null : Number(l.qty), price = l.price == null || l.price === "" ? null : Number(l.price);
-    return { ...l, row: i + 1, qty, price, total: qty != null && price != null ? qty * price : null, desc: layerLine(l), ptxt: pricesLine(l.prices) };
+    return { ...l, row: i + 1, qty, price, vat: l.vat ?? t.vat, total: qty != null && price != null ? Math.round(qty * price) : null, desc: layerLine(l), ptxt: pricesLine(l.prices) };
   });
-  const sum = lines.reduce((a, l) => a + (l.total || 0), 0);
-  const t = d.terms || {};
-  const vat = t.vat === "دارد" ? Math.round(sum * VAT_RATE) : 0;
+  const statuses = new Set(lines.map((l) => l.vat));
+  t.vat = statuses.size > 1 ? "طبق شرایط هر قلم" : lines[0]?.vat;
+  const totals = (amount) => {
+    let sum = 0, taxable = 0;
+    for (const l of lines) {
+      const net = amount(l);
+      sum += net;
+      if (l.vat === "دارد") taxable += net;
+    }
+    const vat = Math.round(taxable * VAT_RATE);
+    return { sum, vat, grand: sum + vat };
+  };
   /* «قیمتِ نقدی و اعتباری»: جمعِ هر ماهِ اعتباری فقط وقتی که همهٔ ردیف‌ها همان قیمت را دارند — نیمه‌کاره گمراه می‌کند */
   const credit = CREDIT_M.map((m) => {
     if (!lines.length || !lines.every((l) => l.qty != null && Number(l.prices && l.prices[`c${m}`]) > 0)) return null;
-    const s = lines.reduce((a, l) => a + l.qty * Number(l.prices[`c${m}`]), 0);
-    return { m, sum: s, grand: s + (t.vat === "دارد" ? Math.round(s * VAT_RATE) : 0) };
+    return { m, ...totals((l) => Math.round(l.qty * Number(l.prices[`c${m}`]))) };
   }).filter(Boolean);
-  return { ...d, lines, sum, vat, grand: sum + vat, terms: t, credit };
+  return { ...d, lines, ...totals((l) => l.total || 0), terms: t, credit };
+}
+
+function summaryRows(dt) {
+  const tax = `ارزش افزوده (${Math.round(VAT_RATE * 100)}٪)`;
+  return [["جمع (بی ارزش افزوده)", dt.sum], [tax, dt.vat], ["جمع کل", dt.grand],
+    ...dt.credit.flatMap((c) => [[`اعتباری ${c.m} ماهه (بی ارزش افزوده)`, c.sum],
+      [tax, c.vat], [`جمع کل با قیمتِ اعتباری ${c.m} ماهه`, c.grand]])];
 }
 
 /* ردیف‌های قیمتِ نقد و اعتباری (sp_lines.prices_json): «نقد: ۵۲۰,۰۰۰ · اعتباری ۱ ماهه: ۵۳۵,۶۰۰ (۳٪+)» */
@@ -129,8 +145,7 @@ export function proformaDocumentXml(dt) {
   ], { cantSplit: true }));
   const span = g.slice(0, 5).reduce((a, b) => a + b, 0);
   const sumRow = (label, v, bold) => tr([tc(label, { w: span, span: 5, align: "left", bold, size: 18 }), C(5, money(v), { bold })], { cantSplit: true });
-  const items = tbl(g, [hrow, ...rows, sumRow("جمع (بی ارزش افزوده)", dt.sum, true), ...(dt.vat ? [sumRow(`ارزش افزوده (${Math.round(VAT_RATE * 100)}٪)`, dt.vat)] : []), sumRow("جمع کل", dt.grand, true),
-    ...(dt.credit || []).map((c) => sumRow(`جمع کل با قیمتِ اعتباری ${c.m} ماهه`, c.grand))],
+  const items = tbl(g, [hrow, ...rows, ...summaryRows(dt).map(([label, value]) => sumRow(label, value, true))],
     { top: 8, left: 8, bottom: 8, right: 8, insideH: 4, insideV: 4 });
   const tg = split(USABLE, [0.3]);
   const terms = termRows(dt.terms);
@@ -191,10 +206,7 @@ export function proformaHtml(d, { missing = [] } = {}) {
     <table class="pf-items"><thead><tr>${PF_COLUMNS.map(([t]) => `<th>${t}</th>`).join("")}</tr></thead><tbody>
     ${dt.lines.map((l) => `<tr><td>${faD(l.row)}</td><td class="rt"><b>${txt(l.title)}</b>${l.desc ? `<div class="pf-desc">${txt(l.desc)}</div>` : ""}${l.ptxt ? `<div class="pf-desc"><b>${txt(l.ptxt)}</b></div>` : ""}${l.note ? `<div class="pf-desc">توضیح: ${txt(l.note)}</div>` : ""}</td>
       <td${lack(`qty:${l.no}`)}>${faD(qtyTxt(l.qty))}</td><td>${txt(l.unit)}</td><td class="pf-num${miss.has(`price:${l.no}`) ? " pf-miss" : ""}"><b>${faD(money(l.price))}</b></td><td class="pf-num"><b>${faD(money(l.total))}</b></td></tr>`).join("")}
-    <tr class="pf-sum"><td colspan="5">جمع (بی ارزش افزوده)</td><td class="pf-num"><b>${faD(money(dt.sum))}</b></td></tr>
-    ${dt.vat ? `<tr class="pf-sum"><td colspan="5">ارزش افزوده (${faD(Math.round(VAT_RATE * 100))}٪)</td><td class="pf-num">${faD(money(dt.vat))}</td></tr>` : ""}
-    <tr class="pf-sum"><td colspan="5">جمع کل</td><td class="pf-num"><b>${faD(money(dt.grand))}</b></td></tr>
-    ${(dt.credit || []).map((c) => `<tr class="pf-sum"><td colspan="5">جمع کل با قیمتِ اعتباری ${faD(c.m)} ماهه</td><td class="pf-num">${faD(money(c.grand))}</td></tr>`).join("")}</tbody></table>
+    ${summaryRows(dt).map(([label, value]) => `<tr class="pf-sum"><td colspan="5">${txt(label)}</td><td class="pf-num"><b>${faD(money(value))}</b></td></tr>`).join("")}</tbody></table>
     ${terms.length || miss.size ? `<div class="pf-h2">شرایط</div><table class="pf-terms"><tbody>${terms.map(([k, v]) => `<tr><th>${k}</th><td>${txt(v)}</td></tr>`).join("")}
       ${[["valid_days", "اعتبار پیش‌فاکتور"], ["dtime", "زمان تحویل"], ["pay", "شرایط تسویه"], ["invoice", "نوع فاکتور"], ["vat", "ارزش افزوده"]].filter(([k]) => missingField(k)).map(([, l]) => `<tr class="pf-miss"><th>${l}</th><td>— لازم است</td></tr>`).join("")}</tbody></table>` : ""}
     ${dt.comment ? `<div class="pf-cmt">توضیحات فروشنده: ${txt(dt.comment)}</div>` : ""}

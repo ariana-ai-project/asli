@@ -609,13 +609,16 @@
   }
   function bundleCard(b, byId) {
     const ls = b.line_ids.map((id) => byId.get(id)).filter(Boolean);
-    const sum = ls.reduce((s, l) => s + (l.total || 0), 0);
+    const totals = b.totals || {};
+    const vatOf = (l) => (b.line_terms?.[l.id] || l.terms || b.terms || {}).vat;
     let h = `<div class="sp-bundle" data-b="${b.id}"><header><b>بستهٔ ${fa(b.id)}</b><span class="sp-st ${b.state}">${esc(b.state_fa)}</span><span class="sp-muted">${when(b.created_at)}</span></header>
-      <div class="sp-scroll"><table class="sp-table"><thead><tr><th class="t">قلم</th><th>مقدار</th><th>قیمت واحد (ریال)</th><th>قیمت کل (ریال)</th></tr></thead><tbody>
+      <div class="sp-scroll"><table class="sp-table"><thead><tr><th class="t">قلم</th><th>مقدار</th><th>قیمت واحد خالص (ریال)</th><th>ارزش افزوده</th><th>مبلغ خالص (ریال)</th></tr></thead><tbody>
       ${ls.map((l) => `<tr><td class="t">${code(l)}${esc(l.title)}${lineMore(l)}${fileLinks(l.id) ? `<div>${fileLinks(l.id)}</div>` : ""}</td>
-        <td>${qty(l.qty)} ${esc(l.unit || "")}</td><td><b>${money(l.price)}</b></td><td><b>${money(l.total)}</b></td></tr>`).join("")}
-      </tbody><tfoot><tr><td class="t">جمع</td><td></td><td></td><td>${money(sum)}</td></tr></tfoot></table></div>`;
-    if (termsLine(b.terms)) h += `<div class="sp-muted" style="margin-top:4px">🧾 شرایط اعلامی: ${esc(termsLine(b.terms))}</div>`;
+        ${l.unavailable ? '<td colspan="4">تأمین نمی‌کند</td>' : `<td>${qty(l.qty)} ${esc(l.unit || "")}</td><td>${money(l.price)}</td><td>${esc(vatOf(l) || "—")}</td><td><b>${money(l.total)}</b></td>`}</tr>`).join("")}
+      </tbody><tfoot>${[["بدون ارزش افزوده", totals.sum], ["مالیات ۱۰٪", totals.vat], ["جمع نهایی", totals.grand]].map(([label, value]) =>
+        `<tr><td class="t" colspan="4">${label} (ریال)</td><td>${money(value)}</td></tr>`).join("")}</tfoot></table></div>`;
+    const common = termsLine({ ...b.terms, vat: null });
+    if (common) h += `<div class="sp-muted" style="margin-top:4px">🧾 شرایط اعلامی: ${esc(common)}</div>`;
     if (b.comment) h += `<div class="sp-comment">${esc(b.comment)}</div>`;
     if (!S.pfRead) return h + genActs(b) + `</div>`;
     if (b.pf) h += `<div class="sp-row" style="margin-top:6px">📄 پیش‌فاکتور: <b>${esc(b.pf.name || "")}</b><button class="tp-btn xs" data-pf="${b.id}">👁 دیدن</button></div>`;

@@ -944,6 +944,7 @@
     "backend/tamin-poshtibani/tests/final-call.test.mjs",
     "backend/tamin-poshtibani/tests/item-models.test.mjs",
     "backend/tamin-poshtibani/tests/multiprice.test.mjs",
+    "backend/tamin-poshtibani/tests/phase4.test.mjs",
     "backend/tamin-poshtibani/tests/review-fixes.test.mjs",
     "backend/tamin-poshtibani/tests/support.test.mjs"
    ],
@@ -14798,6 +14799,7 @@
     "doc.office",
     "engine.ai",
     "expert.ai",
+    "expert.comm",
     "login.supplier",
     "login.support",
     "sup.panel",
@@ -14810,6 +14812,7 @@
     "worker/api.js",
     "worker/docx.js",
     "worker/pfdoc.js",
+    "worker/sheets.js",
     "worker/sp-core.js"
    ]
   },

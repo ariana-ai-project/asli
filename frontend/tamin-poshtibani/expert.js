@@ -27,7 +27,7 @@
   /* فیلدهای استعلام: [کلید, عنوان, عرض, نوع, اختیاری؟]
      اجباری: واحد، مقدار، قیمت واحد، زمان تحویل، شرایط تسویه، نوع فاکتور (پیش‌فرض غیررسمی؛ با خواندن پیش‌فاکتور، رسمی).
      اختیاری: مشخصات فنی، اعتبار، روش حمل، محل معامله، محل تحویل — خالی بودنشان مانع ثبت موقت نیست. */
-  const QF = [["spec", "جنس / مشخصات فنی", 170, "", true], ["unit", "واحد", 70], ["qty", "مقدار", 80, "num"], ["price", "قیمت واحد (ریال)", 130, "num"],
+  const QF = [["spec", "جنس / مشخصات فنی", 170, "", true], ["unit", "واحد", 70], ["qty", "مقدار", 80, "num"], ["price", "قیمت واحد خالص (ریال)", 130, "num"],
               ["dtime", "زمان تحویل", 116, "date"], ["valid_days", "اعتبار پیش‌فاکتور (روز)", 100, "num", true], ["ship", "روش حمل", 130, "", true]];
   const OPTL = ' <span class="dim" style="font-weight:400;font-size:.75rem">(اختیاری)</span>';
   const LBL = { spec: "جنس / مشخصات فنی", unit: "واحد", qty: "مقدار", price: "قیمت واحد", dtime: "زمان تحویل", valid_days: "اعتبار پیش‌فاکتور", ship: "روش حمل",
@@ -2771,6 +2771,13 @@
       ...[1, 2].map((m) => (Number(p[`c${m}`]) > 0 ? `💳 ${M(m)} ماهه ${M(Number(p[`c${m}`]))}${p[`r${m}`] != null && Number.isFinite(Number(p[`r${m}`])) ? ` (+${M(Number(p[`r${m}`]))}٪)` : ""}` : null))].filter(Boolean);
     return rows.length ? `<div class="qpr" title="قیمتِ واحدِ هر شیوهٔ پرداخت (ریال، بی ارزش افزوده)">${rows.map((x) => `<span>${x}</span>`).join("")}</div>` : "";
   }
+  function quoteAmounts(qty, price, vat) {
+    if (!(qty > 0 && price > 0)) return ["—", "—", "—"];
+    const net = Math.round(qty * price);
+    if (!VATS.includes(vat)) return [M(net), "—", "—"];
+    const tax = vat === "دارد" ? Math.round(net * VAT_RATE) : 0;
+    return [M(net), M(tax), M(net + tax)];
+  }
   function vQuotes() {
     const r = S.d.request, its = items(), Q = S.d.quotes;
     const itemTitle = (id) => { const x = its.find((i) => i.id === id); return x ? x.title : ""; };
@@ -2782,13 +2789,14 @@
         <span class="dim" style="font-size:.85rem">${TP.ui.info("expert.quotes", "راهنمای استعلامات")}</span></div>
       ${Q.length ? `<div class="qsrc-legend" aria-label="منبعِ خانه‌ها"><span><i class="qsrc s-manual">✋</i> دستی</span><span><i class="qsrc s-bundle_ai">🤖</i> بستهٔ مذاکرهٔ هوشمند</span><span><i class="qsrc s-bundle">📦</i> بستهٔ پنلِ تأمین‌کننده</span><span><i class="qsrc s-pf">📄</i> خوانشِ پیش‌فاکتور</span><span><i class="qsrc s-pf_off">🧾</i> پیش‌فاکتورِ رسمی</span><span><i class="qsrc s-tender">🏷</i> مناقصه</span><span><i class="qsrc s-company">🏢</i> شرطِ شرکت</span></div>
         <div class="tp-scroll" data-keep-scroll style="max-height:56vh"><table class="tp-table q"><thead><tr>
-        <th${manualA() ? ' title="اختیاری: بی تیک، همهٔ «ثبت موقت»ها به جدول کمیسیون می‌روند؛ اگر برای مدلی تیک بزنید، فقط تیک‌خورده‌های همان مدل"' : ""}>تأیید نهایی${manualA() ? OPTL : ""}</th><th class="rt">تأمین‌کننده</th><th>قلم</th><th>مدل</th>${QF.map((f) => `<th>${f[1]}${f[4] ? OPTL : ""}</th>`).join("")}<th>نوع فاکتور</th><th>شرایط تسویه</th><th>ارزش افزوده</th><th>محل معامله${OPTL}</th><th>محل تحویل${OPTL}</th><th>قیمت کل</th><th>پیش‌فاکتور</th><th>استخراج</th><th>ثبت موقت</th><th></th></tr></thead><tbody>
+        <th${manualA() ? ' title="اختیاری: بی تیک، همهٔ «ثبت موقت»ها به جدول کمیسیون می‌روند؛ اگر برای مدلی تیک بزنید، فقط تیک‌خورده‌های همان مدل"' : ""}>تأیید نهایی${manualA() ? OPTL : ""}</th><th class="rt">تأمین‌کننده</th><th>قلم</th><th>مدل</th>${QF.map((f) => `<th>${f[1]}${f[4] ? OPTL : ""}</th>`).join("")}<th>نوع فاکتور</th><th>شرایط تسویه</th><th>ارزش افزوده</th><th>محل معامله${OPTL}</th><th>محل تحویل${OPTL}</th><th>بدون ارزش افزوده (ریال)</th><th>مالیات ۱۰٪ (ریال)</th><th>جمع نهایی (ریال)</th><th>پیش‌فاکتور</th><th>استخراج</th><th>ثبت موقت</th><th></th></tr></thead><tbody>
         ${Q.map((q) => { const ed = qEditable(q); return `<tr>
           <td><input type="checkbox" data-fin="${q.id}" ${q.final ? "checked" : ""} ${q.ai ? "disabled title=\"خطِ کارشناس هوشمند — تأیید نهایی‌اش با خودِ اوست\"" : ""}></td>
           <td class="rt">${esc(q.supplier_name)}${ed ? `<input class="tp-input qcode num" data-qf="${q.id}|supplier_code" data-opt="1" value="${esc(q.supplier_code || "")}" placeholder="کد (اختیاری)" title="کد تأمین‌کننده — برای همهٔ خط‌های همین تأمین‌کننده" aria-label="کد تأمین‌کننده">` : q.supplier_code ? `<div class="dim num" style="font-size:.75rem">${esc(q.supplier_code)}</div>` : ""}${q.origin === "supplier" ? `<div><span class="chip ok" title="از پنل تأمین‌کننده، با تأیید نهایی کارشناس">پنل تأمین‌کننده</span></div>` : q.origin === "tender" ? `<div><span class="chip" title="از مناقصهٔ آنلاین">مناقصه</span></div>` : ""}${q.ai_live ? `<div><span class="chip info" title="کارشناس هوشمند همین حالا با این تأمین‌کننده مذاکره می‌کند؛ تا پایانِ مذاکره یا «🚨 باز کردن» دستی عوض نمی‌شود">🤖 در حالِ مذاکره</span></div>` : q.ai ? `<div><span class="chip info" title="کارشناس هوشمند ساخته؛ مذاکره‌اش تمام شده و خانه‌ها دستی هم ویرایش می‌شوند">🤖 کارشناس هوشمند</span></div>` : aiMode() ? `<div><span class="chip warn" title="خطِ دستیِ خودِ کارشناس">✋ دستی</span></div>` : ""}</td>
           <td class="ro item">${esc(itemTitle(q.item_id))}</td><td>${q.model_no ? `<span class="chip info">مدل ${M(q.model_no)}</span>` : `<span class="dim">—</span>`}</td>
           ${ed ? QF.map(([k, , w, ty, opt]) => edCell(q, k, w, ty, opt)).join("") + edTerms(q) : ro(q)}
-          <td class="num"><span data-qtot="${q.id}">${(Number(q.qty) || 0) * (Number(q.price) || 0) ? M((Number(q.qty) || 0) * (Number(q.price) || 0)) : "—"}</span>${qPrices(q)}</td>
+          ${quoteAmounts(q.qty, q.unavailable ? null : q.price, q.vat).map((value, i) =>
+            `<td class="num"><span data-qtot="${q.id}">${value}</span>${i === 0 && !q.unavailable ? qPrices(q) : ""}</td>`).join("")}
           <td>${q.ai ? `<span class="dim">🤖</span>` : pfCell(q)}</td>
           <td>${q.ai ? `<span class="dim">🤖</span>` : exCell(q)}</td>
           <td>${q.unavailable ? `<span class="chip bad">تأمین نمی‌کند</span>` : q.saved ? `<span class="chip ok">ثبت شد</span>` : q.ai_live ? `<span class="dim">—</span>` : `<button class="tp-btn xs primary" data-save="${q.id}">ثبت موقت</button>`}${q.low_conf ? `<div><span class="chip warn">کم‌اطمینان</span></div>` : ""}</td>
@@ -2805,10 +2813,10 @@
   /* عددِ خانهٔ مقدار و قیمت با هر رقم و جداکننده (همان quote-rules.js:toNumber) — برای «قیمت کل»ِ زنده حینِ تایپ */
   const numOf = (s) => { const x = TP.digits(s).replace(/[,٬]/g, "").replace(/٫/g, ".").trim(); return /^\d+(\.\d+)?$/.test(x) ? Number(x) : 0; };
   function liveTotal(id) {
-    const qn = document.querySelector(`[data-qf="${id}|qty"]`), pr = document.querySelector(`[data-qf="${id}|price"]`), cell = document.querySelector(`[data-qtot="${id}"]`);
-    if (!qn || !pr || !cell) return;
-    const v = numOf(qn.value) * numOf(pr.value);
-    cell.textContent = v ? M(v) : "—";
+    const field = (name) => document.querySelector(`[data-qf="${id}|${name}"]`)?.value;
+    if (S.d.quotes.find((q) => q.id === Number(id))?.unavailable) return;
+    const amounts = quoteAmounts(numOf(field("qty")), numOf(field("price")), field("vat"));
+    document.querySelectorAll(`[data-qtot="${id}"]`).forEach((cell, i) => { cell.textContent = amounts[i]; });
   }
   /* علتِ جایگزینیِ دستیِ مقدارِ یک منبعِ بیرونی — با «انصراف» مقدارِ قبلی برمی‌گردد */
   function askReason(q, f) {

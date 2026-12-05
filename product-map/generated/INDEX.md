@@ -62,7 +62,7 @@
 | [expert.ai](features/expert.ai.md) | کارشناس هوشمند | w/first-msg.js | 4 | 15 |
 | [expert.alerts](features/expert.alerts.md) | تنظیم اعلانات تیم | — | 1 | 1 |
 | [expert.app](features/expert.app.md) | پوستهٔ پنل کارشناس | expert.html، expert.js، manifest-expert.webmanifest | 0 | 3 |
-| [expert.comm](features/expert.comm.md) | جدول کمیسیون | w/bundle.js، w/sheets.js | 5 (2) | 11 |
+| [expert.comm](features/expert.comm.md) | جدول کمیسیون | w/bundle.js، w/sheets.js | 5 (2) | 12 |
 | [expert.detail](features/expert.detail.md) | صفحهٔ درخواست | — | 11 (2) | 21 |
 | [expert.finalcall](features/expert.finalcall.md) | 📨 فراخوانِ پیش‌فاکتورِ رسمی و 📦 بستهٔ کمیسیون | w/final-call.js | 7 (3) | 2 |
 | [expert.flow](features/expert.flow.md) | روند کار روی یک درخواست | — | 0 | 0 |

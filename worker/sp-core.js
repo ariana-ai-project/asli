@@ -36,7 +36,7 @@ import { manualBundles, propsOf, getSup, supOfThread } from "./ai-supervise.js";
 import { BOXES, boxesOn } from "./critique.js";
 import { threadRates } from "./ai-rates.js";
 import { pfReadOn } from "./switches.js";
-import { renderProformaDoc } from "./pfdoc.js";
+import { proformaData, renderProformaDoc } from "./pfdoc.js";
 import { storage, storageKey } from "./storage.js";
 import { jStr, jValid, jNorm } from "./time.js";
 import { modelKey, modelById, modelTargets, markModelsSent, markModelsSubmitted, supplierSpecKey } from "./item-models.js";
@@ -754,11 +754,17 @@ export function bundleOut(b, side, opt = {}) {
   const ai = aiUsable(ai0) ? ai0 : null;
   const accept = side === "e" ? parse(b.accept_json, {}) : null;
   const ids = parse(b.line_ids, []);
+  const terms = termsOf(b), snapshots = parse(b.line_terms_json, {});
+  const lines = ids.map((id) => opt.lines?.find((l) => l.id === id)).filter(Boolean);
+  const totals = proformaData({ lines: lines.map((l) => ({
+    qty: l.qty, price: l.price, unavailable: l.unavailable, vat: (snapshots[l.id] || lineTermsOf(l, terms)).vat,
+  })) });
   const match = opt.pfRead === false && side === "e" && opt.lines
-    ? supplierRes(ids.map((id) => opt.lines.find((l) => l.id === id)).filter(Boolean), termsOf(b), parse(b.line_terms_json, {}))
+    ? supplierRes(lines, terms, snapshots)
     : ai ? resolve(ai, accept) : null;
   return {
-    id: b.id, line_ids: ids, state: b.state, state_fa: BUNDLE_FA[b.state] || b.state, comment: b.comment, terms: termsOf(b), line_terms: parse(b.line_terms_json, {}),
+    id: b.id, line_ids: ids, state: b.state, state_fa: BUNDLE_FA[b.state] || b.state, comment: b.comment, terms, line_terms: snapshots,
+    totals: { sum: totals.sum, vat: totals.vat, grand: totals.grand },
     pf: b.pf_key ? { name: b.pf_name, mime: b.pf_mime, size: b.pf_size, at: b.pf_at } : null, gen: true,
     ...(side === "e" ? { ai, accept, ready: !!(match && match.ready), problems: match ? match.problems : [], gaps: match ? match.gaps : [] } : {}),
     created_at: b.created_at, decided_at: b.decided_at,
@@ -1292,7 +1298,7 @@ export async function submitLines(env, sup, thId, lineIds, pf) {
   if (pBad.length) throw new HttpError(`قیمت‌های لازم کامل نیست: ${pBad.map(([l, m]) => `${codeTxt(l.no)}«${l.title}»: ${m.map((k) => PRICE_FA[k]).join("، ")}`).join("؛ ")}`, 422);
   const multi = active.filter((l) => payModes(lim0.get(l.item_id)));
   const terms0 = termsOf(th);
-  const terms = multi.length && (multi.length === active.length || !T(terms0.pay)) ? withPay(lineTermsOf(multi[0], terms0), payModes(lim0.get(multi[0].item_id)), multi[0]) : terms0;
+  const terms = multi.length && (multi.length === active.length || !T(terms0.pay)) ? withPay(terms0, payModes(lim0.get(multi[0].item_id)), multi[0]) : terms0;
   for (const l of active) {
     const tm = withPay(lineTermsOf(l, terms), payModes(lim0.get(l.item_id)), l);
     const tmiss = termsMissing(tm);
@@ -1476,9 +1482,10 @@ export function proformaInput(env, th, lines, terms, { no = null, at = now() } =
   return {
     company: COMPANY(env), supplier: th.supplier_name, request: { id: th.request_id, party: th.party || "" }, date: jStr(at), no,
     lines: lines.filter((l) => !l.unavailable).map((l) => {
-      const ownTerms = l.terms_json ? termsLine(lineTermsOf(l, terms)) : "";
+      const lineTerms = lineTermsOf(l, terms);
+      const ownTerms = l.terms_json ? termsLine(lineTerms) : lineTerms.vat ? `ارزش افزوده: ${lineTerms.vat}` : "";
       return { no: l.no, title: lineTitle(l), layers: [...lineLayers(l).map(({ k, v }) => ({ k, v })), ...(ownTerms ? [{ k: "شرایط این قلم/مدل", v: ownTerms }] : [])], extras: extraOf(l),
-        qty: l.qty, unit: l.unit, price: l.unavailable ? null : l.price, prices: l.unavailable ? null : pricesOf(l), note: l.unavailable ? "تأمین نمی‌کند" : l.note };
+        qty: l.qty, unit: l.unit, price: l.price, vat: lineTerms.vat || "", prices: pricesOf(l), note: l.note };
     }),
     terms: terms || {},
   };
@@ -1532,8 +1539,12 @@ export async function bundleProforma(env, who, bundleId) {
 async function genProforma(env, th, b, lines) {
   const store = storage(env);
   if (!store) return null;
-  const done = ((await env.DB.prepare("SELECT * FROM sp_lines WHERE thread_id=? AND state='final' ORDER BY id").bind(th.id).all()).results || [])
+  const done = ((await env.DB.prepare(`SELECT l.*, b.terms_json AS previous_terms,
+      json_extract(b.line_terms_json, '$."' || l.id || '"') AS previous_line_terms
+    FROM sp_lines l LEFT JOIN sp_bundles b ON b.id=l.bundle_id
+    WHERE l.thread_id=? AND l.state='final' ORDER BY l.id`).bind(th.id).all()).results || [])
     .filter((l) => !lines.some((x) => x.id === l.id));
+  for (const l of done) l.terms_json = l.previous_line_terms || l.terms_json || l.previous_terms || "{}";
   const all = [...done, ...lines].sort((x, y) => (x.no || 0) - (y.no || 0) || x.id - y.id);
   const snapshots = parse(b.line_terms_json, {});
   for (const l of all) if (snapshots[l.id]) l.terms_json = JSON.stringify(snapshots[l.id]);

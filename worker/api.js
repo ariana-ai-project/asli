@@ -1777,7 +1777,7 @@ const HAND_NEW = [...PER_LINE, ...PER_SUPPLIER.filter((f) => f !== "supplier_cod
 const EXT_SQL = (f) => `(COALESCE(json_extract(src_json,'$.${f}.s'), CASE WHEN origin IN ('supplier','tender') OR source IN ('supplier','tender','extract','ai') OR origin='proforma' THEN 'ext' ELSE 'manual' END)
   IN ('bundle','bundle_ai','pf','pf_off','tender','ext') AND COALESCE(${f},'')<>'')`;
 /**
- * شرایطِ فاکتور (زمان تحویل، تسویه، نوع فاکتور، ارزش افزوده، …) مالِ همهٔ خط‌های یک تأمین‌کننده است — همان قاعدهٔ بات
+ * شرایطِ مشترک فاکتور (زمان تحویل، تسویه، نوع فاکتور، …) مالِ همهٔ خط‌های یک تأمین‌کننده است — همان قاعدهٔ بات
  * (bot.js:setField) و همان که جدول کمیسیون از اولین خطِ هر تأمین‌کننده می‌خواند (sheets.js:commissionData). مقدارِ تازه روی خط‌های
  * دیگرِ همان تأمین‌کننده هم می‌نشیند، جز خانه‌ای که مقدارش از منبعی بیرونی آمده (پنل تأمین‌کننده، پیش‌فاکتور، مناقصه) — آن را فقط
  * جایگزینیِ صریح با علت عوض می‌کند. «ثبت موقت»ِ خطی که واقعاً عوض شد برداشته می‌شود؛ منبعِ خانه «دستی» می‌شود.

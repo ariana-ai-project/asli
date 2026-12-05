@@ -17,6 +17,7 @@
  */
 import { Sheet, buildXlsx, sheetHtml, cellRef } from "./xlsx.js";
 import { COMMISSION_LOGO_PNG, COMMISSION_LOGO_URL } from "./logo.js";
+import { VAT_RATE } from "./quote-rules.js";
 
 /* کد فرم: TSA-PS-FO-n — n شمارهٔ ترتیبی جدول‌های کمیسیونِ ساخته‌شده (bundle.js:markCommission) */
 const formCode = (d) => `TSA-PS-FO-${d.commission_no || (d.assignment && d.assignment.commission_no) || "—"}`;
@@ -53,8 +54,8 @@ export function commissionData({ items, quotes, offpf, manual }) {
   /* «فراخوانِ پیش‌فاکتورِ رسمی»: offpf — نامِ تأمین‌کنندگانی که هنگامِ ورود به کمیسیون پیش‌فاکتورِ رسمیِ معتبر دارند */
   const ok = new Set(offpf || []);
   const rowKey = (q) => q.model_id ? `${q.item_id}:${q.model_id}` : q.item_id;
-  const picked = new Set((quotes || []).filter((x) => x.final && x.saved).map(rowKey));
-  const inTable = (x) => x.saved && (x.final || (manual && !picked.has(rowKey(x))));
+  const picked = new Set((quotes || []).filter((x) => !x.unavailable && x.final && x.saved).map(rowKey));
+  const inTable = (x) => !x.unavailable && x.saved && (x.final || (manual && !picked.has(rowKey(x))));
   for (const q of (quotes || []).filter(inTable)) {
     let g = groups.find((x) => x.name === q.supplier_name);
     if (!g) { g = { name: q.supplier_name, rows: {}, pay: q.pay, valid: q.valid_days, dtime: q.dtime, deal: q.deal, invoice: q.invoice, vat: q.vat, offpf: ok.has(q.supplier_name) }; groups.push(g); }
@@ -68,7 +69,11 @@ export function commissionData({ items, quotes, offpf, manual }) {
     }
   }
   modelItems.sort((a, b) => (a.line_no || 0) - (b.line_no || 0) || (a.model_no || 0) - (b.model_no || 0));
-  for (const g of groups) g.payTxt = payWithCredit(g);
+  for (const g of groups) {
+    const statuses = new Set(Object.values(g.rows).map((q) => q.vat));
+    g.vat = statuses.size > 1 ? "مختلط" : statuses.values().next().value;
+    g.payTxt = payWithCredit(g);
+  }
   return { groups, items: modelItems };
 }
 
@@ -97,7 +102,7 @@ const chk = (on) => (on ? "☑" : "□");
 export function commissionSheet(d) {
   const { groups, items } = commissionData(d);
   const request = d.request || {};
-  const vatRate = typeof d.vatRate === "number" ? d.vatRate : 0.1;
+  const vatRate = typeof d.vatRate === "number" ? d.vatRate : VAT_RATE;
   const nB = Math.max(8, groups.length);
   const nI = Math.max(12, items.length);
   const X = 3 * nB;                                   /* آخرین ستونِ بلوک‌ها */
@@ -157,6 +162,7 @@ export function commissionSheet(d) {
 
   /* ---- اقلام ---- */
   const sums = groups.map(() => 0);
+  const taxable = groups.map(() => 0);
   for (let n = 0; n < nI; n++) {
     const r = r0 + n, it = items[n];
     sh.put(r, cU, it ? fa(it.unit || "") : null, { font: F48b, wrap: true, border: box(M, t, t, t) });
@@ -168,11 +174,13 @@ export function commissionSheet(d) {
       const q = g && it ? g.rows[it.id] : null;
       const total = q ? money((+q.price || 0) * (+q.qty || 0)) : null;
       if (q) { sums[k] += total; widen(c2, total); widen(c3, q.price); }
-      sh.put(r, c1, q ? fa(q.spec || "") : null, { font: F48b, fill, wrap: true, border: box(M, t, t, t) });
+      if (q?.vat === "دارد") taxable[k] += total;
+      const status = q && g.vat === "مختلط" ? `ارزش افزوده ${q.vat || "نامشخص"}\n` : "";
+      sh.put(r, c1, q ? status + fa(q.spec || "") : null, { font: F48b, fill, wrap: true, border: box(M, t, t, t) });
       /* فرمولِ فرم «قیمت واحد × تعداد» است؛ اگر مقدارِ پیش‌فاکتور با مقدار درخواست فرق دارد، عددِ درست بی فرمول می‌نشیند */
       const sameQty = q && it && Number(q.qty) === Number(it.qty);
-      sh.put(r, c2, total, { font: F72, fill, wrap: true, numFmt: NUM, border: box(t, t, t, t) }, sameQty ? `${cellRef(r, c3)}*${cellRef(r, cQ)}` : undefined);
-      sh.put(r, c3, q ? money(q.price) : null, { font: F72, fill, wrap: true, numFmt: NUM, border: box(t, k === 0 ? null : M, t, t) });
+      sh.put(r, c2, total, { font: F72, fill, wrap: true, numFmt: NUM, border: box(t, t, t, t) }, sameQty ? `ROUND(${cellRef(r, c3)}*${cellRef(r, cQ)},0)` : undefined);
+      sh.put(r, c3, q ? Number(q.price) : null, { font: F72, fill, wrap: true, numFmt: NUM, border: box(t, k === 0 ? null : M, t, t) });
     }
   }
 
@@ -186,9 +194,14 @@ export function commissionSheet(d) {
       const st = { font: F72, fill, wrap: i >= 3, numFmt: i <= 2 ? NUM : 0, border: box(M, k === 0 ? null : M, M, t) };
       const sumRef = cellRef(rS, c1), vatRef = cellRef(rS + 1, c1);
       if (!g) { sh.merge(r, c1, r, c3, null, st); continue; }
-      const vat = g.vat === "ندارد" ? 0 : Math.round(sums[k] * vatRate);
+      const vat = Math.round(taxable[k] * vatRate);
       if (i === 0) sh.merge(r, c1, r, c3, sums[k], st, `SUM(${cellRef(r0, c2)}:${cellRef(rN, c2)})`);
-      else if (i === 1) sh.merge(r, c1, r, c3, vat, st, g.vat === "ندارد" ? undefined : `${sumRef}*${vatRate}`);
+      else if (i === 1) {
+        const base = g.vat === "مختلط"
+          ? `SUMIF(${cellRef(r0, c1)}:${cellRef(rN, c1)},"ارزش افزوده دارد*",${cellRef(r0, c2)}:${cellRef(rN, c2)})`
+          : g.vat === "دارد" ? sumRef : null;
+        sh.merge(r, c1, r, c3, vat, st, base ? `ROUND(${base}*${vatRate},0)` : undefined);
+      }
       else if (i === 2) sh.merge(r, c1, r, c3, sums[k] + vat, st, `${sumRef}+${vatRef}`);
       else if (i === 3) sh.merge(r, c1, r, c3, g.valid ? `${g.valid} روز` : "", st);
       else if (i === 4) sh.merge(r, c1, r, c3, fa(g.payTxt || g.pay || ""), st);

@@ -18,9 +18,9 @@ export const REQUIRED = ["unit", "qty", "price", "dtime", "pay", "invoice", "vat
 export const OPTIONAL = ["spec", "valid_days", "ship", "deal", "place", "supplier_code"];
 
 /** فیلدهایی که شرایطِ فاکتورند و برای همهٔ خط‌های یک تأمین‌کننده یکی‌اند */
-export const PER_SUPPLIER = ["dtime", "pay", "invoice", "vat", "valid_days", "ship", "deal", "place", "place_other", "supplier_code"];
+export const PER_SUPPLIER = ["dtime", "pay", "invoice", "valid_days", "ship", "deal", "place", "place_other", "supplier_code"];
 /** فیلدهایی که مال هر قلم‌اند */
-export const PER_LINE = ["price", "qty", "unit", "spec"];
+export const PER_LINE = ["price", "qty", "unit", "spec", "vat"];
 
 export const LABELS = {
   supplier_name: "تأمین‌کننده", supplier_code: "کد تأمین‌کننده", spec: "جنس / مشخصات فنی", unit: "واحد", qty: "مقدار",

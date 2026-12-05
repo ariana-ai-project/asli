@@ -12,6 +12,7 @@
  * تلگرام برایش می‌روند و هم در پنل می‌مانند؛ هیچ‌کدام جای دیگری را نمی‌گیرد.
  */
 import { HttpError } from "./http.js";
+import { VAT_RATE } from "./quote-rules.js";
 import { commissionXlsx, XLSX_MIME } from "./sheets.js";
 import { renderRequestDoc } from "./reqdoc.js";
 import { jStr, fmtFa } from "./time.js";
@@ -64,7 +65,7 @@ export async function bundleData(env, aid, settings, company) {
     expertName: a.expert_name,
     commission_no: a.commission_no || null,
     company,
-    vatRate: typeof settings.vatRate === "number" ? settings.vatRate : 0.1,
+    vatRate: VAT_RATE,
     date: jStr(Date.now()),
     offpf, offpfHours,
   };

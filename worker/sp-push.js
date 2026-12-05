@@ -256,7 +256,7 @@ export function previewText(env, th, lines, terms, missing = []) {
   let text = `👁 <b>پیش‌نمایش پیش‌فاکتور</b> — استعلام ${esc(th.request_id)}\n<i>همین را سامانه از فیلدهای شما می‌سازد و با «📤 ارسال» برای کارشناس می‌رود.</i>\n`;
   text += d.lines.map((l) => `\n▫️ <b>${esc(l.title)}</b>${l.no ? ` <i>(کد ${fa(l.no)})</i>` : ""}\n   ${qty(l.qty)} ${esc(l.unit || "")} × <b>${money(l.price)}</b> = <b>${money(l.total)}</b> ریال`
     + (l.desc ? `\n   ${esc(l.desc)}` : "") + (T(l.note) ? `\n   📝 ${esc(short(l.note, 200))}` : "")).join("");
-  text += `\n\nجمع (بی ارزش افزوده): <b>${money(d.sum)}</b> ریال${d.vat ? `\nارزش افزوده: ${money(d.vat)} ریال` : ""}\n<b>جمع کل: ${money(d.grand)} ریال</b>`;
+  text += `\n\nجمع (بی ارزش افزوده): <b>${money(d.sum)}</b> ریال\nارزش افزوده: ${money(d.vat)} ریال\n<b>جمع کل: ${money(d.grand)} ریال</b>`;
   const tr = termRows(d.terms);
   if (tr.length) text += `\n\n🧾 ${tr.map(([k, v]) => `${esc(k)}: ${esc(fa(v))}`).join(" · ")}`;
   const miss = missing.map((m) => (/^(qty|price):/.test(m) ? null : TERM_FA[m.split(":")[0]])).filter(Boolean);
