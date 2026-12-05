@@ -68,6 +68,37 @@ async function later(ctx, fn) {
   if (ctx && typeof ctx.waitUntil === "function") ctx.waitUntil(p); else await p;
 }
 
+// Bound paid calls per thread in this server process. Never cache document contents.
+const pdfReads = new Map();
+async function readDraftPdf(request, env, thread) {
+  if (!env.ANTHROPIC_API_KEY) throw new HttpError("خوانش Claude هنوز فعال نشده است. می‌توانید فرم را دستی تکمیل کنید.", 503);
+  if (request.headers.get("Content-Type")?.split(";")[0] !== "application/pdf" || !request.body) {
+    throw new HttpError("فایل PDF انتخاب کنید.", 415);
+  }
+  const lines = ((await env.DB.prepare("SELECT * FROM sp_lines WHERE thread_id=? AND unavailable=0 ORDER BY id")
+    .bind(thread.id).all()).results || []).filter((l) => C.LINE_EDITABLE.includes(l.state));
+  if (!lines.length) throw new HttpError("قلم قابل ویرایشی برای خوانش وجود ندارد.", 422);
+  const chunks = [];
+  let size = 0;
+  for await (const bytes of request.body) {
+    size += bytes.length;
+    if (size > 10 * 1048576) throw new HttpError("حداکثر حجم PDF ده مگابایت است.", 413);
+    for (let i = 0; i < bytes.length; i += 16384) chunks.push(String.fromCharCode(...bytes.subarray(i, i + 16384)));
+  }
+  const binary = chunks.join("");
+  if (!binary.startsWith("%PDF-") || !binary.slice(-2048).includes("%%EOF")) throw new HttpError("فایل PDF معتبر و کامل نیست.", 422);
+  const now = Date.now();
+  for (const [id, v] of pdfReads) if (v.expires <= now && !v.busy) pdfReads.delete(id);
+  const budget = pdfReads.get(thread.id) || { count: 0, expires: now + 600000 };
+  if (budget.busy) throw new HttpError("خوانش قبلی هنوز در جریان است.", 429);
+  if (budget.count >= 10) throw new HttpError("تعداد خوانش‌ها زیاد است. چند دقیقه بعد دوباره امتحان کنید.", 429);
+  pdfReads.set(thread.id, budget);
+  budget.count++;
+  budget.busy = true;
+  try { return await runAiCheck(env, { lines, terms: {}, pdf: btoa(binary) }); }
+  finally { budget.busy = false; }
+}
+
 const meOut = (s) => ({ name: s.name, phone: C.maskPhone(s.phone), label: s.label, k: s.k });
 
 /** بدنهٔ خام درخواست به انبار؛ خروجی: {skey, filename, mime, size} */
@@ -197,6 +228,10 @@ export async function spRoute(request, env, ctx, path, m, url, deps) {
         bot, botLogin: C.botLink(bot, "s" + sup.k), via: who.tg ? "telegram" : "web", term_enums: C.TERM_ENUMS, term_fa: C.TERM_FA,
         term_required: C.TERM_REQUIRED, pf_read: await pfReadOn(env) });
     }
+    if ((mm = /^\/sp\/thread\/(\d+)\/read-pdf$/.exec(path)) && m === "POST") {
+      const th = await C.threadFor(env, mm[1], who);
+      return json(await readDraftPdf(request, env, th));
+    }
     /* «👁 پیش‌نمایش پیش‌فاکتور» (فاز ۴): همان پیش‌فاکتوری که سامانه از فیلدهای ذخیره‌شده می‌سازد؛ خانه‌های لازمِ خالی قرمز */
     if ((mm = /^\/sp\/thread\/(\d+)\/preview$/.exec(path)) && m === "POST") {
       const b = await readJson(request);
@@ -231,7 +266,7 @@ export async function spRoute(request, env, ctx, path, m, url, deps) {
     }
     if ((mm = /^\/sp\/line\/(\d+)$/.exec(path)) && m === "PUT") return json(await C.lineSave(env, sup, mm[1], await readJson(request)));
     if ((mm = /^\/sp\/line\/(\d+)\/ready$/.exec(path)) && m === "POST") return json(await C.lineReady(env, sup, mm[1], !!(await readJson(request)).on));
-    if ((mm = /^\/sp\/line\/(\d+)\/availability$/.exec(path)) && m === "POST") return json(await C.lineAvailability(env, sup, mm[1], !!(await readJson(request)).available));
+    if ((mm = /^\/sp\/line\/(\d+)\/availability$/.exec(path)) && m === "POST") return json(await C.lineAvailability(env, sup, mm[1], (await readJson(request)).available));
     if ((mm = /^\/sp\/line\/(\d+)\/model$/.exec(path)) && m === "POST") return json(await C.createSupplierModel(env, sup, mm[1], await readJson(request)));
     if ((mm = /^\/sp\/thread\/(\d+)\/terms$/.exec(path)) && (m === "POST" || m === "PUT")) return json(await C.termsSave(env, sup, mm[1], await readJson(request)));
     /* «🧾 پیش‌فاکتورِ رسمی» (worker/final-call.js): بدنه خودِ فایل است. stage=call در پنجرهٔ فراخوان؛ stage=submit پیش از «📤 ارسال» وقتی
@@ -256,7 +291,7 @@ export async function spRoute(request, env, ctx, path, m, url, deps) {
       /* «پیش‌فاکتورِ رسمی 🔒»: همان پیش‌فاکتورِ سنجیده‌شده پیوستِ بسته می‌شود */
       const th0 = await C.threadFor(env, mm[1], who);
       const want = Array.isArray(sb.line_ids) && sb.line_ids.length ? new Set(sb.line_ids.map(int)) : null;
-      const rl = ((await env.DB.prepare("SELECT id, item_id FROM sp_lines WHERE thread_id=? AND state='ready'").bind(th0.id).all()).results || []).filter((l) => !want || want.has(l.id));
+      const rl = ((await env.DB.prepare("SELECT id, item_id FROM sp_lines WHERE thread_id=? AND state='ready' AND unavailable=0").bind(th0.id).all()).results || []).filter((l) => !want || want.has(l.id));
       const op = rl.length ? await submitOffpf(env, th0, rl, sb.offpf_id) : null;
       const r = await C.submitLines(env, sup, mm[1], sb.line_ids, op ? { skey: op.skey, filename: op.filename, mime: op.mime, size: op.size } : undefined);
       if (op) await markSubmitted(env, op, r.bundle_id);
@@ -278,13 +313,13 @@ export async function spRoute(request, env, ctx, path, m, url, deps) {
     /* ارسالِ مشخصات همراه با پیش‌فاکتور، یک‌جا: بدنه خودِ فایل است، اقلام در ids (۱,۲,…) */
     if ((mm = /^\/sp\/thread\/(\d+)\/submit-pf$/.exec(path)) && m === "POST") {
       const th = await C.threadFor(env, mm[1], who);
-      const ids = T(url.searchParams.get("ids")).split(",").map(int).filter(Boolean);
+      const ids = url.searchParams.has("ids") ? T(url.searchParams.get("ids")).split(",").map(Number) : [];
       /* «پیش‌فاکتورِ رسمی 🔒»: پیوستِ بی‌سنجش پذیرفته نیست — اول «🧾 پیش‌فاکتورِ رسمی» (sp/thread/:id/offpf) */
-      const rl = ((await env.DB.prepare("SELECT id, item_id FROM sp_lines WHERE thread_id=? AND state='ready'").bind(th.id).all()).results || []).filter((l) => !ids.length || ids.includes(l.id));
+      const rl = ((await env.DB.prepare("SELECT id, item_id FROM sp_lines WHERE thread_id=? AND state='ready' AND unavailable=0").bind(th.id).all()).results || []).filter((l) => !ids.length || ids.includes(l.id));
       if (rl.length) await submitOffpf(env, th, rl, null);
       const f = await storeBody(env, request, url, th.assignment_id, "sp-pf");
       let r;
-      try { r = await C.submitLines(env, sup, th.id, ids, f); }
+      try { r = await C.submitLines(env, sup, th.id, ids.length ? ids : null, f); }
       catch (e) { const store = storage(env); if (store) await later(ctx, () => store.remove(f.skey)); throw e; }
       const auto = await autoDecide(env, r.thread.id).catch((e) => { console.error("ai auto", e && e.message); return null; });
       await later(ctx, () => P.pushMsgs(env, r.thread, [...r.msgs, ...(auto ? auto.msgs : [])]));

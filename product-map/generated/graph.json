@@ -2697,6 +2697,7 @@
     "POST /sp/thread/{}/msg",
     "POST /sp/thread/{}/offpf",
     "POST /sp/thread/{}/preview",
+    "POST /sp/thread/{}/read-pdf",
     "POST /sp/thread/{}/submit",
     "POST /sp/thread/{}/submit-pf",
     "POST /sp/thread/{}/voice",
@@ -9862,6 +9863,21 @@
    }
   },
   {
+   "key": "POST /sp/thread/{}/read-pdf",
+   "file": "worker/sp-api.js",
+   "fn": "spRoute",
+   "features": [
+    "sup.panel"
+   ],
+   "uses": [
+    "worker/sp-core.js#threadFor"
+   ],
+   "tables": {
+    "r": [],
+    "w": []
+   }
+  },
+  {
    "key": "POST /sp/thread/{}/submit",
    "file": "worker/sp-api.js",
    "fn": "spRoute",
@@ -13174,6 +13190,13 @@
    ]
   },
   {
+   "from": "frontend/tamin-poshtibani/supplier.js#readPdf",
+   "path": "/sp/thread/{}/read-pdf",
+   "routes": [
+    "POST /sp/thread/{}/read-pdf"
+   ]
+  },
+  {
    "from": "frontend/tamin-poshtibani/supplier.js#renderLogin",
    "path": "/sp/login",
    "routes": [
@@ -13185,6 +13208,13 @@
    "path": "/sp/resend",
    "routes": [
     "POST /sp/resend"
+   ]
+  },
+  {
+   "from": "frontend/tamin-poshtibani/supplier.js#reviewPdf",
+   "path": "/sp/line/{}",
+   "routes": [
+    "PUT /sp/line/{}"
    ]
   },
   {

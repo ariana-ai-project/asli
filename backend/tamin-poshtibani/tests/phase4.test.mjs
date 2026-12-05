@@ -191,6 +191,41 @@ test("قفل‌ها: 🔒/🔓ِ نرمال‌سازی روی خطِ تأمین�
     { legacy: true, title: true, qty: false, unit: false, layers: { "اندازه": true } });
 });
 
+test("خوانش PDF پیش از تأیید فقط پیشنهاد می‌سازد و فقط برای صاحب استعلام است", { skip: SKIP }, async () => {
+  const path = "/sp/thread/" + S.th + "/read-pdf";
+  const headers = { "X-SP-Session": S.sess, "Content-Type": "application/pdf" };
+  const raw = new TextEncoder().encode("%PDF-1.4\n%%EOF");
+  const line = lineOf(S.th, 11);
+  const orig = model;
+  const v = value => ({value, sure:true});
+  const record = {readable:true, currency:"تومان", vat_included:true, vat_rate:10, delivery:v("10"), invoice:v("رسمی"), pay:v("نقدی"), vat:v("دارد"), valid_days:v(7), lines:[
+    {key:"L1", found:true, doc_title:"پیچ آلن M8 فولادی", unit_price:v(1375), qty:v(60), unit:v("عدد"), layers:[{name:"اندازه",seen:"M8",sure:true,status:"explicit"},{name:"جنس",seen:"فولاد",sure:true,status:"explicit"}]},
+    {key:"L2",found:false}
+  ]};
+  delete record.invoice;
+  model = (body) => {
+    assert.equal(body.messages[0].content[0].source.type, "base64");
+    return { content: [{ type: "tool_use", name: body.tools[0].name, input: record }] };
+  };
+  try {
+    assert.ok((await call(path, { headers: { ...headers, "X-SP-Session": S.sess2 }, raw })).status >= 400);
+    assert.equal((await call(path, { headers, raw: "bad file" })).status, 422);
+    const r = await call(path, { headers, raw });
+    assert.equal(r.status, 200, JSON.stringify(r.data));
+    const [item] = r.data.suggestions;
+    assert.equal(r.data.suggestions.length, 1);
+    assert.equal(item.line_id, line.id);
+    assert.equal(item.fields.find(f => f.key === "price").value, 12500);
+    assert.ok(!item.fields.some(f => f.key === "invoice"));
+    assert.deepEqual(lineOf(S.th, 11), line);
+    record.lines[0].vat = v("ندارد");
+    const exempt = (await call(path, { headers, raw })).data.suggestions[0];
+    assert.equal(exempt.fields.find(f => f.key === "price").value, 13750);
+    record.lines.push(record.lines[0]);
+    assert.deepEqual((await call(path, { headers, raw })).data.suggestions, []);
+  } finally { model = orig; }
+});
+
 test("فرم تأمین‌کننده: مقدار 🔒 کلِ مقدار و 🔓 کمتر، واحد ثابت، عنوان و لایهٔ 🔓، لایهٔ کمّی با واحد", { skip: SKIP }, async () => {
   const H = { "X-SP-Session": S.sess };
   S.l11 = lineOf(S.th, 11).id; S.l12 = lineOf(S.th, 12).id;
@@ -431,6 +466,38 @@ test("کارشناس هوشمند بی خوانش پیش‌فاکتور: دعو�
   assert.equal(DB.raw.prepare("SELECT COUNT(*) AS n FROM ai_calls WHERE purpose='proforma'").get().n, 0, "هیچ سندی خوانده نشد");
   assert.equal(DB.raw.prepare("SELECT state FROM ai_threads WHERE thread_id=?").get(thId).state, "final");
   assert.match(DB.raw.prepare("SELECT body FROM sp_msgs WHERE thread_id=? AND kind='event' AND who='e' ORDER BY id DESC LIMIT 1").get(thId).body, /^🏁 تأیید نهایی شد — ممنون از همکاری‌تان/);
+});
+
+test("قلم بی‌پاسخ، حفظ قیمت، پیش‌نویس ناقص و اعلام عدم تأمین بدون پیش‌فاکتور", { skip: SKIP }, async () => {
+  const invite = await call("/sp/x/send", { headers: EX, body: { assignment_id: 1, item_ids: [11, 12], supplier_name: "تأمین آزمایشی", phone: "09121110017", label: "فروش" } });
+  const th = invite.data.thread_id, headers = { "X-SP-Session": await newSession(env, invite.data.phone.id, "web") };
+  const a = lineOf(th, 11).id, b = lineOf(th, 12).id;
+  const state = (id, available) => call("/sp/line/" + id + "/availability", { headers, body: { available } });
+  const put = body => call("/sp/line/" + a, { headers, method: "PUT", body });
+  const submit = line_ids => call("/sp/thread/" + th + "/submit", { headers, body: { line_ids } });
+  await state(a, true);
+  await put({ price: 1200 });
+  const reviewed_at = lineOf(th, 11).updated_at;
+  await state(b, false);
+  assert.equal((await submit([b])).status, 422);
+  await state(a, null);
+  assert.equal(lineOf(th, 11).state, "new");
+  assert.equal((await put({ reviewed_at, price: 1300 })).status, 409);
+  assert.equal((await submit([])).status, 422);
+  assert.equal((await submit([a, b])).status, 422);
+  await state(a, true);
+  assert.equal(lineOf(th, 11).price, 1200);
+  await state(a, false);
+  assert.equal((await call("/sp/thread/" + th + "/preview", { headers, body: { line_ids: [a, b] } })).status, 422);
+  const r = await submit([a, b]);
+  assert.equal(r.status, 200);
+  const event = JSON.parse(lastEvent(th).meta_json);
+  assert.equal(event.declined, true);
+  assert.equal(event.items[0].price, null);
+  const fin = await call("/sp/x/bundle/" + r.data.bundle_id + "/decide", { headers: EX, body: { action: "approve" } });
+  assert.equal(fin.status, 200);
+  assert.equal(fin.data.gen, false);
+  assert.equal(fin.data.state, "final");
 });
 
 test("کلیدِ «خوانش هوشمند پیش‌فاکتور» در پنل پشتیبانی: پیش‌فرض خاموش، روشن و خاموش با رخداد", { skip: SKIP }, async () => {

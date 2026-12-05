@@ -17,7 +17,7 @@
 - `worker/sp-core.js` — BUNDLE_FA، COMPANY، CORR_PATH، DEMO_GONE، DOCX_MIME، FILE_LABELS، LINE_EDITABLE، LINE_FA، LOCK_MSG، PANEL_PATH، RESERVED_PHONE، SP_COLUMNS، SP_DDL، TERM_ENUMS، TERM_FA، TERM_FIELDS، TERM_REQUIRED، acceptRows، …
 - `worker/sp-sms.js` — deliverPass، deliverSms، smsNote
 
-## مسیرهای سرور (24)
+## مسیرهای سرور (25)
 | مسیر | پاسخ‌گو | ماژول‌هایی که صدا می‌زند | در تست |
 |---|---|---|---|
 | `DELETE /sp/file/{}` | w/sp-api.js › spRoute | w/sp-core.js#delFile، w/storage.js#storage | — |
@@ -39,13 +39,14 @@
 | `POST /sp/thread/{}/msg` | w/sp-api.js › spRoute | w/ai-agent.js#aiKick، w/sp-core.js#postMsg، w/sp-core.js#threadFor، w/sp-push.js#pushMsgs | ✓ |
 | `POST /sp/thread/{}/offpf` | w/sp-api.js › spRoute | w/final-call.js#offpfIngest، w/sp-core.js#threadFor، w/storage.js#storage | ✓ |
 | `POST /sp/thread/{}/preview` | w/sp-api.js › spRoute | w/pfdoc.js#PROFORMA_CSS، w/pfdoc.js#proformaHtml، w/pfdoc.js#renderProformaDoc، w/sp-core.js#DOCX_MIME، w/sp-core.js#previewTarget، w/sp-core.js#proformaInput | ✓ |
+| `POST /sp/thread/{}/read-pdf` | w/sp-api.js › spRoute | w/sp-core.js#threadFor | — |
 | `POST /sp/thread/{}/submit` | w/sp-api.js › spRoute | w/ai-agent.js#aiKick، w/ai-agent.js#autoDecide، w/ai-agent.js#propCardsNow، w/final-call.js#markSubmitted، w/final-call.js#submitOffpf، w/sp-core.js#submitLines، … | ✓ |
 | `POST /sp/thread/{}/submit-pf` | w/sp-api.js › spRoute | w/ai-agent.js#aiKick، w/ai-agent.js#autoDecide، w/ai-agent.js#propCardsNow، w/final-call.js#submitOffpf، w/sp-core.js#submitLines، w/sp-core.js#threadFor، … | ✓ |
 | `POST /sp/thread/{}/voice` | w/sp-api.js › spRoute | w/sp-core.js#msgFor، w/sp-core.js#threadFor، w/sp-voice.js#VOICE_MAX، w/sp-voice.js#ingestVoice | ✓ |
 | `POST\|PUT /sp/thread/{}/terms` | w/sp-api.js › spRoute | w/sp-core.js#termsSave | ✓ |
 | `PUT /sp/line/{}` | w/sp-api.js › spRoute | w/sp-core.js#lineSave | ✓ |
 
-## فراخوان در پنل‌ها (30)
+## فراخوان در پنل‌ها (32)
 - correspond.js › answerAsk → `POST /sp/thread/{}/msg` (صفحه: correspond.html)
 - correspond.js › bind → `POST /sp/thread/{}/clear` (صفحه: correspond.html)
 - correspond.js › go → `POST /sp/thread/{}/msg` (صفحه: correspond.html)
@@ -65,12 +66,14 @@
 - supplier.js › pfBot → `POST /sp/bundle/{}/proforma` (صفحه: supplier.html)
 - supplier.js › poll → `GET /sp/poll`، `GET /sp/me` (صفحه: supplier.html)
 - supplier.js › previewDialog → `POST /sp/thread/{}/preview` (صفحه: supplier.html)
+- supplier.js › readPdf → `POST /sp/thread/{}/read-pdf` (صفحه: supplier.html)
+- supplier.js › reviewPdf → `PUT /sp/line/{}` (صفحه: supplier.html)
 - supplier.js › reviseLine → `POST /sp/line/{}/revise` (صفحه: supplier.html)
 - supplier.js › saveLine → `PUT /sp/line/{}` (صفحه: supplier.html)
 - supplier.js › saveTerms → `POST|PUT /sp/thread/{}/terms` (صفحه: supplier.html)
 - supplier.js › sendVoice → `POST /sp/thread/{}/voice` (صفحه: supplier.html)
 - supplier.js › submitBot → `POST /sp/thread/{}/submit`، `POST /sp/thread/{}/submit-pf` (صفحه: supplier.html)
-- supplier.js › submitDialog → `POST /sp/thread/{}/submit-pf`، `POST /sp/thread/{}/submit` (صفحه: supplier.html)
+- supplier.js › submitDialog → `POST /sp/thread/{}/submit`، `POST /sp/thread/{}/submit-pf` (صفحه: supplier.html)
 - supplier.js › supplierModelDialog → `POST /sp/line/{}/model` (صفحه: supplier.html)
 - supplier.js › upd → `POST /sp/line/{}/ready`، `DELETE /sp/file/{}` (صفحه: supplier.html)
 - supplier.js › uploadAttach → `POST /sp/line/{}/file` (صفحه: supplier.html)

@@ -90,7 +90,7 @@
 صفحه: `frontend/tamin-poshtibani/supplier.html` | کاربر: تأمین‌کننده (لینک پیامک یا بات)
 
 - ورود با رمز پیامکی → [login.supplier](features/login.supplier.md) — 4 مسیر، 4 تست | کد: supplier.js › renderLogin
-- پاسخ به استعلام: قیمت و شرایط هر قلم، گفت‌وگو → [sup.panel](features/sup.panel.md) — 24 مسیر، 26 تست | کد: supplier.js › renderAll
+- پاسخ به استعلام: قیمت و شرایط هر قلم، گفت‌وگو → [sup.panel](features/sup.panel.md) — 25 مسیر، 26 تست | کد: supplier.js › renderAll
 
 ## مناقصهٔ خرید (p.tender)
 

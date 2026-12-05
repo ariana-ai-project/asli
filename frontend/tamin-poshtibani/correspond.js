@@ -615,11 +615,15 @@
       <div class="sp-scroll"><table class="sp-table"><thead><tr><th class="t">قلم</th><th>مقدار</th><th>قیمت واحد خالص (ریال)</th><th>ارزش افزوده</th><th>مبلغ خالص (ریال)</th></tr></thead><tbody>
       ${ls.map((l) => `<tr><td class="t">${code(l)}${esc(l.title)}${lineMore(l)}${fileLinks(l.id) ? `<div>${fileLinks(l.id)}</div>` : ""}</td>
         ${l.unavailable ? '<td colspan="4">تأمین نمی‌کند</td>' : `<td>${qty(l.qty)} ${esc(l.unit || "")}</td><td>${money(l.price)}</td><td>${esc(vatOf(l) || "—")}</td><td><b>${money(l.total)}</b></td>`}</tr>`).join("")}
-      </tbody><tfoot>${[["بدون ارزش افزوده", totals.sum], ["مالیات ۱۰٪", totals.vat], ["جمع نهایی", totals.grand]].map(([label, value]) =>
+      </tbody><tfoot>${b.declined ? "" : [["بدون ارزش افزوده", totals.sum], ["مالیات ۱۰٪", totals.vat], ["جمع نهایی", totals.grand]].map(([label, value]) =>
         `<tr><td class="t" colspan="4">${label} (ریال)</td><td>${money(value)}</td></tr>`).join("")}</tfoot></table></div>`;
     const common = termsLine({ ...b.terms, vat: null });
-    if (common) h += `<div class="sp-muted" style="margin-top:4px">🧾 شرایط اعلامی: ${esc(common)}</div>`;
+    if (common && !b.declined) h += `<div class="sp-muted" style="margin-top:4px">🧾 شرایط اعلامی: ${esc(common)}</div>`;
     if (b.comment) h += `<div class="sp-comment">${esc(b.comment)}</div>`;
+    if (b.declined) {
+      const actions = b.state === "pending" ? watchActs(b) ?? '<div class="sp-actions"><button class="tp-btn primary" data-act="final">ثبت عدم تأمین</button><button class="tp-btn" data-act="return">برگشت برای اصلاح</button></div>' : "";
+      return h + '<p>اعلام عدم تأمین · بدون پیش‌فاکتور</p>' + actions + "</div>";
+    }
     if (!S.pfRead) return h + genActs(b) + `</div>`;
     if (b.pf) h += `<div class="sp-row" style="margin-top:6px">📄 پیش‌فاکتور: <b>${esc(b.pf.name || "")}</b><button class="tp-btn xs" data-pf="${b.id}">👁 دیدن</button></div>`;
     if (b.ai && b.state === "proforma") h += matchTable(b);
@@ -1022,6 +1026,14 @@
     if (action === "acceptall") {
       return dlg("تیکِ همهٔ غیرسبزها", "<p>برای همهٔ ردیف‌های ⚠️ ⚪ ❌ <b>پیش‌فاکتور به‌جای درخواست ملاک</b> شود؟ مقدار همیشه از سند است؛ آنچه سند نگفته خالی می‌ماند.</p><div class=\"sp-err\" data-err></div>",
         [{ label: "بله، پیش‌فاکتور ملاک", cls: "primary", fn: async () => { await api(`/sp/x/bundle/${bid}/accept`, { body: { all: true } }); await loadThread(); } }, { label: "انصراف" }]);
+    }
+    if (action === "final" && S.d.bundles.some((x) => x.id === bid && x.declined)) {
+      return dlg("ثبت عدم تأمین", "<p>این اقلام به عنوان «تأمین نمی‌کند» و بدون قیمت ثبت شوند؟</p>", [
+        { label: "ثبت پاسخ", cls: "primary", fn: async () => {
+          await api(`/sp/x/bundle/${bid}/decide`, { body: { action: "final" } });
+          await afterDecide();
+        } }, { label: "انصراف" },
+      ]);
     }
     if (action === "final" && !S.pfRead) {
       /* فاز ۴: بی خوانش سند — مقدارهای خودِ تأمین‌کننده به تب استعلامات، Word تولیدی به پیش‌فاکتورها و پیامِ تشکر */

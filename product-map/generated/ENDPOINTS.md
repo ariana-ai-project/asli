@@ -263,6 +263,7 @@
 | `POST /sp/thread/{}/msg` | sup.panel | w/sp-api.js › spRoute |
 | `POST /sp/thread/{}/offpf` | sup.panel | w/sp-api.js › spRoute |
 | `POST /sp/thread/{}/preview` | sup.panel | w/sp-api.js › spRoute |
+| `POST /sp/thread/{}/read-pdf` | sup.panel | w/sp-api.js › spRoute |
 | `POST /sp/thread/{}/submit` | sup.panel | w/sp-api.js › spRoute |
 | `POST /sp/thread/{}/submit-pf` | sup.panel | w/sp-api.js › spRoute |
 | `POST /sp/thread/{}/voice` | sup.panel | w/sp-api.js › spRoute |

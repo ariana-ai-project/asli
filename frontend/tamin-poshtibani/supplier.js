@@ -210,7 +210,7 @@
     if (!first && (S.dirty.size || S.termsDirty) && S.th !== id && !confirm("تغییرات ذخیره‌نشده دارید. بی ذخیره بروید؟")) return false;
     const was = $("#msgIn"); if (was && was.dataset.draft) S.drafts[was.dataset.draft] = was.value;
     S.th = id; store.sset("sp.th", String(id));
-    S.dirty.clear(); S.extra = {}; S.lineTerms = {}; S.termsDraft = null; S.termsDirty = false; S.pfFile = null; S.bot = []; S.flow = null; S.wz = null; S.pending = []; S.outbox = [];
+    S.excluded = new Set(); S.dirty.clear(); S.extra = {}; S.lineTerms = {}; S.termsDraft = null; S.termsDirty = false; S.pfFile = null; S.bot = []; S.flow = null; S.wz = null; S.pending = []; S.outbox = [];
     await loadThread();
     /* «📨 فراخوانِ پیش‌فاکتورِ رسمی» باز است: کارتِ بارگذاری همان اول در گفت‌وگوی گوشی (در دسکتاپ نوارِ بالای استعلام هم هست)؛
        «st» خودش کارتِ اقلام را می‌آورد */
@@ -247,10 +247,10 @@
     app.innerHTML = phoneMode
       ? `${top()}<div class="sp-full"><div class="sup-cols"><section class="sup-side" id="side">${sideHtml()}</section>
           <section class="ph-stage">${PH.frame(screenHtml(true))}</section></div></div>`
-      : `<div class="sp-full sup-mobile">${screenHtml(false)}</div>`;
+      : `<div class="sp-full sup-mobile">${pdfBar(true)}${screenHtml(false)}</div>`;
     /* موبایل: «📝 فرم قیمت و شرایط»ِ باز با همان داده‌های تازه دوباره رسم می‌شود (نیمه‌نوشته‌ها را keepSide برمی‌گرداند) */
     const sheetSide = !phoneMode && $("#spSheet #side"); if (sheetSide) sheetSide.innerHTML = sideHtml();
-    bindSide(); bindChat();
+    bindSide(); bindChat(); bindPdf(app);
     /* راهنما: در دسکتاپ گوشی سمت چپ است، پس دکمهٔ «؟» سمت راست؛ در موبایل دکمهٔ «؟» داخلِ نوارِ گفت‌وگوست */
     UI.help.set("sup.panel", phoneMode ? { side: "right" } : { fab: false });
     keepSide();
@@ -389,9 +389,10 @@
   const pctOf = (s) => { const x = latin(String(s || "")).replace(/[٬,\s]/g, ""); const m = /^(-?\d+(?:[.٫]\d+)?)(?:%|٪|درصد)$/.exec(x); return m ? Number(m[1].replace("٫", ".")) : null; };
   /** مانده‌های «آمادهٔ ارسال»ِ یک قلم: در قلمِ چندقیمتی «قیمت واحد» و «شرایط تسویه» جایشان را به ردیف‌های قیمت می‌دهند */
   function missOf(l) {
+    if (l.unavailable) return [];
     const pm = payModesOf(l);
     return [...(l.missing || []).filter((x) => !(pm && x === "قیمت واحد")), ...prMissing(l).map((k) => PR_FA[k].replace(/^\S+ /, "")),
-      ...termsMissing(threadTerms()).filter((x) => !(pm && x === termFa("pay")))];
+      ...termsMissing(termsFor(l)).filter((x) => !(pm && x === termFa("pay")))];
   }
   const TERM_KEY = { d: "dtime", p: "pay", i: "invoice", v: "vat", x: "valid_days" };
   const TERM_BTN = { d: "🚚 زمان تحویل", p: "💳 تسویه", i: "🧾 نوع فاکتور", v: "➕ ارزش افزوده", x: "📅 اعتبار" };
@@ -521,7 +522,7 @@
     if (TERM_OPTS[k]) {
       S.flow = null;
       /* فاز ۴ب گام ۳: شرطِ 🔒ِ شرکت — فقط گزینه‌های مجاز (شمارهٔ گزینه همان شمارهٔ فهرستِ کامل می‌ماند) */
-      const allow = allowOf(f);
+      const allow = allowOf(f, l);
       const kb = (S.enums[TERM_OPTS[k]] || []).map((v, i) => ({ v, i })).filter((x) => !allow || allow.includes(x.v)).map(({ v, i }) => [{ t: v, d: `tv:${l.id}:${k}:${i}` }]);
       (extraKb || []).forEach((r) => kb.push(r));
       kb.push([{ t: "✖️ انصراف", d: `si:${l.id}` }]);
@@ -695,22 +696,7 @@
         await loadThread(true); refreshSide();
         return lineCard(lineOf(n(1)), on ? "" : "✏️ حالا می‌توانید ویرایش کنید؛ بعد دوباره «✅ آمادهٔ ارسال».", cardId);
       }
-      if (a === "ss") {
-        const cnt = S.d.lines.filter((l) => l.state === "ready").length;
-        if (!cnt) return say2("هیچ قلمِ «آمادهٔ ارسال»ی نیست.");
-        /* فاز ۴: «👁 پیش‌نمایش پیش‌فاکتور» و بعد «ارسال» — پیش‌فاکتورِ خودِ تأمین‌کننده اختیاری و فقط پیوست (همان sp-bot.js) */
-        if (!S.pfRead) {
-          const ready = S.d.lines.filter((l) => l.state === "ready"), tm = threadTerms(), miss = termsMissing(tm);
-          const sum = ready.reduce((s, l) => s + (l.total || 0), 0);
-          const rows = ready.map((l) => `<li><b>${esc(l.s_title || l.title)}</b>${l.no ? ` <i>(کد ${fa(l.no)})</i>` : ""}<div class="ph-bot-s">${qty(l.qty)} ${esc(l.unit || "")} × <b>${money(l.price)}</b> = <b>${money(l.total)}</b> ریال</div>${l.note ? `<div class="ph-bot-s">📝 ${esc(l.note)}</div>` : ""}</li>`).join("");
-          return card(`<div class="ph-bot-t">👁 <b>پیش‌نمایش پیش‌فاکتور</b> — استعلام ${esc(S.d.thread.request_id)}<br><i>همین را سامانه از فیلدهای شما می‌سازد و با «📤 ارسال» برای کارشناس می‌رود.</i></div><ul class="ph-bot-l">${rows}</ul>
-            <div class="ph-bot-t">جمع (بی ارزش افزوده): <b>${money(sum)}</b> ریال<br>🧾 ${esc(termsLine(tm)) || "—"}${miss.length ? `<br>⛔ <b>هنوز کامل نیست:</b> ${esc(miss.join("، "))}` : ""}</div>`,
-            [...(miss.length ? [] : [[{ t: `📤 ارسال برای کارشناس (${fa(ready.length)} قلم)`, d: "sq:go" }]]), [{ t: "👁 پیش‌فاکتورِ کامل", d: "pw" }],
-              [{ t: "📎 ارسال همراه با پیش‌فاکتورِ خودم (اختیاری)", d: "sq:pf" }], [{ t: "✖️ انصراف", d: "x" }]], cardId);
-        }
-        return card(`<div class="ph-bot-t">📤 <b>ارسالِ ${fa(cnt)} قلمِ آماده برای کارشناس</b><br>پیش‌فاکتورِ همین اقلام را هم دارید؟ اگر همراهش بفرستید، مرحلهٔ «تأیید مشخصات و درخواست پیش‌فاکتور» لازم نیست.</div>`,
-          [[{ t: "📄 بله، همراه با پیش‌فاکتور", d: "sq:pf" }], [{ t: "📤 نه، فقط مشخصات", d: "sq:go" }], [{ t: "✖️ انصراف", d: "x" }]]);
-      }
+      if (a === "ss") return submitDialog(sendIds("spec"));
       if (a === "sq") {
         const ids = S.d.lines.filter((l) => l.state === "ready").map((l) => l.id);
         if (!ids.length) return say2("هیچ قلمِ «آمادهٔ ارسال»ی نیست.");
@@ -872,7 +858,7 @@
       ${f.can_upload ? `<div>تا <b>${when(f.deadline_at)}</b> (${left}) پیش‌فاکتورِ رسمیِ مهر و امضادار با دست‌کم ${fa(f.min_valid_h)} ساعت اعتبار بفرستید.</div>` : `<div>${st}</div>`}
       ${low}${last}${f.can_upload ? `<div><button class="tp-btn primary" data-fc-up>🧾 بارگذاریِ پیش‌فاکتورِ رسمی</button></div>` : ""}</div>`;
   }
-  const offpfLocked = (ids) => S.d.lines.some((l) => ids.includes(l.id) && l.limits && l.limits.offpf && l.limits.offpf.lock);
+  const offpfLocked = (ids) => S.d.lines.some((l) => ids.includes(l.id) && !l.unavailable && l.limits && l.limits.offpf && l.limits.offpf.lock);
   /** فایل‌گیر در همان کلیک؛ بعد سنجشِ هوشمند و حکم. done(id): بعد از ثبت (برای «📤 ارسال») */
   function offpfUpload(stage, ids, done) {
     pickFile(".pdf,image/*", async (f) => {
@@ -905,6 +891,107 @@
       ask ? "✅ جایگزین شود و ثبت" : stage === "call" ? "✅ ثبت" : "📤 ادامهٔ ارسال", ask ? "✖ نه، سندِ دیگری می‌فرستم" : "انصراف");
     if (ask) { const n = d.querySelector("[data-n]"); if (n) n.addEventListener("click", () => go(false)); }
   }
+  function pdfBar(mobile = false) {
+    if (!S.d.lines.some((l) => EDITABLE.includes(l.state))) return "";
+    return `<div class="sp-row sp-pdf-bar">
+      <button class="tp-btn primary" data-read-pdf>بارگذاری پیش‌فاکتور PDF</button>
+      ${mobile ? '<button class="tp-btn" data-manual-form>فرم اقلام</button>' : '<span class="sp-muted">خوانش با Claude · ورود اطلاعات با تأیید شما</span>'}
+    </div>`;
+  }
+  function bindPdf(root) {
+    $$("[data-manual-form]", root).forEach((b) => { b.onclick = () => openFormSheet(); });
+    $$("[data-read-pdf]", root).forEach((b) => {
+      b.onclick = () => pickFile(".pdf,application/pdf", (file) => {
+        if (!file.size || file.size > 10 * 1048576 || !/\.pdf$/i.test(file.name)) return say("یک PDF تا ۱۰ مگابایت انتخاب کنید.");
+        modal("خوانش پیش‌فاکتور", `<p><b>${esc(file.name)}</b></p><p>فایل و مشخصات اقلام این استعلام برای خوانش به Claude فرستاده می‌شوند. در مرحلهٔ بعد، فیلدهای پیشنهادی را بررسی و انتخاب کنید.</p>`,
+          () => readPdf(file), "خوانش با Claude", "انصراف");
+      });
+    });
+  }
+  async function readPdf(file) {
+    const thread = S.th;
+    const wait = modal("خوانش پیش‌فاکتور", '<p role="status">در حال استخراج اطلاعات…</p>', null, null, "بستن");
+    try {
+      if (await saveDirty()) await loadThread();
+      if (!wait.isConnected || S.th !== thread) return;
+      const result = await api(`/sp/thread/${thread}/read-pdf`, { method: "POST", body: file, headers: { "Content-Type": "application/pdf" } });
+      if (!wait.isConnected || S.th !== thread) return;
+      wait.remove();
+      reviewPdf(file, result.suggestions);
+    } catch (e) {
+      if (wait.isConnected) { wait.remove(); say(e.message); }
+    }
+  }
+  function reviewPdf(file, suggestions) {
+    const entries = [];
+    const cards = suggestions.map((item) => {
+      const l = lineOf(item.line_id);
+      if (!l || l.unavailable || !EDITABLE.includes(l.state)) return "";
+      const lock = lockOf(l), tm = termsFor(l), mode = payModesOf(l);
+      const rows = item.fields.map((field) => {
+        const { key, value, sure } = field;
+        const layer = key.startsWith("layer:") && l.layers.find((x) => x.k === key.slice(6));
+        const current = layer ? layer.s || layer.v : TERM_FIELDS.includes(key) ? tm[key] : key === "title" ? l.s_title || l.title : key === "price" && mode?.cash ? l.prices?.cash : l[key];
+        const fixed = layer ? layer.lock !== false : (key === "title" && lock.title) || (key === "unit" && lock.unit) || (key === "qty" && lock.qty)
+          || (key === "pay" && mode) || (key === "price" && mode && !mode.cash)
+          || (allowOf(key, l) && !allowOf(key, l).includes(value));
+        const same = String(value) === String(current);
+        const index = entries.push({ item, field, mode }) - 1;
+        const confident = sure && !(key === "price" && mode && !item.fields.some((f) => f.key === "pay" && f.value === "نقدی"));
+        const status = same ? "یکسان" : fixed ? "قفل یا خارج از شرایط" : !confident ? "نیاز به بررسی" : current ? "برای جایگزینی تیک بزنید" : "";
+        const display = (v) => v == null || v === "" ? "—" : key === "price" ? money(v) : esc(fa(String(v)));
+        return `<tr><td><input type="checkbox" aria-label="${esc(field.label)}" data-pdf-field="${index}" ${fixed || same ? "disabled" : confident && !current ? "checked" : ""}></td>
+          <td class="t">${esc(field.label)}${key === "price" && mode?.cash ? " · نقد" : ""}${status ? `<div class="sp-muted">${status}</div>` : ""}</td>
+          <td>${display(current)}</td><td><b>${display(value)}</b></td></tr>`;
+      }).join("");
+      return `<section class="sp-card"><b>${esc(tag(l, 120))}</b><div class="sp-muted">عنوان در سند: ${esc(item.title || "—")}</div>
+        <table class="sp-table"><thead><tr><th>انتخاب</th><th>فیلد</th><th>فعلی</th><th>پیشنهاد</th></tr></thead><tbody>${rows}</tbody></table></section>`;
+    }).join("");
+    if (!entries.length) return say("اطلاعات قابل تطبیقی برای اقلام این استعلام پیدا نشد. فرم را دستی تکمیل کنید.");
+    const unmatched = S.d.lines.filter((l) => EDITABLE.includes(l.state) && !l.unavailable && !suggestions.some((s) => s.line_id === l.id));
+    const d = modal("بررسی اطلاعات پیش‌فاکتور", `<p>فقط موارد تیک‌خورده وارد پیش‌نویس می‌شوند. پس از تأیید می‌توانید آن‌ها را ویرایش کنید.</p>
+      ${cards}${unmatched.length ? `<p>بدون تطابق قطعی: ${unmatched.map((l) => esc(tag(l, 70))).join("، ")}</p>` : ""}
+      <label><input type="checkbox" data-attach-source> فایل اصلی هم هنگام ارسال برای کارشناس پیوست شود</label>`,
+      null, "تأیید و ورود به پیش‌نویس", "انصراف");
+    d.classList.add("sp-pdf-review");
+    const yes = $("[data-y]", d), selected = () => $$("[data-pdf-field]:checked", d);
+    d.onchange = () => { yes.disabled = !selected().length; };
+    d.onchange();
+    yes.onclick = async () => {
+      const changes = new Map();
+      for (const input of selected()) {
+        const { item, field, mode } = entries[+input.dataset.pdfField];
+        const body = changes.get(item.line_id) || { reviewed_at: item.reviewed_at };
+        const { key, value } = field;
+        if (TERM_FIELDS.includes(key)) (body.terms ||= {})[key] = value;
+        else if (key.startsWith("layer:")) (body.layers ||= Object.create(null))[key.slice(6)] = value;
+        else if (key === "price" && mode) body.prices = { cash: value };
+        else body[key] = value;
+        changes.set(item.line_id, body);
+      }
+      const attach = $("[data-attach-source]", d).checked;
+      d.onclick = d.onchange = null;
+      $$("button,input", d).forEach((x) => { x.disabled = true; });
+      const errors = [], saved = [];
+      for (const [id, body] of changes) {
+        try {
+          await api(`/sp/line/${id}`, { method: "PUT", json: body });
+          S.formOpen[id] = true;
+          saved.push(id);
+        } catch (e) { errors.push(`${tag(lineOf(id), 60)} — ${e.message}`); }
+      }
+      d.remove();
+      if (attach && saved.length) S.pfFile = file;
+      S.tab = "spec";
+      try {
+        await loadThread();
+        if (!phoneMode) openFormSheet(saved[0]);
+        if (saved.length) jumpTo(`[data-line="${saved[0]}"]`);
+      } catch (e) { errors.push(e.message); }
+      if (errors.length) say(`${fa(saved.length)} قلم ذخیره شد.\n${errors.join("\n")}`);
+    };
+  }
+
   function sideHtml() {
     const d = S.d, th = d.thread;
     const todo = d.lines.filter((l) => FILLING.includes(l.state)).length;
@@ -915,13 +1002,14 @@
       ${S.threads.length > 1 ? `<div class="sp-pills">${S.threads.map((t) => `<button class="sp-pill ${S.th === t.id ? "on" : ""}" data-th="${t.id}">استعلام ${esc(t.request_id)}${t.unread ? ` <span class="sp-badge">${fa(t.unread)}</span>` : ""}${S.pfRead && t.need_pf ? ` <span class="sp-badge wait">پیش‌فاکتور</span>` : ""}</button>`).join("")}</div>` : ""}
       <div class="sup-head"><div><h2>استعلام ${esc(th.request_id)}</h2><div class="sp-muted">کارشناس خرید: ${esc(th.expert)} · شرکت ${esc(S.company)}</div></div>
         ${S.botLogin && !inTg ? `<a class="tp-btn xs" href="${esc(S.botLogin)}" target="_blank" rel="noopener">📲 همین پنل در تلگرام</a>` : ""}</div>
+      ${pdfBar()}
       ${fcBanner()}
       <nav class="sp-tabs sp-sticky">${tab("spec", "📝 مشخصات اقلام", todo)}${tab("ready", "📤 ارسال‌ها و پیش‌فاکتور", ready + needPf, needPf > 0)}</nav>
       <section id="pane">${S.tab === "spec" ? specPane() : readyPane()}</section></div>`;
   }
   /* فیلدهای هر کارت: data-f (مقدار، واحد، قیمت، توضیح، عنوانِ 🔓) و data-ly (لایه‌های 🔓) */
-  const fieldsOf = (c) => $$("[data-f], [data-ly]", c);
-  const fkey = (i) => (i.dataset.f ? `f:${i.dataset.f}` : `y:${i.dataset.ly}`);
+  const fieldsOf = (c) => $$("[data-f], [data-ly], [data-pr], [data-rt]", c);
+  const fkey = (i) => i.dataset.pr ? "pr:" + i.dataset.pr : i.dataset.rt ? "rt:" + i.dataset.rt : (i.dataset.f ? `f:${i.dataset.f}` : `y:${i.dataset.ly}`);
   /** پیش از رسمِ دوبارهٔ فرم: مقدارهای نیمه‌نوشتهٔ کارت‌های تغییرکرده و جای اسکرول */
   /**
    * موبایل (آبان ۱۴۰۵، خواستهٔ مالک): «📝 فرم قیمت و شرایط» — همان فرمِ کنارِ دسکتاپ (مشخصات اقلام، قیمت‌ها، شرایط فاکتور، ارسال)
@@ -957,7 +1045,7 @@
   function jumpTo(sel) {
     const el = $(sel);
     if (!el) return;
-    el.scrollIntoView({ block: "center" });
+    el.scrollIntoView({ block: el.matches("[data-line]") ? "start" : "center" });
     el.classList.add("sp-flash");
     setTimeout(() => el.classList.remove("sp-flash"), 1600);
   }
@@ -977,11 +1065,11 @@
   };
   /* فاز ۴ب گام ۳: «📋 شرایط خرید»ِ شرکت — قیدِ 🔒ِ مشترکِ اقلامِ قابلِ ویرایش (sp-core.js:threadFull) و خواستهٔ 🔓ِ هر قلم.
      🔒 بیرون از قید پذیرفته نیست (سرور هم می‌سنجد)؛ اقلامِ ناسازگار جدا فرستاده می‌شوند */
-  const TL = () => (S.d && S.d.terms_lock) || { lock: {}, conflict: [] };
-  const allowOf = (f) => { const t = TL(); return t.conflict.includes(f) ? null : t.lock[f] && t.lock[f].length ? t.lock[f] : null; };
+  const TL = (l) => l?.terms_lock || (S.d && S.d.terms_lock) || { lock: {}, conflict: [] };
+  const allowOf = (f, l) => { const t = TL(l); return t.conflict.includes(f) ? null : t.lock[f] && t.lock[f].length ? t.lock[f] : null; };
   const rangeFa = (d) => (d.from && d.to ? `بین ${fa(d.from)} و ${fa(d.to)}` : d.to ? `حداکثر تا ${fa(d.to)}` : `از ${fa(d.from)} به بعد`);
   function limHint(f, l) {
-    const t = TL(), L = l && l.limits && l.limits[f === "valid_days" ? "valid" : f];
+    const t = TL(l), L = l && l.limits && l.limits[f === "valid_days" ? "valid" : f];
     if (t.conflict.includes(f)) return `<i class="sp-lim warn">⚠️ اقلامِ این استعلام شرطِ متفاوت دارند؛ هر بار اقلامِ هم‌شرط را با هم بفرستید</i>`;
     /* کمینهٔ اعتبار پیش‌فاکتور (روز) */
     if (f === "valid_days") {
@@ -993,7 +1081,7 @@
       if (d && (d.from || d.to)) return `<i class="sp-lim">🔒 ${esc(rangeFa(d))}</i>`;
       return L && (L.from || L.to) ? `<i class="sp-lim open">🔓 خواستهٔ شرکت: ${esc(rangeFa(L))}</i>` : "";
     }
-    const a = allowOf(f);
+    const a = allowOf(f, l);
     if (a) return `<i class="sp-lim">🔒 فقط ${esc(a.join(" یا "))}</i>`;
     return L && L.opts ? `<i class="sp-lim open">🔓 خواستهٔ شرکت: ${esc(L.opts.join(" یا "))}</i>` : "";
   }
@@ -1036,7 +1124,7 @@
   }
   function termsBox(l, ed) {
     const t = termsFor(l);
-    const opt = (f) => `<option value="">—</option>${(S.enums[f] || []).filter((v) => !allowOf(f) || allowOf(f).includes(v)).map((v) => `<option ${t[f] === v ? "selected" : ""}>${esc(v)}</option>`).join("")}`;
+    const opt = (f) => `<option value="">—</option>${(S.enums[f] || []).filter((v) => !allowOf(f, l) || allowOf(f, l).includes(v)).map((v) => `<option ${t[f] === v ? "selected" : ""}>${esc(v)}</option>`).join("")}`;
     const ro = ed ? "" : "disabled";
     const req = (f) => (TERM_REQUIRED.includes(f) ? " <i class=\"sp-req\">*</i>" : "");
     return `<div class="sp-box3 terms"><b class="sp-bt">🧾 شرایط فاکتور</b>
@@ -1066,9 +1154,12 @@
     return old && `${old.s || old.v}${old.u || ""}` !== `${x.s || x.v}${x.u || ""}`;
   }
   function availabilityBox(l) {
-    if (!l.model_id) return "";
-    const ed = FILLING.includes(l.state), dis = ed ? "" : "disabled";
-    return `<div class="sp-availability"><b>وضعیت تأمین مدل ${fa(l.model_no)}:</b><button class="tp-btn sm ${!l.unavailable ? "on" : ""}" data-availability="1" data-line-id="${l.id}" ${dis}>✓ دارم</button><button class="tp-btn sm ${l.unavailable ? "off" : ""}" data-availability="0" data-line-id="${l.id}" ${dis}>✕ ندارم</button>${l.unavailable ? `<span class="sp-muted">عدم تأمین فقط برای همین مدل ثبت می‌شود و قیمت لازم ندارد.</span>` : `<span class="sp-muted">قیمت و شرایط این مدل مستقل است.</span>`}</div>`;
+    if (!EDITABLE.includes(l.state)) return "";
+    return `<div class="sp-availability">
+      <label><input type="checkbox" data-choice="price" ${!l.unavailable && l.state !== "new" ? "checked" : ""}> برای این قلم قیمت می‌دهم</label>
+      <label><input type="checkbox" data-choice="decline" ${l.unavailable ? "checked" : ""}> ندارم</label>
+      ${l.state === "new" ? '<span class="sp-muted">فعلاً بی‌پاسخ</span>' : ""}
+    </div>`;
   }
   function supplierModelDialog(l) {
     const layers = Object.fromEntries(l.layers.map((x) => [x.k, x.s || x.v]));
@@ -1084,6 +1175,16 @@
   function formCard(l) {
     const ed = FILLING.includes(l.state);
     /* آبان ۱۴۰۵ (خواستهٔ مالک): فرمِ کامل پیش‌فرض است — قیمت و شرایط همان اول در فیلدها، بی گفت‌وگوی گام‌به‌گام؛ «↩ خلاصه» جمعش می‌کند */
+    if (l.unavailable || l.state === "new") {
+      return `<article class="sp-card" data-line="${l.id}" data-line-no="${l.no || ""}">
+        <header><h3>${code(l)}${esc(l.title)}${l.model_no ? ` — مدل ${fa(l.model_no)}` : ""}</h3>
+          <span>${qty(l.req_qty)} ${esc(l.req_unit || "")}</span></header>
+        <div class="sp-muted">${esc(l.layers.map((x) => `${x.k}: ${x.v}`).join(" · "))}</div>
+        ${availabilityBox(l)}
+        ${l.unavailable ? `<div class="sp-muted">عدم تأمین · ${esc(l.state_fa)}</div>` : ""}
+        ${l.state === "final" && S.d.revise ? `<button class="tp-btn sm" data-revise="${l.id}">اصلاح پاسخ</button>` : ""}
+      </article>`;
+    }
     if (ed && S.formOpen[l.id] === false) return summaryCard(l);
     const ro = ed && !l.unavailable ? "" : "readonly";
     const lk = lockOf(l);
@@ -1132,25 +1233,19 @@
     </article>`;
   }
   /** کادرِ ارسال: هم در «مشخصات اقلام»، هم در «ارسال‌ها». خوانش هوشمند خاموش (فاز ۴): پیش‌نمایشِ پیش‌فاکتورِ سامانه و بعد ارسال */
+  const pending = () => S.d.lines.filter((l) => ["draft", "returned"].includes(l.state));
   function sendBox(where) {
     const ready = S.d.lines.filter((l) => l.state === "ready");
-    const cnt = `${ready.length ? `${fa(ready.length)} قلمِ آماده${where === "spec" ? "" : " (تیک‌خورده‌های جدول)"}` : "هنوز قلمی «آمادهٔ ارسال» نیست"}`;
-    if (!S.pfRead) {
-      return `<div class="sp-sendbox">
-        <div class="sp-row"><b>📤 ارسال برای کارشناس</b><span class="sp-muted">${cnt}</span>${UI.info("sup.panel", "راهنما")}</div>
-        <div class="sp-row" style="margin-top:8px">
-          <label class="tp-btn sm sp-pfplus">📎 پیش‌فاکتورِ خودم<input type="file" data-pf-pick accept=".pdf,image/*" hidden></label>
-          ${S.pfFile ? `<span class="sp-pfname">📎 ${esc(S.pfFile.name)} <button class="tp-btn xs" data-pf-clear title="برداشتن">✕</button></span>` : `<span class="sp-muted">اختیاری</span>`}
-          <span class="sp-grow"></span><button class="tp-btn" data-preview="${where}">👁 پیش‌نمایش پیش‌فاکتور</button>
-          <button class="tp-btn primary" data-send-box="${where}" ${ready.length ? "" : "disabled"}>📤 ارسال…</button>
-        </div></div>`;
-    }
+    const blocked = pending();
     return `<div class="sp-sendbox">
-      <div class="sp-row"><b>📤 ارسال برای کارشناس</b><span class="sp-muted">${cnt} — مشخصات به‌شکل کارت در گفت‌وگو هم می‌نشیند.</span></div>
+      <div class="sp-row"><b>ارسال برای کارشناس</b><span class="sp-muted" data-pick-count>${fa(ready.length)} پاسخ آماده</span>${UI.info("sup.panel", "راهنما")}</div>
+      ${blocked.length ? `<div class="sp-muted">برای ارسال، اقلام زیر را تکمیل و «آمادهٔ ارسال» کنید یا تیک قیمت را بردارید.
+        ${blocked.map((l) => `<div>${code(l)}${esc(l.title)} — ${esc(missOf(l).join("، ") || "منتظر تأیید شما")}</div>`).join("")}</div>` : ""}
       <div class="sp-row" style="margin-top:8px">
-        <label class="tp-btn sm sp-pfplus">📄 پیش‌فاکتور +<input type="file" data-pf-pick accept=".pdf,image/*" hidden></label>
-        ${S.pfFile ? `<span class="sp-pfname">📄 ${esc(S.pfFile.name)} <button class="tp-btn xs" data-pf-clear title="برداشتن">✕</button></span>` : `<span class="sp-muted">اختیاری</span>`}
-        <span class="sp-grow"></span><button class="tp-btn primary" data-send-box="${where}" ${ready.length ? "" : "disabled"}>📤 ارسال${S.pfFile ? " با پیش‌فاکتور" : ""}</button>
+        <label class="tp-btn sm sp-pfplus">پیوست فایل اصلی<input type="file" data-pf-pick accept=".pdf,image/*" hidden></label>
+        ${S.pfFile ? `<span class="sp-pfname">${esc(S.pfFile.name)} <button class="tp-btn xs" data-pf-clear title="برداشتن">✕</button></span>` : '<span class="sp-muted">اختیاری</span>'}
+        <span class="sp-grow"></span><button class="tp-btn" data-preview="${where}">پیش‌نمایش پیش‌فاکتور</button>
+        <button class="tp-btn primary" data-send-box="${where}">ارسال…</button>
       </div></div>`;
   }
   function specPane() {
@@ -1186,11 +1281,11 @@
     const d = S.d;
     const ready = d.lines.filter((l) => l.state === "ready");
     const byId = new Map(d.lines.map((l) => [l.id, l]));
-    const sum = ready.reduce((s, l) => s + (l.total || 0), 0);
+    const sum = ready.reduce((s, l) => s + (l.unavailable ? 0 : Math.round(l.total || 0)), 0);
     let h = `<div class="sp-card"><header><h3>اقلام آمادهٔ ارسال</h3></header>`;
     h += ready.length ? `<div class="sp-scroll"><table class="sp-table"><thead><tr><th></th><th>قلم</th><th>مقدار</th><th>واحد</th><th>قیمت واحد (ریال)</th><th>قیمت کل (ریال)</th></tr></thead><tbody>
-      ${ready.map((l) => `<tr><td><input type="checkbox" data-pick="${l.id}" checked></td><td class="t">${code(l)}${esc(l.s_title || l.title)}</td><td>${qty(l.qty)}</td><td>${esc(l.unit || "")}</td><td><b>${money(l.price)}</b></td><td><b>${money(l.total)}</b></td></tr>`).join("")}
-      </tbody><tfoot><tr><td></td><td class="t">جمع</td><td colspan="3"></td><td>${money(sum)}</td></tr></tfoot></table></div>
+      ${ready.map((l) => `<tr><td><input type="checkbox" data-pick="${l.id}" ${S.excluded.has(l.id) ? "" : "checked"}></td><td class="t">${code(l)}${esc(l.s_title || l.title)}</td>${l.unavailable ? '<td colspan="4">ندارم</td>' : `<td>${qty(l.qty)}</td><td>${esc(l.unit || "")}</td><td>${money(l.price)}</td><td>${money(l.total)}</td>`}</tr>`).join("")}
+      </tbody><tfoot><tr><td></td><td class="t">جمع</td><td colspan="3"></td><td data-selected-sum>${money(sum)}</td></tr></tfoot></table></div>
       <div class="sp-muted" style="margin-top:6px">🧾 شرایط فاکتور: ${esc(termsLine(S.termsDraft)) || "—"}</div>`
       : `<p class="sp-muted">هنوز قلمی «آمادهٔ ارسال» نیست. ${UI.info("sup.panel", "راهنما")}</p>`;
     h += `${sendBox("ready")}</div>`;
@@ -1200,13 +1295,13 @@
       const ls = b.line_ids.map((id) => byId.get(id)).filter(Boolean);
       const open = ["pending", "approved", "proforma"].includes(b.state);
       /* خوانش هوشمند خاموش: پیش‌فاکتورِ سامانه دیدنی و Word؛ پیش‌فاکتورِ خودِ تأمین‌کننده فقط پیوست */
-      const gen = !S.pfRead ? `<div class="sp-row"><button class="tp-btn xs" data-gen-pf="${b.id}">👁 پیش‌فاکتور</button><button class="tp-btn xs" data-gen-word="${b.id}">⬇️ Word</button>
+      const gen = !S.pfRead && !b.declined ? `<div class="sp-row"><button class="tp-btn xs" data-gen-pf="${b.id}">👁 پیش‌فاکتور</button><button class="tp-btn xs" data-gen-word="${b.id}">⬇️ Word</button>
           ${b.pf ? `<span class="sp-muted">📎 پیوست: ${esc(b.pf.name)}</span><button class="tp-btn xs" data-open-pf="${b.id}">دیدنِ پیوست</button>` : ""}</div>
         ${open ? `<div class="sp-muted">منتظر ${b.state === "pending" ? "بررسیِ" : "تأیید نهاییِ"} کارشناس.</div>
           <div class="sp-row"><input class="tp-input sp-grow" type="file" data-pf-file="${b.id}" accept=".pdf,image/*"><button class="tp-btn xs" data-pf="${b.id}">📎 ${b.pf ? "عوض کردنِ پیوست" : "پیوستِ پیش‌فاکتورِ خودم"}</button></div>` : ""}` : "";
       h += `<div class="sp-bundle" data-bundle="${b.id}"><header><b>بستهٔ ${fa(b.id)}</b><span class="sp-st ${b.state}">${esc(b.state_fa)}</span><span class="sp-muted">${when(b.created_at)}</span></header>
-        <div class="sp-muted">${ls.map((l) => `${code(l)}${esc(l.s_title || l.title)} — ${qty(l.qty)} ${esc(l.unit || "")} × <b>${money(l.price)}</b>`).join("<br>")}</div>
-        ${termsLine(b.terms) ? `<div class="sp-muted">🧾 ${esc(termsLine(b.terms))}</div>` : ""}
+        <div class="sp-muted">${ls.map((l) => `${code(l)}${esc(l.s_title || l.title)} — ${l.unavailable ? "ندارم" : esc(lineSumTxt(l))}`).join("<br>")}</div>
+        ${!b.declined && termsLine(b.terms) ? `<div class="sp-muted">🧾 ${esc(termsLine(b.terms))}</div>` : ""}
         ${b.comment ? `<div class="sp-comment">${esc(b.comment)}</div>` : ""}
         ${gen}
         ${S.pfRead && b.state === "approved" ? `<div class="tp-note">مشخصات تأیید شد. پیش‌فاکتورِ همین ${fa(ls.length)} قلم را بارگذاری کنید. ${UI.info("sup.panel", "راهنما")}</div>
@@ -1262,18 +1357,36 @@
   /** شناسه‌های اقلامی که کادرِ ارسال برایشان است: جدولِ «ارسال‌ها» (تیک‌خورده‌ها) یا همهٔ آماده‌ها */
   function sendIds(where) {
     const side = $("#side"), picks = side ? $$("[data-pick]", side) : [];
-    return where === "ready" && picks.length ? picks.filter((x) => x.checked).map((x) => +x.dataset.pick) : S.d.lines.filter((l) => l.state === "ready").map((l) => l.id);
+    return where === "ready" && picks.length ? picks.filter((x) => x.checked).map((x) => +x.dataset.pick) : S.d.lines.filter((l) => l.state === "ready" && !S.excluded.has(l.id)).map((l) => l.id);
   }
   function bindSide() {
     const side = $("#side"); if (!side) return;
+    bindPdf(side);
     const Q = (s) => $$(s, side);
-    Q("[data-tab]").forEach((b) => { b.onclick = () => { S.tab = b.dataset.tab; side.innerHTML = sideHtml(); bindSide(); }; });
+    Q("[data-tab]").forEach((b) => { b.onclick = async () => { try { await saveDirty(); S.tab = b.dataset.tab; await loadThread(); } catch (e) { say(e.message); } }; });
     Q("[data-th]").forEach((b) => { b.onclick = () => openThread(+b.dataset.th).catch((e) => say(e.message)); });
     /* کارتِ خلاصه: «📝 پر کردن اطلاعات» کارت‌های نوبتی را در گوشی می‌آورد؛ «ویرایش جزئی» فرمِ کامل را باز می‌کند */
     Q("[data-wz]").forEach((b) => { b.onclick = () => { bot(`wz:${b.dataset.wz}`); const ph = $(".ph-screen"); if (ph) ph.scrollIntoView({ block: "nearest", behavior: "smooth" }); }; });
     Q("[data-form-open]").forEach((b) => { b.onclick = () => { S.formOpen[+b.dataset.formOpen] = true; rerenderCard(+b.dataset.formOpen); }; });
     Q("[data-form-close]").forEach((b) => { b.onclick = () => { const id = +b.dataset.formClose; if (S.dirty.has(id) && !confirm("تغییرات ذخیره‌نشده دارید. بی ذخیره بسته شود؟")) return; S.dirty.delete(id); S.formOpen[id] = false; rerenderCard(id); }; });
-    Q("[data-availability]").forEach((b) => { b.onclick = async () => { try { await api(`/sp/line/${b.dataset.lineId}/availability`, { json: { available: b.dataset.availability === "1" } }); await loadThread(); } catch (e) { say(e.message); } }; });
+    Q("[data-choice]").forEach((input) => { input.onchange = async () => {
+      const { id, c } = cardOf(input);
+      const available = input.checked ? input.dataset.choice === "price" : null;
+      $$("[data-choice]", c).forEach((x) => { x.disabled = true; });
+      try {
+        if (S.dirty.has(id)) {
+          try { await saveLine(id); }
+          catch (e) {
+            if (!confirm(`${e.message}\nتغییرات ذخیره‌نشدهٔ این قلم کنار گذاشته شود؟`)) throw e;
+            S.dirty.delete(id);
+          }
+        }
+        S.excluded.delete(id);
+        await api(`/sp/line/${id}/availability`, { json: { available } });
+        S.formOpen[id] = true;
+        await loadThread();
+      } catch (e) { renderAll(); say(e.message); }
+    }; });
     Q("[data-new-model]").forEach((b) => { b.onclick = () => supplierModelDialog(lineOf(b.dataset.newModel)); });
     Q("[data-ready-sum]").forEach((b) => { b.onclick = async () => { const id = cardOf(b).id; try { await api(`/sp/line/${id}/ready`, { json: { on: true } }); await loadThread(); } catch (e) { say(e.message); } }; });
     Q("[data-f], [data-ly]").forEach((i) => { i.oninput = () => { const x = cardOf(i); S.dirty.add(x.id); if (i.dataset.f === "qty" || i.dataset.f === "price") recalc(x.c); }; });
@@ -1332,11 +1445,27 @@
     Q("[data-upload]").forEach((b) => { b.onclick = () => uploadFile(cardOf(b)); });
     Q("[data-open-file]").forEach((b) => { b.onclick = () => openUrl(`/sp/file/${b.dataset.openFile}/url`); });
     Q("[data-del-file]").forEach((b) => { b.onclick = () => modal("حذف پیوست", "<p>این پیوست حذف شود؟</p>", async () => { try { await api(`/sp/file/${b.dataset.delFile}`, { method: "DELETE" }); await loadThread(); } catch (e) { say(e.message); } }, "حذف", "انصراف"); });
-    Q("[data-pf-pick]").forEach((inp) => { inp.onchange = () => { const f = inp.files && inp.files[0]; if (!f) return; if (f.size > 20 * 1048576) return say("حجم فایل بیشتر از ۲۰ مگابایت است."); S.pfFile = f; side.innerHTML = sideHtml(); bindSide(); }; });
-    Q("[data-pf-clear]").forEach((b) => { b.onclick = () => { S.pfFile = null; side.innerHTML = sideHtml(); bindSide(); }; });
+    Q("[data-pf-pick]").forEach((inp) => { inp.onchange = () => { const f = inp.files && inp.files[0]; if (!f) return; if (f.size > 20 * 1048576) return say("حجم فایل بیشتر از ۲۰ مگابایت است."); S.pfFile = f; renderAll(); }; });
+    Q("[data-pf-clear]").forEach((b) => { b.onclick = () => { S.pfFile = null; renderAll(); }; });
+    const updateSend = () => {
+      const selected = sendIds(S.tab).map(lineOf);
+      const priced = selected.filter((l) => !l.unavailable);
+      const count = S.d.lines.filter((l) => l.state === "ready").length;
+      Q("[data-pick-count]").forEach((c) => { c.textContent = count === selected.length ? `${fa(count)} پاسخ آماده`
+        : `${fa(selected.length)} از ${fa(count)} پاسخ آماده انتخاب شده · تغییر در «ارسال‌ها و پیش‌فاکتور»`; });
+      const blocked = pending().length > 0 || !selected.length;
+      Q("[data-send-box], [data-send-ready]").forEach((b) => {
+        b.disabled = blocked;
+        b.textContent = selected.length && !priced.length ? "اعلام عدم تأمین" : "ارسال…";
+      });
+      Q("[data-preview]").forEach((b) => { b.disabled = blocked || !priced.length; });
+      Q("[data-selected-sum]").forEach((c) => { c.textContent = money(priced.reduce((s, l) => s + Math.round(l.total || 0), 0)); });
+    };
+    Q("[data-pick]").forEach((i) => { i.onchange = () => { if (i.checked) S.excluded.delete(+i.dataset.pick); else S.excluded.add(+i.dataset.pick); updateSend(); }; });
+    updateSend();
     Q("[data-send-box]").forEach((b) => { b.onclick = () => submitDialog(sendIds(b.dataset.sendBox)); });
     Q("[data-preview]").forEach((b) => { b.onclick = () => previewDialog(sendIds(b.dataset.preview), true); });
-    Q("[data-send-ready]").forEach((b) => { b.onclick = () => submitDialog(S.d.lines.filter((l) => l.state === "ready").map((l) => l.id)); });
+    Q("[data-send-ready]").forEach((b) => { b.onclick = () => submitDialog(sendIds(S.tab)); });
     Q("[data-pf]").forEach((b) => { b.onclick = () => uploadPf(+b.dataset.pf); });
     Q("[data-open-pf]").forEach((b) => { b.onclick = () => openUrl(`/sp/bundle/${b.dataset.openPf}/pf-url`); });
     Q("[data-gen-pf]").forEach((b) => { b.onclick = () => bundlePfDialog(+b.dataset.genPf); });
@@ -1347,12 +1476,23 @@
   }
   function submitDialog(ids) {
     if (!ids.length) return say("دست‌کم یک قلم را تیک بزنید.");
+    if (pending().length) return say("اقلام فعال را آمادهٔ ارسال کنید یا تیک قیمت را بردارید.");
+    if (ids.every((id) => lineOf(id).unavailable)) {
+      return modal("اعلام عدم تأمین", `<p>عدم تأمین این اقلام بدون پیش‌فاکتور و پیوست به کارشناس اعلام شود؟</p>${ids.map((id) => `<p>${code(lineOf(id))}${esc(lineOf(id).title)}</p>`).join("")}`, async () => {
+        try {
+          await api(`/sp/thread/${S.th}/submit`, { json: { line_ids: ids } });
+          S.pfFile = null;
+          await loadThread();
+          say("عدم تأمین به کارشناس اعلام شد.");
+        } catch (e) { say(e.message); }
+      }, "اعلام عدم تأمین", "انصراف");
+    }
     /* خوانش هوشمند خاموش: اول پیش‌نمایشِ همان پیش‌فاکتوری که سامانه می‌سازد، «📤 ارسال» در همان پنجره */
     if (!S.pfRead) return previewDialog(ids, true);
     const ls = S.d.lines.filter((l) => ids.includes(l.id));
     const pf = S.pfFile;
     modal("ارسال مشخصات", `<p>مشخصات ${fa(ids.length)} قلم برای کارشناس فرستاده شود؟ تا تصمیم کارشناس، این اقلام قابل ویرایش نیستند.</p>
-      <p class="sp-muted">${ls.map((l) => `• ${code(l)}${esc(l.title)} — ${qty(l.qty)} ${esc(l.unit || "")} × ${money(l.price)} ریال`).join("<br>")}</p>
+      <p class="sp-muted">${ls.map((l) => l.unavailable ? `• ${code(l)}${esc(l.title)} — ندارم` : `• ${code(l)}${esc(l.title)} — ${qty(l.qty)} ${esc(l.unit || "")} × ${money(l.price)} ریال`).join("<br>")}</p>
       <p class="sp-muted">🧾 ${esc(termsLine(S.termsDraft)) || "—"}</p>
       <p>${pf ? `📄 همراه با پیش‌فاکتور «<b>${esc(pf.name)}</b>» — مرحلهٔ «تأیید و درخواست پیش‌فاکتور» لازم نیست.` : "📄 بدون پیش‌فاکتور — بعد از تأیید کارشناس می‌فرستید (یا اول با «📄 پیش‌فاکتور +» اضافه کنید)."}</p>`, async () => {
       try {
@@ -1385,11 +1525,13 @@
       if (await saveDirty()) await loadThread();
       r = await api(`/sp/thread/${S.th}/preview`, { json: { line_ids: ids && ids.length ? ids : null } });
     } catch (e) { return say(e.message); }
-    const send = !!(canSend && ids && ids.length && r.ready);
+    const send = !!(canSend && ids?.length && r.ready && !pending().length && ids.every((id) => lineOf(id)?.state === "ready"));
     const miss = r.missing.length ? `<div class="tp-note warn">⛔ هنوز کامل نیست — خانه‌های قرمز را پر کنید${r.missing.some((m) => /^(qty|price):/.test(m)) ? " (مقدار یا قیمتِ بعضی اقلام هم مانده)" : ""}؛ بعد «آمادهٔ ارسال» و «📤 ارسال».</div>` : "";
     const tail = send ? `<p class="sp-muted">با «📤 ارسال»، همین پیش‌فاکتور و مشخصاتِ ${fa(r.line_ids.length)} قلم برای کارشناس می‌رود و تا تصمیمِ او قابل ویرایش نیست.${S.pfFile ? ` پیوست: پیش‌فاکتورِ خودتان «${esc(S.pfFile.name)}».` : ""}</p>` : "";
-    const d = modal("👁 پیش‌نمایش پیش‌فاکتور", `${miss}${pfTools()}<style>${r.css}</style><div class="sp-pfview">${r.html}</div>${tail}`,
-      send ? () => doSubmit(r.line_ids) : null, send ? "📤 ارسال برای کارشناس" : null, "بستن");
+    const declined = r.line_ids.map(lineOf).filter((l) => l?.unavailable);
+    const notice = declined.length ? `<p>اعلام عدم تأمین همراه پیشنهاد: ${declined.map((l) => esc(tag(l, 80))).join("، ")}</p>` : "";
+    const d = modal("👁 پیش‌نمایش پیش‌فاکتور", `${notice}${miss}${pfTools()}<style>${r.css}</style><div class="sp-pfview">${r.html}</div>${tail}`,
+      send ? () => S.pfRead ? submitDialog(r.line_ids) : doSubmit(r.line_ids) : null, send ? "📤 ارسال برای کارشناس" : null, "بستن");
     d.classList.add("sp-pfmodal");
     bindPfTools(d, { css: r.css, html: r.html, name: `پیش‌نمایش پیش‌فاکتور — درخواست ${S.d.thread.request_id}`,
       word: () => downloadDocx(`/sp/thread/${S.th}/preview?format=docx`, `پیش‌نمایش پیش‌فاکتور — درخواست ${S.d.thread.request_id}`, { line_ids: r.line_ids }) });

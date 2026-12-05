@@ -268,10 +268,10 @@ const specTxt = (l) => layersOf(l).map(layerTxt).join(" · ");
  */
 const itemSnap = (l, withPrice) => ({
   no: l.no || null, model_id: l.model_id || 0, model_no: l.model_no || 0, unavailable: !!l.unavailable, title: lineTitle(l), head: l.head || null, qty: l.qty == null ? null : Number(l.qty), unit: l.unit || null,
-  ...(withPrice ? { price: l.price == null ? null : Number(l.price) } : {}), layers: lineLayers(l), extra: extraOf(l),
+  ...(withPrice ? { price: l.unavailable || l.price == null ? null : Number(l.price) } : {}), layers: lineLayers(l), extra: extraOf(l),
   ...(withPrice && T(l.note) ? { note: T(l.note).slice(0, 300) } : {}),
   /* «قیمتِ نقدی و اعتباری»: قیمتِ نقد و هر مدتِ اعتباری با درصدِ تعدیل */
-  ...(withPrice && pricesOf(l) ? { prices: pricesOf(l) } : {}),
+  ...(!l.unavailable && withPrice && pricesOf(l) ? { prices: pricesOf(l) } : {}),
   /* «📋 شرایط خرید»ِ شرکت (فقط کارتِ استعلام و یادآوری) — terms-locks.js:limitsTxt */
   ...(!withPrice && T(l.lim) ? { lim: T(l.lim) } : {}),
 });
@@ -280,7 +280,7 @@ const itemBlock = (l, withPrice) => {
   const amount = withPrice && l.unavailable ? "تأمین نمی‌کند" : withPrice ? `${qtyTxt(l.qty)} ${T(l.unit)} × ${moneyTxt(l.price)} ریال = ${moneyTxt(Number(l.qty) * Number(l.price))} ریال` : `${qtyTxt(l.qty)} ${T(l.unit)}`;
   const spec = specTxt(l);
   return `▫️ ${codeTxt(l.no)}${lineTitle(l)}\n    ${amount}${spec ? `\n    ${spec}` : ""}${withPrice && T(l.note) ? `\n    📝 ${T(l.note).slice(0, 300)}` : ""}`
-    + `${withPrice && pricesOf(l) ? `\n    ${pricesTxt(pricesOf(l))}` : ""}${!withPrice && T(l.lim) ? `\n    📋 شرایط خرید: ${T(l.lim)}` : ""}`;
+    + `${!l.unavailable && withPrice && pricesOf(l) ? `\n    ${pricesTxt(pricesOf(l))}` : ""}${!withPrice && T(l.lim) ? `\n    📋 شرایط خرید: ${T(l.lim)}` : ""}`;
 };
 /** «💵 نقد ۵۲۰٬۰۰۰ · 💳 ۱ ماهه ۵۳۵٬۶۰۰ (+۳٪) · ۲ ماهه —» */
 export const pricesTxt = (p) => [Number(p.cash) > 0 ? `💵 نقد ${moneyTxt(p.cash)}` : null, ...CREDIT_MONTHS.map((m) => (Number(p[`c${m}`]) > 0 ? `💳 ${faN(m)} ماهه ${moneyTxt(p[`c${m}`])}${p[`r${m}`] != null ? ` (${Number(p[`r${m}`]) >= 0 ? "+" : ""}${faN(p[`r${m}`])}٪)` : ""}` : null))].filter(Boolean).join(" · ");
@@ -733,14 +733,14 @@ export const clearedUpTo = (th, side) => Number((side === "e" ? th.e_clear : th.
  * عنوانِ پیشنهادیِ او وقتی عنوان 🔓 است؛ locks: {title, qty, unit, legacy} — qty 🔒 یعنی کلِ مقدار، unit یعنی واحدِ درخواست ثابت است.
  */
 export function lineOut(l) {
-  const qty = l.qty == null ? null : Number(l.qty), price = l.price == null ? null : Number(l.price);
+  const qty = l.qty == null ? null : Number(l.qty), price = l.unavailable || l.price == null ? null : Number(l.price);
   const lk = locksOfLine(l), s = sOf(l), ch = s.layers || {};
   return {
     id: l.id, no: l.no || null, item_id: l.item_id, model_id: l.model_id || 0, model_no: l.model_no || 0, title: l.title, s_title: T(s.title) || null, head: l.head,
     layers: parse(l.layers_json, []).map((x) => ({ ...x, lock: lk.layers[x.k] !== false, ...(T(ch[x.k]) && T(ch[x.k]) !== x.v ? { s: T(ch[x.k]) } : {}) })),
     extra: parse(l.extra_json, []), locks: { title: lk.title, qty: lk.qty, unit: lk.unit, legacy: lk.legacy },
     req_qty: l.req_qty, req_unit: l.req_unit, qty, unit: l.unit, price, total: qty != null && price != null ? qty * price : null,
-    note: l.note, state: l.state, state_fa: LINE_FA[l.state] || l.state, bundle_id: l.bundle_id, quote_id: l.quote_id, missing: lineMissing(l), prices: pricesOf(l),
+    note: l.note, state: l.state, state_fa: LINE_FA[l.state] || l.state, bundle_id: l.bundle_id, quote_id: l.quote_id, missing: lineMissing(l), prices: l.unavailable ? null : pricesOf(l),
     terms: parse(l.terms_json, null), unavailable: !!l.unavailable,
   };
 }
@@ -759,13 +759,14 @@ export function bundleOut(b, side, opt = {}) {
   const totals = proformaData({ lines: lines.map((l) => ({
     qty: l.qty, price: l.price, unavailable: l.unavailable, vat: (snapshots[l.id] || lineTermsOf(l, terms)).vat,
   })) });
-  const match = opt.pfRead === false && side === "e" && opt.lines
+  const declined = lines.length > 0 && lines.every((l) => l.unavailable);
+  const match = (declined || opt.pfRead === false) && side === "e" && opt.lines
     ? supplierRes(lines, terms, snapshots)
     : ai ? resolve(ai, accept) : null;
   return {
     id: b.id, line_ids: ids, state: b.state, state_fa: BUNDLE_FA[b.state] || b.state, comment: b.comment, terms, line_terms: snapshots,
     totals: { sum: totals.sum, vat: totals.vat, grand: totals.grand },
-    pf: b.pf_key ? { name: b.pf_name, mime: b.pf_mime, size: b.pf_size, at: b.pf_at } : null, gen: true,
+    pf: b.pf_key ? { name: b.pf_name, mime: b.pf_mime, size: b.pf_size, at: b.pf_at } : null, gen: !declined, declined,
     ...(side === "e" ? { ai, accept, ready: !!(match && match.ready), problems: match ? match.problems : [], gaps: match ? match.gaps : [] } : {}),
     created_at: b.created_at, decided_at: b.decided_at,
   };
@@ -812,7 +813,7 @@ export async function threadFull(env, th, side) {
   const lim = await limitsOfLines(env, ls);
   return {
     thread: threadOut(th, side),
-    lines: ls.map((l) => ({ ...lineOut(l), limits: lim.get(l.item_id) || null, limits_txt: limitsTxt(lim.get(l.item_id)) || null })),
+    lines: ls.map((l) => ({ ...lineOut(l), terms_lock: lockOfLines([l], lim), limits: lim.get(l.item_id) || null, limits_txt: limitsTxt(lim.get(l.item_id)) || null })),
     terms_lock: lockOfLines(ls.filter((l) => LINE_EDITABLE.includes(l.state)), lim),
     revise: side === "s" && ls.some((l) => l.state === "final") ? await revisable(env, th.id) : false,
     bundles: (bundles.results || []).map((b) => bundleOut(b, side, { pfRead, lines: lines.results || [] })),
@@ -1028,13 +1029,15 @@ const notEditable = (l) => new HttpError(`این قلم «${LINE_FA[l.state] || 
 export async function lineAvailability(env, sup, lineId, available) {
   const l = await ownLine(env, sup, lineId);
   if (!LINE_EDITABLE.includes(l.state)) throw notEditable(l);
-  const t = now();
-  const state = available ? "draft" : "ready";
-  await env.DB.batch([
-    env.DB.prepare("UPDATE sp_lines SET state=?,unavailable=?,updated_at=? WHERE id=?").bind(state, available ? 0 : 1, t, l.id),
+  const t = Math.max(now(), l.updated_at + 1);
+  if (![true, false, null].includes(available)) throw new HttpError("وضعیت تأمین نامعتبر است.", 422);
+  const state = available === null ? "new" : available ? "draft" : "ready";
+  const [result] = await env.DB.batch([
+    env.DB.prepare("UPDATE sp_lines SET state=?,unavailable=?,updated_at=? WHERE id=? AND state=? AND updated_at=?").bind(state, available === false ? 1 : 0, t, l.id, l.state, l.updated_at),
     touchStmt(env, l.thread_id, t),
   ]);
-  return { ok: true, state, unavailable: !available };
+  if (!result.meta.changes) throw new HttpError("وضعیت قلم تغییر کرده است. دوباره بررسی کنید.", 409);
+  return { ok: true, state, unavailable: available === false };
 }
 
 export async function createSupplierModel(env, sup, lineId, body) {
@@ -1200,10 +1203,12 @@ export async function lineSave(env, sup, lineId, b) {
     sets.push("terms_json=?"); args.push(JSON.stringify(terms));
   }
   if (!sets.length) return { ok: true };
-  if (l.state === "new") sets.push("state='draft'");
-  const t = now();
+  if (b.reviewed_at != null && (l.unavailable || l.updated_at !== b.reviewed_at)) throw new HttpError("قلم تغییر کرده است. پیش‌فاکتور را دوباره بخوانید.", 409);
+  if (!l.unavailable && ["new", "ready"].includes(l.state)) sets.push("state='draft'");
+  const t = Math.max(now(), l.updated_at + 1);
   sets.push("updated_at=?"); args.push(t);
-  await env.DB.batch([env.DB.prepare(`UPDATE sp_lines SET ${sets.join(",")} WHERE id=?`).bind(...args, l.id), touchStmt(env, l.thread_id, t)]);
+  const [result] = await env.DB.batch([env.DB.prepare(`UPDATE sp_lines SET ${sets.join(",")} WHERE id=? AND updated_at=? AND state=?`).bind(...args, l.id, l.updated_at, l.state), touchStmt(env, l.thread_id, t)]);
+  if (!result.meta.changes) throw new HttpError("قلم تغییر کرده است. دوباره بررسی کنید.", 409);
   return { ok: true, line: lineOut(await env.DB.prepare("SELECT * FROM sp_lines WHERE id=?").bind(l.id).first()) };
 }
 
@@ -1272,8 +1277,9 @@ export async function lineReady(env, sup, lineId, on) {
     if (v.length) throw violationError(v, `شرایطِ «${l.title}»`);
   }
   const state = on ? "ready" : (l.state === "ready" ? "draft" : l.state);
-  const t = now();
-  await env.DB.batch([env.DB.prepare("UPDATE sp_lines SET state=?, updated_at=? WHERE id=?").bind(state, t, l.id), touchStmt(env, l.thread_id, t)]);
+  const t = Math.max(now(), l.updated_at + 1);
+  const [result] = await env.DB.batch([env.DB.prepare("UPDATE sp_lines SET state=?, updated_at=? WHERE id=? AND updated_at=? AND state=?").bind(state, t, l.id, l.updated_at, l.state), touchStmt(env, l.thread_id, t)]);
+  if (!result.meta.changes) throw new HttpError("قلم تغییر کرده است. دوباره بررسی کنید.", 409);
   return { ok: true, state };
 }
 
@@ -1286,14 +1292,21 @@ export async function lineReady(env, sup, lineId, on) {
 export async function submitLines(env, sup, thId, lineIds, pf) {
   const pfRead = await pfReadOn(env);
   const th = await threadFor(env, thId, { supplier: sup });
-  const want = Array.isArray(lineIds) && lineIds.length ? new Set(lineIds.map(int)) : null;
+  const want = Array.isArray(lineIds) && lineIds.length ? new Set(lineIds.map(Number)) : null;
   const lines = ((await env.DB.prepare("SELECT * FROM sp_lines WHERE thread_id=? AND state='ready' ORDER BY id").bind(th.id).all()).results || [])
     .filter((l) => !want || want.has(l.id));
+  if (lineIds != null && (!Array.isArray(lineIds) || !lineIds.length || lines.length !== lineIds.length)) {
+    throw new HttpError("همهٔ اقلام انتخاب‌شده باید آمادهٔ ارسال باشند. انتخاب‌ها را دوباره بررسی کنید.", 422);
+  }
   if (!lines.length) throw new HttpError("هیچ قلمِ «آمادهٔ ارسال»ی انتخاب نشده است.", 422);
+  if (await env.DB.prepare("SELECT id FROM sp_lines WHERE thread_id=? AND state IN ('draft','returned') LIMIT 1").bind(th.id).first()) {
+    throw new HttpError("اقلام فعال را آمادهٔ ارسال کنید یا تیک قیمت را بردارید.", 422);
+  }
   const bad = lines.filter((l) => lineMissing(l).length);
   if (bad.length) throw new HttpError(`این اقلام کامل نیستند: ${bad.map((l) => `${codeTxt(l.no)}«${l.title}»`).join("، ")}`, 422);
   const lim0 = await limitsOfLines(env, lines);
   const active = lines.filter((l) => !l.unavailable);
+  if (!active.length && pf) throw new HttpError("عدم تأمین را بدون پیش‌فاکتور اعلام کنید.", 422);
   const pBad = active.map((l) => [l, pricesMissing(payModes(lim0.get(l.item_id)), pricesEff(l, payModes(lim0.get(l.item_id))))]).filter(([, m]) => m.length);
   if (pBad.length) throw new HttpError(`قیمت‌های لازم کامل نیست: ${pBad.map(([l, m]) => `${codeTxt(l.no)}«${l.title}»: ${m.map((k) => PRICE_FA[k]).join("، ")}`).join("؛ ")}`, 422);
   const multi = active.filter((l) => payModes(lim0.get(l.item_id)));
@@ -1321,13 +1334,13 @@ export async function submitLines(env, sup, thId, lineIds, pf) {
   const bid = r.meta.last_row_id;
   const sum = active.reduce((s, l) => s + Number(l.qty) * Number(l.price), 0);
   const pfName = pf ? T(pf.filename) || "پیش‌فاکتور" : null;
-  const body = (pfRead
+  const body = (!active.length ? "اعلام عدم تأمین:\n" : pfRead
     ? `📤 مشخصات ${faN(lines.length)} قلم برای بررسی فرستاده شد${pf ? ` همراه با پیش‌فاکتور «${pfName}»` : ""}:\n`
     : `📤 پیشنهادِ ${faN(lines.length)} قلم با پیش‌فاکتورِ سامانه برای بررسی فرستاده شد${pf ? ` (پیوست: پیش‌فاکتورِ خودِ تأمین‌کننده «${pfName}»)` : ""}:\n`)
     + lines.map((l) => itemBlock(l, true)).join("\n")
-    + `\nجمع: ${moneyTxt(sum)} ریال${active.length ? `\nشرایط: ${termsLine(terms)}` : ""}`;
+    + (active.length ? `\nجمع: ${moneyTxt(sum)} ریال\nشرایط: ${termsLine(terms)}` : "");
   /* gen: پیش‌فاکتورِ این بسته را سامانه می‌سازد (/sp/bundle/:id/proforma) — صفحه‌ها دکمهٔ «👁 پیش‌فاکتور» را از همین می‌گذارند */
-  const meta = { ev: "submit", bundle: bid, pf: pfName, items: lines.map((l) => itemSnap(l, true)), terms, line_terms: lineTerms, sum, ...(pfRead ? {} : { gen: true }) };
+  const meta = { ev: "submit", bundle: bid, pf: pfName, items: lines.map((l) => itemSnap(l, true)), terms, line_terms: lineTerms, sum, ...(!active.length ? { declined: true } : pfRead ? {} : { gen: true }) };
   const res = await env.DB.batch([
     env.DB.prepare(`UPDATE sp_lines SET state=?, bundle_id=?, updated_at=? WHERE id IN (${lines.map(() => "?").join(",")})`).bind(pf && pfRead ? "proforma" : "submitted", bid, t, ...lines.map((l) => l.id)),
     msgStmt(env, th.id, "s", "event", body, meta, t),
@@ -1434,6 +1447,7 @@ export async function proformaTarget(env, sup, bundleId) {
   if (!(pfRead ? ["approved", "proforma"] : ["pending", "approved", "proforma"]).includes(b.state)) {
     throw new HttpError(pfRead ? "برای این بسته پیش‌فاکتور خواسته نشده است." : `این بسته «${BUNDLE_FA[b.state] || b.state}» است و پیوستش عوض نمی‌شود.`, 409);
   }
+  if (!(await bundleLines(env, b.id)).some((l) => !l.unavailable)) throw new HttpError("این پاسخ پیش‌فاکتور ندارد.", 422);
   return { b, th, pfRead };
 }
 /**
@@ -1513,8 +1527,10 @@ export async function previewTarget(env, sup, thId, lineIds) {
   const all = (await env.DB.prepare("SELECT * FROM sp_lines WHERE thread_id=? ORDER BY id").bind(th.id).all()).results || [];
   const want = Array.isArray(lineIds) && lineIds.length ? new Set(lineIds.map(int)) : null;
   let lines = want ? all.filter((l) => want.has(l.id)) : all.filter((l) => l.state === "ready");
-  if (!lines.length) lines = all.filter((l) => LINE_EDITABLE.includes(l.state));
-  if (!lines.length) throw new HttpError("قلمی برای پیش‌نمایش نیست.", 422);
+  if (lineIds != null && (!want || lines.length !== lineIds.length)) throw new HttpError("اقلام انتخاب‌شده معتبر نیستند.", 422);
+  if (!lines.length) lines = all.filter((l) => LINE_EDITABLE.includes(l.state) && l.state !== "new");
+  if (!lines.length || lines.some((l) => l.state === "new")) throw new HttpError("قلم بی‌پاسخ پیش‌فاکتور ندارد. ابتدا تیک قیمت را بزنید.", 422);
+  if (!lines.some((l) => !l.unavailable)) throw new HttpError("اعلام عدم تأمین پیش‌فاکتور ندارد.", 422);
   const terms = await companyTerms(env, lines, termsOf(th));
   return { th, lines, terms, missing: proformaMissing(lines, terms) };
 }
@@ -1529,6 +1545,7 @@ async function companyTerms(env, lines, terms) {
 export async function bundleProforma(env, who, bundleId) {
   const { b, th } = await bundleFor(env, who, bundleId);
   const lines = await bundleLines(env, b.id), snapshots = parse(b.line_terms_json, {});
+  if (!lines.some((l) => !l.unavailable)) throw new HttpError("این پاسخ پیش‌فاکتور ندارد.", 422);
   for (const l of lines) if (snapshots[l.id]) l.terms_json = JSON.stringify(snapshots[l.id]);
   return { b, th, lines, terms: await companyTerms(env, lines, termsOf(b)) };
 }
@@ -1599,9 +1616,10 @@ export async function decide(env, ex, bundleId, action0, { comment, ai, sup } = 
   askOnly(th, ai || sup);
   await watchOnly(env, th, b, ai || sup);
   /* خوانش هوشمند خاموش (فاز ۴، تصمیم ۱۳): مرحلهٔ «تأیید و درخواست پیش‌فاکتور» نیست — «تأیید» همان تأیید نهایی است */
-  const pfRead = await pfReadOn(env);
-  const action = !pfRead && action0 === "approve" ? "final" : action0;
   const lines = await bundleLines(env, b.id);
+  const declined = lines.length > 0 && lines.every((l) => l.unavailable);
+  const pfRead = !declined && await pfReadOn(env);
+  const action = !pfRead && action0 === "approve" ? "final" : action0;
   const note = T(comment).slice(0, 1000);
   const t = now();
   const stmts = [];
@@ -1636,7 +1654,7 @@ export async function decide(env, ex, bundleId, action0, { comment, ai, sup } = 
     }
     if (!res.ready) throw new HttpError(`تأیید نهایی هنوز ممکن نیست:\n• ${res.problems.join("\n• ")}`, 422, { problems: res.problems });
     gaps = res.gaps;
-    if (!pfRead) {
+    if (!pfRead && !declined) {
       /* پیش‌فاکتوری که کارشناس خودش برای همین تأمین‌کننده بارگذاری کرده دست نمی‌خورد؛ وگرنه Word تولیدی جایش می‌نشیند */
       cur = await env.DB.prepare("SELECT source, storage_key FROM proformas WHERE assignment_id=? AND supplier_name=?").bind(th.assignment_id, th.supplier_name).first().catch(() => null);
       if (!cur || cur.source == null || ["generated", "supplier"].includes(cur.source)) {
@@ -1646,7 +1664,7 @@ export async function decide(env, ex, bundleId, action0, { comment, ai, sup } = 
     stmts.push(...await quoteStmts(env, th, b, lines, res, t, pfFile, pfRead),
       env.DB.prepare("UPDATE sp_bundles SET state='final', decided_at=? WHERE id=?").bind(t, b.id),
       env.DB.prepare("UPDATE sp_lines SET state='final', updated_at=? WHERE bundle_id=?").bind(t, b.id));
-    body = pfRead ? `🏁 تأیید نهایی شد:\n${list}${note ? `\n💬 ${note}` : ""}`
+    body = declined ? `عدم تأمین ثبت شد.\n${list}` : pfRead ? `🏁 تأیید نهایی شد:\n${list}${note ? `\n💬 ${note}` : ""}`
       : `🏁 تأیید نهایی شد — ممنون از همکاری‌تان؛ پیشنهادتان ثبت شد و برای مقایسه به کمیسیون خرید می‌رود:\n${list}${note ? `\n💬 ${note}` : ""}`;
   } else throw new HttpError("تصمیم نامعتبر.");
   const meta = { ev: action, bundle: b.id, items: lines.map((l) => ({ no: l.no || null, title: l.title })), ...(ai ? { ai: true } : {}) };

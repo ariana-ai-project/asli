@@ -29,7 +29,7 @@
 
 | قابلیت | عنوان | مسیر | تست |
 |---|---|---|---|
-| [sup.panel](../features/sup.panel.md) | پاسخ به استعلام | 24 | 26 |
+| [sup.panel](../features/sup.panel.md) | پاسخ به استعلام | 25 | 26 |
 | [expert.terms](../features/expert.terms.md) | 📋 شرایط خرید هر قلم | 1 | 4 |
 
 ## گام 4 — تصمیم کارشناس روی بسته‌ها

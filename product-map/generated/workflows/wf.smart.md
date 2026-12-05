@@ -44,7 +44,7 @@
 | قابلیت | عنوان | مسیر | تست |
 |---|---|---|---|
 | [engine.ai](../features/engine.ai.md) | موتور کارشناس هوشمند | 0 | 21 |
-| [sup.panel](../features/sup.panel.md) | پاسخ به استعلام | 24 | 26 |
+| [sup.panel](../features/sup.panel.md) | پاسخ به استعلام | 25 | 26 |
 | [bot.sp](../features/bot.sp.md) | ربات تأمین‌کنندگان | 1 | 5 |
 
 ## گام 5 — 👁 نظارت کارشناس و پیشنهادها
