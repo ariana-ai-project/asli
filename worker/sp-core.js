@@ -64,6 +64,7 @@ CREATE UNIQUE INDEX IF NOT EXISTS ux_spph_supphone ON sp_phones(supplier_id, pho
 CREATE INDEX IF NOT EXISTS ix_spph_phone ON sp_phones(phone);
 CREATE TABLE IF NOT EXISTS sp_threads (id INTEGER PRIMARY KEY, assignment_id INTEGER NOT NULL, request_id TEXT, supplier_id INTEGER NOT NULL, phone_id INTEGER, created_by INTEGER, e_seen INTEGER NOT NULL DEFAULT 0, s_seen INTEGER NOT NULL DEFAULT 0, rev INTEGER NOT NULL DEFAULT 0, last_at INTEGER NOT NULL, created_at INTEGER NOT NULL, e_clear INTEGER, s_clear INTEGER, terms_json TEXT, UNIQUE(assignment_id, supplier_id));
 CREATE INDEX IF NOT EXISTS ix_spth_sup ON sp_threads(supplier_id);
+CREATE TABLE IF NOT EXISTS sp_draft_reads (supplier_id INTEGER NOT NULL, request_key TEXT NOT NULL, used_at INTEGER NOT NULL, PRIMARY KEY (supplier_id, request_key)) WITHOUT ROWID;
 CREATE TABLE IF NOT EXISTS sp_lines (id INTEGER PRIMARY KEY, thread_id INTEGER NOT NULL, item_id INTEGER NOT NULL, title TEXT NOT NULL, head TEXT, layers_json TEXT, extra_json TEXT, req_qty REAL, req_unit TEXT, qty REAL, unit TEXT, price REAL, note TEXT, state TEXT NOT NULL DEFAULT 'new', bundle_id INTEGER, quote_id INTEGER, no INTEGER, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL, locks_json TEXT, s_json TEXT, prices_json TEXT, model_id INTEGER NOT NULL DEFAULT 0, model_no INTEGER NOT NULL DEFAULT 0, terms_json TEXT, unavailable INTEGER NOT NULL DEFAULT 0, UNIQUE(thread_id, item_id, model_id));
 CREATE TABLE IF NOT EXISTS sp_bundles (id INTEGER PRIMARY KEY, thread_id INTEGER NOT NULL, line_ids TEXT NOT NULL, state TEXT NOT NULL DEFAULT 'pending', comment TEXT, pf_key TEXT, pf_name TEXT, pf_mime TEXT, pf_size INTEGER, pf_at INTEGER, ai_json TEXT, ai_at INTEGER, manual_ok INTEGER, accept_json TEXT, terms_json TEXT, created_at INTEGER NOT NULL, decided_at INTEGER);
 CREATE INDEX IF NOT EXISTS ix_spb_thread ON sp_bundles(thread_id);
@@ -797,6 +798,13 @@ async function watchMode(env, th) {
   return { minutes: s.minutes, mode: s.mode, hold: s.hold, floor: s.floor ? { head: s.floor.head, workflow: s.floor.workflow, mode: s.floor.mode } : null };
 }
 
+export const draftReadKey = (th) => th.request_id ? "request:" + th.request_id : "assignment:" + th.assignment_id;
+
+export async function draftReadUsed(env, th) {
+  return !!(await env.DB.prepare("SELECT used_at FROM sp_draft_reads WHERE supplier_id=? AND request_key=?")
+    .bind(th.supplier_id, draftReadKey(th)).first());
+}
+
 /** همهٔ یک گفت‌وگو: خط‌ها، بسته‌ها، پیوست‌ها و ۲۰۰ پیام آخر (بعد از «پاک کردن» همین طرف) — و خوانده‌شدن */
 export async function threadFull(env, th, side) {
   const [lines, bundles, msgs, files] = await Promise.all([
@@ -813,6 +821,7 @@ export async function threadFull(env, th, side) {
   const lim = await limitsOfLines(env, ls);
   return {
     thread: threadOut(th, side),
+    ...(side === "s" ? { draft_read_used: await draftReadUsed(env, th) } : {}),
     lines: ls.map((l) => ({ ...lineOut(l), terms_lock: lockOfLines([l], lim), limits: lim.get(l.item_id) || null, limits_txt: limitsTxt(lim.get(l.item_id)) || null })),
     terms_lock: lockOfLines(ls.filter((l) => LINE_EDITABLE.includes(l.state)), lim),
     revise: side === "s" && ls.some((l) => l.state === "final") ? await revisable(env, th.id) : false,

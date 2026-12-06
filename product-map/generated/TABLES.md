@@ -88,6 +88,7 @@
 | smart_searches | engine.records، expert.smart، infra.core، manager.desk | engine.ai، support.use |
 | sms_outbox | notify.sms | support.log |
 | sp_bundles | corr.main، infra.core، sup.panel | bot.sp، engine.ai، engine.strategy، support.ai، support.app، support.chat، support.cm |
+| sp_draft_reads | sup.panel | — |
 | sp_files | infra.core، sup.panel | bot.sp، support.app، support.chat |
 | sp_lines | corr.main، engine.structure، expert.finalcall، infra.core، sup.panel | bot.sp، engine.ai، engine.strategy، expert.detail، expert.picks، expert.terms، login.tender، support.ai، support.app، support.chat، support.fb، support.rules، tender.page |
 | sp_links | bot.sp، corr.main، sup.panel | — |

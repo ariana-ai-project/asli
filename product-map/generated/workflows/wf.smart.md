@@ -80,7 +80,7 @@
 
 ## جدول‌هایی که این جریان می‌نویسد
 
-ai_agents، ai_calls، ai_feedback، ai_log، ai_props، ai_rates، ai_runs، ai_threads، alerts، assignments، commission_notes، commission_packages، commission_results، counters، cr_cache، cr_docs، cr_facts، cr_turns، decisions، events، experts، final_call_sups، final_calls، fm_choice، item_changes، item_edits، item_models، items، letters، offpf، outbox، proformas، quote_edits، quotes، req_hist، requests، settings، sp_bundles، sp_files، sp_lines، sp_links، sp_msgs، sp_passes، sp_phones، sp_phones_x، sp_sessions، sp_sms، sp_suppliers، sp_tg، sp_threads، templates، tg_seen، tpl_prefs، voice_jobs
+ai_agents، ai_calls، ai_feedback، ai_log، ai_props، ai_rates، ai_runs، ai_threads، alerts، assignments، commission_notes، commission_packages، commission_results، counters، cr_cache، cr_docs، cr_facts، cr_turns، decisions، events، experts، final_call_sups، final_calls، fm_choice، item_changes، item_edits، item_models، items، letters، offpf، outbox، proformas، quote_edits، quotes، req_hist، requests، settings، sp_bundles، sp_draft_reads، sp_files، sp_lines، sp_links، sp_msgs، sp_passes، sp_phones، sp_phones_x، sp_sessions، sp_sms، sp_suppliers، sp_tg، sp_threads، templates، tg_seen، tpl_prefs، voice_jobs
 
 ## همهٔ تست‌های این جریان (52)
 

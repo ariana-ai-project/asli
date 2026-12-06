@@ -68,13 +68,11 @@ async function later(ctx, fn) {
   if (ctx && typeof ctx.waitUntil === "function") ctx.waitUntil(p); else await p;
 }
 
-// Bound paid calls per thread in this server process. Never cache document contents.
-const pdfReads = new Map();
-async function readDraftPdf(request, env, thread) {
-  if (!env.ANTHROPIC_API_KEY) throw new HttpError("خوانش Claude هنوز فعال نشده است. می‌توانید فرم را دستی تکمیل کنید.", 503);
-  if (request.headers.get("Content-Type")?.split(";")[0] !== "application/pdf" || !request.body) {
-    throw new HttpError("فایل PDF انتخاب کنید.", 415);
-  }
+async function readDraftFile(request, env, thread) {
+  if (!env.ANTHROPIC_API_KEY) throw new HttpError("خوانش پیش‌فاکتور در دسترس نیست. فرم را دستی تکمیل کنید.", 503);
+  const used = () => new HttpError("از امکان خوانش این استعلام قبلاً استفاده کرده‌اید. فرم را دستی تکمیل کنید.", 409, { draft_read_used: true });
+  if (await C.draftReadUsed(env, thread)) throw used();
+  if (!request.body) throw new HttpError("فایلی دریافت نشد.", 422);
   const lines = ((await env.DB.prepare("SELECT * FROM sp_lines WHERE thread_id=? AND unavailable=0 ORDER BY id")
     .bind(thread.id).all()).results || []).filter((l) => C.LINE_EDITABLE.includes(l.state));
   if (!lines.length) throw new HttpError("قلم قابل ویرایشی برای خوانش وجود ندارد.", 422);
@@ -82,21 +80,22 @@ async function readDraftPdf(request, env, thread) {
   let size = 0;
   for await (const bytes of request.body) {
     size += bytes.length;
-    if (size > 10 * 1048576) throw new HttpError("حداکثر حجم PDF ده مگابایت است.", 413);
+    if (size > 10 * 1048576) throw new HttpError("حداکثر حجم فایل ده مگابایت است.", 413);
     for (let i = 0; i < bytes.length; i += 16384) chunks.push(String.fromCharCode(...bytes.subarray(i, i + 16384)));
   }
+  if (!size) throw new HttpError("فایل خالی است.", 422);
   const binary = chunks.join("");
-  if (!binary.startsWith("%PDF-") || !binary.slice(-2048).includes("%%EOF")) throw new HttpError("فایل PDF معتبر و کامل نیست.", 422);
-  const now = Date.now();
-  for (const [id, v] of pdfReads) if (v.expires <= now && !v.busy) pdfReads.delete(id);
-  const budget = pdfReads.get(thread.id) || { count: 0, expires: now + 600000 };
-  if (budget.busy) throw new HttpError("خوانش قبلی هنوز در جریان است.", 429);
-  if (budget.count >= 10) throw new HttpError("تعداد خوانش‌ها زیاد است. چند دقیقه بعد دوباره امتحان کنید.", 429);
-  pdfReads.set(thread.id, budget);
-  budget.count++;
-  budget.busy = true;
-  try { return await runAiCheck(env, { lines, terms: {}, pdf: btoa(binary) }); }
-  finally { budget.busy = false; }
+  let mime = (request.headers.get("Content-Type") || "application/octet-stream").split(";")[0].trim().toLowerCase();
+  if (mime === "application/octet-stream" && binary.startsWith("%PDF-")) mime = "application/pdf";
+  const claim = await env.DB.prepare("INSERT INTO sp_draft_reads (supplier_id,request_key,used_at) VALUES (?,?,?) ON CONFLICT(supplier_id,request_key) DO NOTHING")
+    .bind(thread.supplier_id, C.draftReadKey(thread), Date.now()).run();
+  if (!claim.meta.changes) throw used();
+  try {
+    return await runAiCheck(env, { lines, terms: {}, mime, draftFile: btoa(binary) });
+  } catch (e) {
+    throw new HttpError(e instanceof HttpError ? e.message : "خوانش فایل کامل نشد. فرم را دستی تکمیل کنید.",
+      e instanceof HttpError ? e.status : 502, { draft_read_used: true });
+  }
 }
 
 const meOut = (s) => ({ name: s.name, phone: C.maskPhone(s.phone), label: s.label, k: s.k });
@@ -230,7 +229,7 @@ export async function spRoute(request, env, ctx, path, m, url, deps) {
     }
     if ((mm = /^\/sp\/thread\/(\d+)\/read-pdf$/.exec(path)) && m === "POST") {
       const th = await C.threadFor(env, mm[1], who);
-      return json(await readDraftPdf(request, env, th));
+      return json(await readDraftFile(request, env, th));
     }
     /* «👁 پیش‌نمایش پیش‌فاکتور» (فاز ۴): همان پیش‌فاکتوری که سامانه از فیلدهای ذخیره‌شده می‌سازد؛ خانه‌های لازمِ خالی قرمز */
     if ((mm = /^\/sp\/thread\/(\d+)\/preview$/.exec(path)) && m === "POST") {

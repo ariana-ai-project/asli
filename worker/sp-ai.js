@@ -285,7 +285,7 @@ function draftSuggestions(lines, result) {
   return { suggestions };
 }
 
-export async function runAiCheck(env, { fileUrl, mime, lines, terms, pdf }) {
+export async function runAiCheck(env, { fileUrl, mime, lines, terms, draftFile }) {
   if (!env.ANTHROPIC_API_KEY) throw new HttpError("کلید مدل روی این پروژه ست نشده است.", 503);
   const doc = String(mime || "").startsWith("image/")
     ? { type: "image", source: { type: "url", url: fileUrl } }
@@ -298,8 +298,10 @@ export async function runAiCheck(env, { fileUrl, mime, lines, terms, pdf }) {
     tool_choice: { type: "tool", name: TOOL.name },
     messages: [{ role: "user", content: [doc, { type: "text", text: bundlePrompt(lines, terms) }] }],
   };
-  if (pdf) {
-    doc.source = { type: "base64", media_type: "application/pdf", data: pdf };
+  if (draftFile) {
+    doc.source = mime.startsWith("text/")
+      ? { type: "text", media_type: "text/plain", data: new TextDecoder().decode(Uint8Array.from(atob(draftFile), (c) => c.charCodeAt(0))) }
+      : { type: "base64", media_type: mime, data: draftFile };
     const tool = structuredClone(TOOL);
     const props = tool.input_schema.properties;
     for (const f of ["delivery", "pay", "invoice", "vat", "valid_days", "vat_included", "vat_rate"]) {
@@ -316,11 +318,12 @@ export async function runAiCheck(env, { fileUrl, mime, lines, terms, pdf }) {
     body: JSON.stringify(body),
   });
   const d = await r.json().catch(() => ({}));
-  if (pdf && (!r.ok || d.stop_reason === "max_tokens")) throw new HttpError("خوانش کامل نشد. دوباره امتحان کنید یا فرم را دستی پر کنید.", r.status === 429 ? 429 : 502);
+  if (draftFile && [400, 413, 415].includes(r.status)) throw new HttpError("سرویس خوانش این فایل را نپذیرفت. فرم را دستی تکمیل کنید.", 422);
+  if (draftFile && (!r.ok || d.stop_reason === "max_tokens")) throw new HttpError("خوانش فایل کامل نشد. فرم را دستی تکمیل کنید.", r.status === 429 ? 429 : 502);
   if (!r.ok) throw new HttpError(`مدل پاسخ نداد: ${String((d && d.error && d.error.message) || `خطای ${r.status}`).slice(0, 300)}`, r.status === 429 ? 429 : 502);
   const use = (d.content || []).find((c) => c.type === "tool_use");
   if (!use) throw new HttpError("مدل خروجی ساختاریافته برنگرداند.", 502);
-  if (pdf) return draftSuggestions(lines, use.input || {});
+  if (draftFile) return draftSuggestions(lines, use.input || {});
   const u = d.usage || {};
   const cost = ((u.input_tokens || 0) * PRICE_IN + (u.output_tokens || 0) * PRICE_OUT) / 1e6;
   return judge(lines, use.input || {}, { model: d.model || body.model, tokens_in: u.input_tokens, tokens_out: u.output_tokens, cost_usd: Math.round(cost * 10000) / 10000 }, terms);

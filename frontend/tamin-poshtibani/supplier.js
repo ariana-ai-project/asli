@@ -891,35 +891,52 @@
       ask ? "✅ جایگزین شود و ثبت" : stage === "call" ? "✅ ثبت" : "📤 ادامهٔ ارسال", ask ? "✖ نه، سندِ دیگری می‌فرستم" : "انصراف");
     if (ask) { const n = d.querySelector("[data-n]"); if (n) n.addEventListener("click", () => go(false)); }
   }
+  const draftReadsPending = new Set();
+
   function pdfBar(mobile = false) {
     if (!S.d.lines.some((l) => EDITABLE.includes(l.state))) return "";
     return `<div class="sp-row sp-pdf-bar">
-      <button class="tp-btn primary" data-read-pdf>بارگذاری پیش‌فاکتور PDF</button>
-      ${mobile ? '<button class="tp-btn" data-manual-form>فرم اقلام</button>' : '<span class="sp-muted">خوانش با Claude · ورود اطلاعات با تأیید شما</span>'}
+      <button class="tp-btn primary" data-read-pdf ${S.d.draft_read_used || draftReadsPending.has(S.th) ? "disabled" : ""}>${S.d.draft_read_used ? "خوانش انجام شده" : "بارگذاری پیش‌فاکتور"}</button>
+      ${mobile ? '<button class="tp-btn" data-manual-form>فرم اقلام</button>' : '<span class="sp-muted">ورود اطلاعات با تأیید شما</span>'}
     </div>`;
   }
   function bindPdf(root) {
     $$("[data-manual-form]", root).forEach((b) => { b.onclick = () => openFormSheet(); });
     $$("[data-read-pdf]", root).forEach((b) => {
-      b.onclick = () => pickFile(".pdf,application/pdf", (file) => {
-        if (!file.size || file.size > 10 * 1048576 || !/\.pdf$/i.test(file.name)) return say("یک PDF تا ۱۰ مگابایت انتخاب کنید.");
-        modal("خوانش پیش‌فاکتور", `<p><b>${esc(file.name)}</b></p><p>فایل و مشخصات اقلام این استعلام برای خوانش به Claude فرستاده می‌شوند. در مرحلهٔ بعد، فیلدهای پیشنهادی را بررسی و انتخاب کنید.</p>`,
-          () => readPdf(file), "خوانش با Claude", "انصراف");
+      b.onclick = () => pickFile("", (file) => {
+        if (!file.size || file.size > 10 * 1048576) return say("یک فایل تا ۱۰ مگابایت انتخاب کنید.");
+        modal("خوانش پیش‌فاکتور", `<p><b>${esc(file.name)}</b></p><p>فایل و مشخصات اقلام برای خوانش خودکار ارسال می‌شوند. هر تأمین‌کننده برای این استعلام یک بار می‌تواند از این امکان استفاده کند. در مرحلهٔ بعد، فیلدهای پیشنهادی را بررسی و انتخاب کنید.</p>`,
+          () => readDraftFile(file), "ارسال برای خوانش", "انصراف");
       });
     });
   }
-  async function readPdf(file) {
+  async function readDraftFile(file) {
     const thread = S.th;
+    if (draftReadsPending.has(thread) || S.d.draft_read_used) return;
     const wait = modal("خوانش پیش‌فاکتور", '<p role="status">در حال استخراج اطلاعات…</p>', null, null, "بستن");
+    draftReadsPending.add(thread);
+    $$("[data-read-pdf]").forEach((b) => { b.disabled = true; });
+    let used = false;
     try {
       if (await saveDirty()) await loadThread();
       if (!wait.isConnected || S.th !== thread) return;
-      const result = await api(`/sp/thread/${thread}/read-pdf`, { method: "POST", body: file, headers: { "Content-Type": "application/pdf" } });
+      const result = await api(`/sp/thread/${thread}/read-pdf`, { method: "POST", body: file, headers: { "Content-Type": file.type || "application/octet-stream" } });
+      used = true;
       if (!wait.isConnected || S.th !== thread) return;
       wait.remove();
       reviewPdf(file, result.suggestions);
     } catch (e) {
-      if (wait.isConnected) { wait.remove(); say(e.message); }
+      used = e.data?.draft_read_used === true;
+      if (wait.isConnected) { wait.remove(); if (S.th === thread) say(e.message); }
+    } finally {
+      draftReadsPending.delete(thread);
+      if (S.th === thread) {
+        S.d.draft_read_used ||= used;
+        $$("[data-read-pdf]").forEach((b) => {
+          b.disabled = S.d.draft_read_used;
+          if (b.disabled) b.textContent = "خوانش انجام شده";
+        });
+      }
     }
   }
   function reviewPdf(file, suggestions) {
@@ -938,9 +955,9 @@
         const same = String(value) === String(current);
         const index = entries.push({ item, field, mode }) - 1;
         const confident = sure && !(key === "price" && mode && !item.fields.some((f) => f.key === "pay" && f.value === "نقدی"));
-        const status = same ? "یکسان" : fixed ? "قفل یا خارج از شرایط" : !confident ? "نیاز به بررسی" : current ? "برای جایگزینی تیک بزنید" : "";
+        const status = same ? "یکسان" : fixed ? "قفل یا خارج از شرایط" : !confident ? "نیاز به بررسی" : current ? "جایگزین مقدار فعلی" : "";
         const display = (v) => v == null || v === "" ? "—" : key === "price" ? money(v) : esc(fa(String(v)));
-        return `<tr><td><input type="checkbox" aria-label="${esc(field.label)}" data-pdf-field="${index}" ${fixed || same ? "disabled" : confident && !current ? "checked" : ""}></td>
+        return `<tr><td><input type="checkbox" aria-label="${esc(field.label)}" data-pdf-field="${index}" ${fixed || same ? "disabled" : "checked"}></td>
           <td class="t">${esc(field.label)}${key === "price" && mode?.cash ? " · نقد" : ""}${status ? `<div class="sp-muted">${status}</div>` : ""}</td>
           <td>${display(current)}</td><td><b>${display(value)}</b></td></tr>`;
       }).join("");
@@ -949,7 +966,7 @@
     }).join("");
     if (!entries.length) return say("اطلاعات قابل تطبیقی برای اقلام این استعلام پیدا نشد. فرم را دستی تکمیل کنید.");
     const unmatched = S.d.lines.filter((l) => EDITABLE.includes(l.state) && !l.unavailable && !suggestions.some((s) => s.line_id === l.id));
-    const d = modal("بررسی اطلاعات پیش‌فاکتور", `<p>فقط موارد تیک‌خورده وارد پیش‌نویس می‌شوند. پس از تأیید می‌توانید آن‌ها را ویرایش کنید.</p>
+    const d = modal("بررسی اطلاعات پیش‌فاکتور", `<p>پیشنهادهای قابل اعمال از ابتدا تیک دارند. تیک مواردی را که نمی‌خواهید بردارید. پس از تأیید می‌توانید پیش‌نویس را ویرایش کنید.</p>
       ${cards}${unmatched.length ? `<p>بدون تطابق قطعی: ${unmatched.map((l) => esc(tag(l, 70))).join("، ")}</p>` : ""}
       <label><input type="checkbox" data-attach-source> فایل اصلی هم هنگام ارسال برای کارشناس پیوست شود</label>`,
       null, "تأیید و ورود به پیش‌نویس", "انصراف");

@@ -191,7 +191,7 @@ test("قفل‌ها: 🔒/🔓ِ نرمال‌سازی روی خطِ تأمین�
     { legacy: true, title: true, qty: false, unit: false, layers: { "اندازه": true } });
 });
 
-test("خوانش PDF پیش از تأیید فقط پیشنهاد می‌سازد و فقط برای صاحب استعلام است", { skip: SKIP }, async () => {
+test("خوانش فایل فقط برای صاحب استعلام است و هر تأمین‌کننده یک بار می‌تواند استفاده کند", { skip: SKIP }, async () => {
   const path = "/sp/thread/" + S.th + "/read-pdf";
   const headers = { "X-SP-Session": S.sess, "Content-Type": "application/pdf" };
   const raw = new TextEncoder().encode("%PDF-1.4\n%%EOF");
@@ -203,15 +203,18 @@ test("خوانش PDF پیش از تأیید فقط پیشنهاد می‌ساز�
     {key:"L2",found:false}
   ]};
   delete record.invoice;
+  const sources = [];
   model = (body) => {
-    assert.equal(body.messages[0].content[0].source.type, "base64");
+    sources.push(body.messages[0].content[0]);
     return { content: [{ type: "tool_use", name: body.tools[0].name, input: record }] };
   };
   try {
     assert.ok((await call(path, { headers: { ...headers, "X-SP-Session": S.sess2 }, raw })).status >= 400);
-    assert.equal((await call(path, { headers, raw: "bad file" })).status, 422);
-    const r = await call(path, { headers, raw });
-    assert.equal(r.status, 200, JSON.stringify(r.data));
+    assert.equal((await call(path, { headers, raw: "" })).status, 422);
+    const results = await Promise.all([call(path, { headers, raw }), call(path, { headers, raw })]);
+    assert.deepEqual(results.map(r => r.status).sort(), [200, 409]);
+    const r = results.find(r => r.status === 200);
+    assert.deepEqual(sources.map(s => [s.type, s.source.type, s.source.media_type]), [["document", "base64", "application/pdf"]]);
     const [item] = r.data.suggestions;
     assert.equal(r.data.suggestions.length, 1);
     assert.equal(item.line_id, line.id);
@@ -219,10 +222,13 @@ test("خوانش PDF پیش از تأیید فقط پیشنهاد می‌ساز�
     assert.ok(!item.fields.some(f => f.key === "invoice"));
     assert.deepEqual(lineOf(S.th, 11), line);
     record.lines[0].vat = v("ندارد");
-    const exempt = (await call(path, { headers, raw })).data.suggestions[0];
-    assert.equal(exempt.fields.find(f => f.key === "price").value, 13750);
-    record.lines.push(record.lines[0]);
-    assert.deepEqual((await call(path, { headers, raw })).data.suggestions, []);
+    assert.equal((await call("/sp/thread/" + S.th, { headers })).data.draft_read_used, true);
+    const second = await call("/sp/thread/" + S.th2 + "/read-pdf", {
+      headers: { "X-SP-Session": S.sess2, "Content-Type": "image/png" }, raw: Uint8Array.of(137, 80, 78, 71),
+    });
+    assert.equal(second.status, 200, JSON.stringify(second.data));
+    assert.deepEqual([sources[1].type, sources[1].source.media_type], ["image", "image/png"]);
+    assert.equal(second.data.suggestions[0].fields.find(f => f.key === "price").value, 13750);
   } finally { model = orig; }
 });
 

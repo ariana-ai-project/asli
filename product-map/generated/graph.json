@@ -2744,6 +2744,7 @@
      "quotes",
      "settings",
      "sp_bundles",
+     "sp_draft_reads",
      "sp_files",
      "sp_lines",
      "sp_links",
@@ -2776,6 +2777,7 @@
      "requests",
      "settings",
      "sp_bundles",
+     "sp_draft_reads",
      "sp_files",
      "sp_lines",
      "sp_links",
@@ -13190,7 +13192,7 @@
    ]
   },
   {
-   "from": "frontend/tamin-poshtibani/supplier.js#readPdf",
+   "from": "frontend/tamin-poshtibani/supplier.js#readDraftFile",
    "path": "/sp/thread/{}/read-pdf",
    "routes": [
     "POST /sp/thread/{}/read-pdf"

@@ -66,7 +66,7 @@
 - supplier.js › pfBot → `POST /sp/bundle/{}/proforma` (صفحه: supplier.html)
 - supplier.js › poll → `GET /sp/poll`، `GET /sp/me` (صفحه: supplier.html)
 - supplier.js › previewDialog → `POST /sp/thread/{}/preview` (صفحه: supplier.html)
-- supplier.js › readPdf → `POST /sp/thread/{}/read-pdf` (صفحه: supplier.html)
+- supplier.js › readDraftFile → `POST /sp/thread/{}/read-pdf` (صفحه: supplier.html)
 - supplier.js › reviewPdf → `PUT /sp/line/{}` (صفحه: supplier.html)
 - supplier.js › reviseLine → `POST /sp/line/{}/revise` (صفحه: supplier.html)
 - supplier.js › saveLine → `PUT /sp/line/{}` (صفحه: supplier.html)
@@ -85,7 +85,7 @@
 متغیرهای Worker (نام): AI_MODEL، ANTHROPIC_API_BASE، ANTHROPIC_API_KEY، COMPANY، SITE_ORIGIN، TG_BOT_TOKEN، TG_SP_BOT_TOKEN، TG_SP_BOT_USERNAME، TG_WEBHOOK_SECRET
 
 ## جدول‌ها
-نوشتن: ai_runs، events، final_call_sups، item_models، offpf، outbox، proformas، quotes، settings، sp_bundles، sp_files، sp_lines، sp_links، sp_msgs، sp_passes، sp_phones، sp_phones_x، sp_sessions، sp_sms، sp_suppliers، sp_tg، sp_threads
+نوشتن: ai_runs، events، final_call_sups، item_models، offpf، outbox، proformas، quotes، settings، sp_bundles، sp_draft_reads، sp_files، sp_lines، sp_links، sp_msgs، sp_passes، sp_phones، sp_phones_x، sp_sessions، sp_sms، sp_suppliers، sp_tg، sp_threads
 خواندن: ai_agents، ai_props، ai_threads، assignments، cr_facts، cr_turns، experts، final_calls، items، requests
 هم‌نویس‌های همین جدول‌ها: bot.sp، bot.team، corr.main، engine.ai، engine.structure، expert.finalcall، expert.quotes، infra.core، login.supplier، manager.desk، notify.sms، notify.telegram، support.ai، support.cm، support.fb
 
