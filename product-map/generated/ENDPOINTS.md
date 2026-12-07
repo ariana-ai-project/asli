@@ -276,6 +276,7 @@
 | `POST /sp/x/send` | corr.main | w/sp-api.js › spRoute |
 | `POST /sp/x/tglink` | corr.main | w/sp-api.js › spRoute |
 | `POST /sp/x/thread/{}/handback` | corr.main | w/sp-api.js › spRoute |
+| `POST /sp/x/thread/{}/remind` | corr.main | w/sp-api.js › spRoute |
 | `POST /sp/x/thread/{}/takeover` | corr.main | w/sp-api.js › spRoute |
 | `POST /sreg/edges/{}/review` | support.cr | w/cr-api.js › crRoute |
 | `POST /sreg/links` | support.cr | w/cr-api.js › crRoute |

@@ -17,7 +17,7 @@
 - `frontend/tamin-poshtibani/ph-props.js` — bundlesOf، talk، bundleEv، anchors، target، fail، T، finBody، replaceBody، acts
 - `frontend/tamin-poshtibani/phone-frame.svg`
 
-## مسیرهای سرور (15)
+## مسیرهای سرور (16)
 | مسیر | پاسخ‌گو | ماژول‌هایی که صدا می‌زند | در تست |
 |---|---|---|---|
 | `GET /sp/x/inbox` | w/sp-api.js › spRoute | w/sp-core.js#expertInbox | ✓ |
@@ -34,9 +34,10 @@
 | `POST /sp/x/send` | w/sp-api.js › spRoute | w/sp-core.js#maskPhone، w/sp-core.js#spSend، w/sp-push.js#pushMsgs، w/sp-sms.js#deliverSms، w/sp-sms.js#smsNote | ✓ |
 | `POST /sp/x/tglink` | w/sp-api.js › spRoute | w/sp-core.js#expertLink | ✓ |
 | `POST /sp/x/thread/{}/handback` | w/sp-api.js › spRoute | w/ai-takeover.js#handbackThread، w/sp-core.js#threadFor | ✓ |
+| `POST /sp/x/thread/{}/remind` | w/sp-api.js › spRoute | w/sp-core.js#maskPhone، w/sp-core.js#reminderSms، w/sp-core.js#threadFor، w/sp-sms.js#deliverSms، w/sp-sms.js#smsNote | — |
 | `POST /sp/x/thread/{}/takeover` | w/sp-api.js › spRoute | w/ai-takeover.js#takeoverThread، w/sp-core.js#threadFor | ✓ |
 
-## فراخوان در پنل‌ها (25)
+## فراخوان در پنل‌ها (26)
 - correspond.js › act → `POST /sp/x/bundle/{}/ai`، `POST /sp/x/bundle/{}/accept`، `POST /sp/x/bundle/{}/decide` (صفحه: correspond.html)
 - correspond.js › bind → `POST /sp/x/bundle/{}/accept` (صفحه: correspond.html)
 - correspond.js › connectTg → `POST /sp/x/tglink` (صفحه: correspond.html)
@@ -50,6 +51,7 @@
 - correspond.js › propSend → `POST /sp/x/prop/{}` (صفحه: correspond.html)
 - correspond.js › rateThread → `POST /sp/x/rate` (صفحه: correspond.html)
 - correspond.js › refreshNeg → `GET /sp/x/thread/{}/neg` (صفحه: correspond.html)
+- correspond.js › remindSupplier → `POST /sp/x/thread/{}/remind` (صفحه: correspond.html)
 - correspond.js › send → `POST /sp/x/rate` (صفحه: correspond.html)
 - correspond.js › sendDialog → `GET /sp/x/items`، `POST /sp/x/send`، `GET /sp/x/phones` (صفحه: correspond.html)
 - correspond.js › takeoverDialog → `POST /sp/x/thread/{}/takeover` (صفحه: correspond.html)

@@ -191,6 +191,32 @@ test("قفل‌ها: 🔒/🔓ِ نرمال‌سازی روی خطِ تأمین�
     { legacy: true, title: true, qty: false, unit: false, layers: { "اندازه": true } });
 });
 
+test("یادآوری استعلام فقط برای کارشناس همان استعلام است و رمز در پاسخ نمی‌آید", { skip: SKIP }, async () => {
+  const path = "/sp/x/thread/" + S.th + "/remind";
+  assert.equal((await call(path, { headers: EXAI, body: {} })).status, 403);
+  assert.equal((await call(path, { headers: EX, body: {} })).status, 429);
+  DB.raw.prepare("UPDATE sp_sms SET at=at-61000 WHERE thread_id=? AND kind='rfq'").run(S.th);
+  const sent = await call(path, { headers: EX, body: {} });
+  assert.equal(sent.status, 200, JSON.stringify(sent.data));
+  assert.deepEqual(Object.keys(sent.data).sort(), ["note", "ok"]);
+  const saved = DB.raw.prepare("SELECT body FROM sp_sms WHERE thread_id=? ORDER BY id DESC LIMIT 1").get(S.th);
+  assert.match(saved.body, /••••••/);
+  assert.equal((await call(path, { headers: EX, body: {} })).status, 429);
+});
+
+test("پایان نشست مرورگر رمزهای پیامک شماره را حذف نمی‌کند", { skip: SKIP }, async () => {
+  const phone = DB.raw.prepare("SELECT phone_id FROM sp_threads WHERE id=?").get(S.th).phone_id;
+  const token = await newSession(env, phone, "web");
+  const headers = { "X-SP-Session": token };
+  const count = () => DB.raw.prepare("SELECT COUNT(*) AS n FROM sp_passes WHERE phone_id=?").get(phone).n;
+  const before = count();
+  assert.ok(before > 0);
+  assert.equal((await call("/sp/logout", { headers, body: { session_only: true } })).status, 200);
+  assert.equal((await call("/sp/me", { headers })).status, 401);
+  assert.equal(count(), before);
+  assert.equal((await call("/sp/me", { headers: { "X-SP-Session": S.sess } })).status, 200);
+});
+
 test("خوانش فایل فقط برای صاحب استعلام است و هر تأمین‌کننده یک بار می‌تواند استفاده کند", { skip: SKIP }, async () => {
   const path = "/sp/thread/" + S.th + "/read-pdf";
   const headers = { "X-SP-Session": S.sess, "Content-Type": "application/pdf" };

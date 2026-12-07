@@ -276,6 +276,7 @@
     "POST /sp/x/send",
     "POST /sp/x/tglink",
     "POST /sp/x/thread/{}/handback",
+    "POST /sp/x/thread/{}/remind",
     "POST /sp/x/thread/{}/takeover"
    ],
    "tests": [
@@ -340,6 +341,7 @@
      "sp_links",
      "sp_msgs",
      "sp_phones",
+     "sp_sms",
      "sp_suppliers",
      "sp_tg",
      "sp_threads"
@@ -9751,6 +9753,7 @@
     "login.supplier"
    ],
    "uses": [
+    "worker/sp-core.js#endWebSession",
     "worker/sp-core.js#logout"
    ],
    "tables": {
@@ -10085,6 +10088,26 @@
    "uses": [
     "worker/ai-takeover.js#handbackThread",
     "worker/sp-core.js#threadFor"
+   ],
+   "tables": {
+    "r": [],
+    "w": []
+   }
+  },
+  {
+   "key": "POST /sp/x/thread/{}/remind",
+   "file": "worker/sp-api.js",
+   "fn": "spRoute",
+   "features": [
+    "corr.main"
+   ],
+   "uses": [
+    "worker/http.js#HttpError",
+    "worker/sp-core.js#maskPhone",
+    "worker/sp-core.js#reminderSms",
+    "worker/sp-core.js#threadFor",
+    "worker/sp-sms.js#deliverSms",
+    "worker/sp-sms.js#smsNote"
    ],
    "tables": {
     "r": [],
@@ -11693,6 +11716,13 @@
    "path": "/sp/x/thread/{}/neg",
    "routes": [
     "GET /sp/x/thread/{}/neg"
+   ]
+  },
+  {
+   "from": "frontend/tamin-poshtibani/correspond.js#remindSupplier",
+   "path": "/sp/x/thread/{}/remind",
+   "routes": [
+    "POST /sp/x/thread/{}/remind"
    ]
   },
   {

@@ -245,6 +245,10 @@ export async function spRoute(request, env, ctx, path, m, url, deps) {
       return json({ ok: true, html, css: PROFORMA_CSS, missing, ready: !missing.length, line_ids: lines.map((l) => l.id) });
     }
     if (path === "/sp/logout" && m === "POST") {
+      if (!who.tg && (await readJson(request)).session_only === true) {
+        await C.endWebSession(env, who.session);
+        return json({ ok: true });
+      }
       await C.logout(env, sup.phone_id, who.session);
       /* خروج از مینی‌اپ: فقط هویتِ تأمین‌کننده برداشته می‌شود؛ اگر همین گفت‌وگو کارشناس هم هست، با همان می‌ماند */
       if (who.tg) {
@@ -356,6 +360,13 @@ export async function spRoute(request, env, ctx, path, m, url, deps) {
 
   /* --- کارشناس --- */
   const ex = who.expert;
+  if ((mm = /^\/sp\/x\/thread\/(\d+)\/remind$/.exec(path)) && m === "POST") {
+    const th = await C.threadFor(env, mm[1], who);
+    const sms = await C.reminderSms(env, th);
+    const d = await deliverSms(env, { ...sms, expertId: ex.id, threadId: th.id, supplier: th.supplier_name, kind: "rfq" }, { sim: "none" });
+    if (!d.sent) throw new HttpError("ارسال پیامک یادآوری انجام نشد. وضعیت درگاه پیامک را بررسی کنید.", 502);
+    return json({ ok: true, note: smsNote(d, C.maskPhone(sms.to)) });
+  }
   if (path === "/sp/x/threads" && m === "GET") {
     return json({ ...(await C.expertThreads(env, ex)), me: { name: ex.name, label: ex.label }, bot: await C.spBotUser(env), via: who.tg ? "telegram" : "web",
       labels: C.FILE_LABELS, term_fa: C.TERM_FA, pf_read: await pfReadOn(env) });

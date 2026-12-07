@@ -319,6 +319,10 @@ export async function logout(env, phoneId, token) {
   await env.DB.batch(stmts);
 }
 
+export async function endWebSession(env, token) {
+  if (T(token)) await env.DB.prepare("UPDATE sp_sessions SET revoked_at=? WHERE h=?").bind(now(), await sha256hex(T(token))).run();
+}
+
 /** رمزهای زندهٔ یک شماره: هر پیامک رمز خودش را دارد و تا هفت روز (یا تا «خروج») معتبر است — پیامکِ
     تازه رمزِ پیامکِ قبلی را باطل نمی‌کند. pass_hash روی sp_phones شکلِ قبلی (یک رمز) است و تا انقضا پذیرفته می‌شود. */
 async function liveHashes(env, p, t) {
@@ -380,6 +384,21 @@ export async function smsWithLogin(env, phone) {
   const text = smsBody(env, { intro: buyIntro(env), k: phone.k, bot, pass });
   return { text, masked: maskPass(text, pass), stmts, panel: panelLink(env, phone.k), bot: botLink(bot, "s" + phone.k),
     pattern: { key: "invite", params: { k: phone.k, code: pass } } };
+}
+
+export async function reminderSms(env, th) {
+  const phone = await env.DB.prepare("SELECT id,phone,label,k FROM sp_phones WHERE id=? AND supplier_id=?")
+    .bind(th.phone_id, th.supplier_id).first();
+  if (!phone) throw new HttpError("برای این استعلام شمارهٔ پیامک ثبت نشده است.", 422);
+  const sms = await smsWithLogin(env, phone);
+  const t = now();
+  // The conditional write prevents concurrent clicks from sending duplicate messages.
+  const row = await env.DB.prepare(`INSERT INTO sp_sms (phone_id,thread_id,expert_id,kind,body,at)
+    SELECT ?,?,?,'rfq',?,? WHERE NOT EXISTS (SELECT 1 FROM sp_sms WHERE phone_id=? AND thread_id=? AND kind='rfq' AND at>?)`)
+    .bind(phone.id, th.id, th.expert_id, sms.masked, t, phone.id, th.id, t - RESEND_GAP).run();
+  if (!row.meta.changes) throw new HttpError("برای پیامک بعدی یک دقیقه صبر کنید.", 429);
+  await env.DB.batch(sms.stmts);
+  return { smsId: row.meta.last_row_id, to: phone.phone, label: phone.label, ...sms };
 }
 
 /** «ارسال رمز به پیامک» از صفحهٔ ورود یا بات. پیامک شبیه‌سازی‌شده به کارشناسِ آخرین گفت‌وگوی همین تأمین‌کننده می‌رود */

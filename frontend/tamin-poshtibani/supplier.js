@@ -47,7 +47,10 @@
   let tgData = hp.get("tgWebAppData") || "";
   if (tgData) store.sset("sp.tg", tgData); else tgData = store.sget("sp.tg");
   const inTg = !!tgData;
-  const key = hp.get("k") || store.get("sp.k");
+  const previousKey = store.get("sp.k");
+  const key = hp.get("k") || previousKey;
+  const linkThread = new URLSearchParams(location.search).get("t") || "";
+  const entryLink = JSON.stringify([key, linkThread]);
   if (hp.get("k")) store.set("sp.k", hp.get("k"));
   if (inTg) {
     /* پوستهٔ تلگرام (روشن/تیره) اگر کاربر خودش چیزی انتخاب نکرده */
@@ -107,8 +110,62 @@
   if (PHONE.addEventListener) PHONE.addEventListener("change", onPhoneMode); else if (PHONE.addListener) PHONE.addListener(onPhoneMode);
 
   const authHeaders = () => (inTg ? { "X-TG-Init": tgData } : S.session ? { "X-SP-Session": S.session } : {});
+  const IDLE_MS = 5 * 60000;
+  let idleTimer;
+  const idleKey = (session) => "sp.idle." + session;
+
+  function endIdleSession(message, revoke = true) {
+    const token = S.session;
+    if (inTg || !token) return;
+    S.session = "";
+    if (store.get("sp.session") === token) {
+      store.set("sp.session", "");
+      store.set("sp.sessionLink", "");
+    }
+    store.set(idleKey(token), "");
+    clearTimeout(idleTimer);
+    stopPoll();
+    S.th = null; S.d = null; S.threads = []; S.dirty.clear(); S.termsDirty = false;
+    $$(".tp-modal-bg").forEach((modal) => modal.remove());
+    if (revoke) fetch(API + "/sp/logout", {
+      method: "POST", keepalive: true,
+      headers: { "X-SP-Session": token, "Content-Type": "application/json" },
+      body: JSON.stringify({ session_only: true }),
+    }).catch(() => {});
+    renderLogin(message);
+  }
+
+  function checkIdle(activity = false, arm = false) {
+    if (inTg || !S.session) return;
+    const k = idleKey(S.session);
+    const now = Date.now();
+    let deadline = Number(store.get(k));
+    if (deadline && now >= deadline) {
+      endIdleSession("به‌دلیل ۵ دقیقه بی‌فعالیتی، دوباره با رمز وارد شوید.");
+      return;
+    }
+    if (arm || (activity && deadline)) {
+      deadline = now + IDLE_MS;
+      store.set(k, String(deadline));
+    }
+    clearTimeout(idleTimer);
+    if (deadline) idleTimer = setTimeout(checkIdle, deadline - now);
+  }
+  for (const event of ["pointerdown", "keydown", "input", "wheel"]) {
+    window.addEventListener(event, (e) => { if (e.isTrusted) checkIdle(true); }, { passive: true });
+  }
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) checkIdle(); });
+  window.addEventListener("pageshow", () => checkIdle());
+  window.addEventListener("storage", (e) => {
+    if (e.key === "sp.session" && S.session && S.session !== e.newValue) endIdleSession("برای ادامه دوباره با رمز وارد شوید.", false);
+  });
+  window.addEventListener("hashchange", () => {
+    if (!inTg && new URLSearchParams(location.hash.slice(1)).get("k") !== hp.get("k")) location.reload();
+  });
+
   async function api(path, opt) {
     opt = opt || {};
+    const session = S.session;
     const headers = { Accept: "application/json", ...(opt.headers || {}), ...authHeaders() };
     if (opt.json !== undefined) headers["Content-Type"] = "application/json";
     const method = opt.method || (opt.json !== undefined || opt.body ? "POST" : "GET");
@@ -124,6 +181,8 @@
     let data = null;
     try { data = txt ? JSON.parse(txt) : null; } catch (_) { data = { error: txt.slice(0, 200) }; }
     if (!res.ok) { const e = new Error((data && data.error) || `خطای سرور ${res.status}`); e.status = res.status; e.data = data; throw e; }
+    if (!inTg && session && session !== S.session) throw new Error("نشست تغییر کرده است. دوباره وارد شوید.");
+    if (method === "POST" && /^\/sp\/thread\/\d+\/submit(?:-pf)?(?:\?|$)/.test(path)) checkIdle(false, true);
     return data;
   }
   async function loadVoice(id) {
@@ -171,7 +230,12 @@
           <h1>لینک ورود ناقص است</h1><p class="tp-auth-sub">لینک را از آخرین پیامک باز کنید.</p></div></div>`;
     UI.help.set("login.supplier");
     if (!key) return;
-    const L = UI.bindLogin(app, { onSubmit: async (code) => { const d = await api("/sp/login", { json: { k: key, password: code } }); S.session = d.session; store.set("sp.session", d.session); boot(); } });
+    const L = UI.bindLogin(app, { onSubmit: async (code) => {
+      const d = await api("/sp/login", { json: { k: key, password: code } });
+      S.session = d.session;
+      store.set("sp.sessionLink", entryLink); store.set("sp.session", d.session); store.set("sp.k", key);
+      boot();
+    } });
     $("#rs").onclick = async () => {
       try { const d = await api("/sp/resend", { json: { k: key } }); L.setErr(d.sent ? `رمز تازه به ${d.to} پیامک شد.` : (d.note || "پیامک فرستاده نشد."), d.sent); }
       catch (e) { L.setErr(e.message); }
@@ -180,7 +244,8 @@
 
   async function logout() {
     try { await api("/sp/logout", { json: {} }); } catch (_) { /* نشست از قبل باطل */ }
-    S.session = ""; store.set("sp.session", "");
+    if (S.session) store.set(idleKey(S.session), "");
+    S.session = ""; store.set("sp.session", ""); store.set("sp.sessionLink", ""); clearTimeout(idleTimer);
     stopPoll();
     if (inTg) { app.className = ""; lockPhone(false); app.innerHTML = `${top()}<div class="sp-center"><div class="sp-box"><h2>خارج شدید</h2><p class="lead">اتصال این گفت‌وگوی تلگرام برداشته شد. برای ورود دوباره، لینک پیامک را در بات باز کنید و «ارسال رمز به پیامک» را بزنید.</p></div></div>`; return; }
     renderLogin("خارج شدید. برای ورود دوباره «ارسال رمز به پیامک» را بزنید.", true);
@@ -188,9 +253,16 @@
 
   /* ---------- راه‌اندازی ---------- */
   async function boot() {
+    const savedLink = store.get("sp.sessionLink");
+    if (!inTg && S.session && (hp.has("k") || linkThread)
+      && (savedLink ? savedLink !== entryLink : !!previousKey && previousKey !== key)) {
+      return endIdleSession();
+    }
+    checkIdle();
     if (!inTg && !S.session) return renderLogin();
     try {
       const d = await api("/sp/me");
+      if (!inTg && key && d.me?.k !== key) return endIdleSession();
       S.me = d.me; S.threads = d.threads || []; S.labels = d.labels || []; S.company = d.company || S.company; S.botLogin = d.botLogin;
       S.enums = d.term_enums || {}; S.termFa = d.term_fa || {};
       if (Array.isArray(d.term_required) && d.term_required.length) TERM_REQUIRED = d.term_required;

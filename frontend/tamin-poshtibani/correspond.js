@@ -276,9 +276,10 @@
       /* «⏱ با مهلت»: شمارِ پیشنهادهای معطل همان‌جا که چشم می‌رود (W3) — بی پیشنهاد، همان «با تأیید شما» */
       const sub = t.ai === "ask" ? `🤖 سؤال: ${esc(t.ask || "")}` : t.ai === "watch" ? (t.props ? `⏱ ${fa(t.props)} پیشنهادِ کارشناس هوشمند منتظرِ شماست` : `👁 با تأیید شما · ${fa(t.lines)} قلم`)
         : preview(t) || `📞 ${esc(t.phone || "")}${t.phone_label ? ` (${esc(t.phone_label)})` : ""} · ${fa(t.lines)} قلم`;
-      return TP.ui.chatRow({ on: S.th === t.id, cls: t.ai === "ask" ? "ask" : t.ai === "watch" ? "watch" : "", av, attrs: `data-th="${t.id}" aria-label="${esc(t.supplier)}"`,
+      const row = TP.ui.chatRow({ on: S.th === t.id, cls: t.ai === "ask" ? "ask" : t.ai === "watch" ? "watch" : "", av, attrs: `data-th="${t.id}" aria-label="${esc(t.supplier)}"`,
         title: `${t.ai === "ask" ? "🚨 " : t.ai === "watch" ? "⏱ " : t.ai === "human" ? "✋ " : ""}${esc(t.supplier)}`, time: when(t.last_at), sub,
         badges: `${propBadge(t.props)}${badge(t.unread)}${badge(t.waiting, "wait")}` });
+      return t.phone ? `<div class="sp-supplier-row">${row}<button type="button" class="tp-btn xs" data-remind="${t.id}" aria-label="یادآوری پیامکی به ${esc(t.supplier)}">یادآوری</button></div>` : row;
     }).join("");
   }
   /* «⏱ با مهلت»: شمارِ پیشنهادهای کارشناس هوشمند که منتظرِ «تأیید» یا «رد»ِ شمایند (سرور: sp-core.js:expertThreads، همان یک کوئریِ فهرست) */
@@ -719,6 +720,7 @@
     const sq = $("[data-sq]"); if (sq) sq.oninput = () => { S.sq = sq.value; const b = $("[data-sups]"); if (b) { b.innerHTML = supList(); bind(); } };
     $$("[data-aid]").forEach((b) => { b.onclick = () => { S.aid = +b.dataset.aid; S.view = "sup"; S.sq = ""; ss.set("sp.aid", String(S.aid)); render(); }; });
     $$("[data-th]").forEach((b) => { b.onclick = () => openThread(+b.dataset.th); });
+    $$("[data-remind]").forEach((b) => { b.onclick = () => remindSupplier(+b.dataset.remind); });
     /* «🚨 باز کردنِ اضطراری»: کادرِ «فقط دیدن»ِ 🤖 خودکار و نوارِ وضعیتِ «⏱ با مهلت / ⏸ بی‌مهلت» (W3) */
     $$("[data-takeover]").forEach((b) => { b.onclick = takeoverDialog; });
     /* «📘 سند راهبرد»ِ فقط‌خواندنی از کارتِ «🧭 مذاکرهٔ کارشناس هوشمند» (W9) */
@@ -1134,6 +1136,18 @@
       } catch (_) { /* پیشنهاد است، نه شرط */ }
     };
   }
+  function remindSupplier(id) {
+    const supplier = S.reqs.flatMap((group) => group.threads).find((thread) => thread.id === id);
+    if (!supplier) return;
+    dlg("یادآوری پیامکی", `<p>لینک و رمز تازه برای <b>${esc(supplier.supplier)}</b> به شمارهٔ ${esc(supplier.phone)} پیامک شود؟</p><div class="sp-err" data-err></div>`, [
+      { label: "ارسال پیامک", cls: "primary", fn: async () => {
+        const result = await api(`/sp/x/thread/${id}/remind`, { body: {} });
+        say(result.note || "پیامک یادآوری به درگاه ارسال شد.");
+      } },
+      { label: "انصراف" },
+    ]);
+  }
+
   function smsDialog(r) {
     /* پیامکِ واقعی (درگاه پیامک — TextBee یا IPPanel) رفت: رمزِ ورودِ تأمین‌کننده فقط در گوشیِ خودش است و این‌جا نشان داده نمی‌شود */
     if (r.sms.sent) return dlg("📱 پیامک فرستاده شد", `<p class="sp-muted">${esc(r.sms.note || "")} لینک پنل، لینک بات و رمز ورود فقط در همان پیامک است؛ گفت‌وگو و پاسخ‌های تأمین‌کننده همین‌جا می‌آید.</p>`);
