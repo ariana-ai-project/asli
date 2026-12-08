@@ -110,7 +110,12 @@ async function storeBody(env, request, url, aid, prefix) {
   const filename = T(url.searchParams.get("filename")).slice(0, 120) || "file";
   const mime = request.headers.get("content-type") || "application/octet-stream";
   const skey = storageKey(aid, `${prefix}-${filename}`);
-  await store.put(skey, request.body, { contentType: mime, size: size || undefined });
+  try {
+    await store.put(skey, request.body, { contentType: mime, size: size || undefined });
+  } catch (error) {
+    console.error("Supplier attachment upload failed", { path: url.pathname, assignment: aid, error: error.name });
+    throw new HttpError("پیوست ذخیره نشد. لطفاً دوباره تلاش کنید.", 502);
+  }
   return { skey, filename, mime, size: size || null };
 }
 

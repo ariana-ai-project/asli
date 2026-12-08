@@ -67,6 +67,7 @@ function supabaseStore(env) {
           ...(size ? { "content-length": String(size) } : {}),
         },
         body,
+        duplex: "half",
       });
       if (!r.ok) throw new Error(`آپلود در Supabase شکست خورد (${r.status}): ${(await r.text()).slice(0, 200)}`);
       return { key };
