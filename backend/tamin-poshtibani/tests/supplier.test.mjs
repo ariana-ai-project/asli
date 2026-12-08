@@ -10,6 +10,7 @@
    کارشناسان، رمز تازه، خروج و قفل بعد از پنج رمز اشتباه.
    ============================================================ */
 import test from "node:test";
+import { readFile } from "node:fs/promises";
 import assert from "node:assert/strict";
 
 import { sqliteD1 } from "./run.mjs";
@@ -74,7 +75,11 @@ globalThis.fetch = async (url, init = {}) => {
   /* ElevenLabs بدلی (پیاده کردنِ پیامِ صوتی) */
   if (u.startsWith("https://el.test/")) { const fd = init.body; calls.push({ bot: "stt", url: u, headers: init.headers, model: fd.get("model_id"), lang: fd.get("language_code"), size: fd.get("file").size }); return R(sttReply.body, sttReply.status); }
   if (u.startsWith("https://sb.test/storage/v1/object/sign/")) return R({ signedURL: "/object/sign/proformas/x?token=abc" });
-  if (u.startsWith("https://sb.test/storage/v1/object/")) { calls.push({ bot: "store", method: init.method || "GET", url: u }); return R({ Key: "x" }); }
+  if (u.startsWith("https://sb.test/storage/v1/object/")) {
+    const request = new Request(u, init);
+    calls.push({ bot: "store", method: request.method, url: u, bytes: await request.arrayBuffer() });
+    return R({ Key: "x" });
+  }
   if (u.startsWith("https://ai.test/")) { calls.push({ bot: "ai", body: JSON.parse(init.body) }); return R(aiReply); }
   /* درگاه پیامکِ بدلی (TextBee) */
   if (u.startsWith("https://sms.test/")) { calls.push({ bot: "sms", url: u, headers: init.headers, body: JSON.parse(init.body) }); return R(smsReply.body, smsReply.status); }
@@ -864,8 +869,10 @@ test("«📄 پیش‌فاکتور +» در پنل وب: مشخصات و پیش�
   assert.match(no.data.error, /شرایط فاکتور کامل نیست: ارزش افزوده/);
   assert.ok(since(n).some((c) => c.bot === "store" && c.method === "DELETE"), "فایلِ بی‌صاحب در انبار نمی‌ماند");
   await call(`/sp/thread/${th}/terms`, { headers: H, body: { vat: "دارد" } });
-  const sub = await call(`/sp/thread/${th}/submit-pf?ids=${id}&filename=pf6.pdf`, { headers: { ...H, "Content-Type": "application/pdf" }, raw: "PDF" });
+  const pdf = await readFile(new URL("./fixtures/supplier-upload.pdf", import.meta.url));
+  const sub = await call(`/sp/thread/${th}/submit-pf?ids=${id}&filename=pf6.pdf`, { headers: { ...H, "Content-Type": "application/pdf" }, raw: pdf });
   assert.equal(sub.status, 200, JSON.stringify(sub.data));
+  assert.deepEqual(Buffer.from(calls.filter(c => c.bot === "store" && c.method === "POST").at(-1).bytes), pdf);
   assert.equal(sub.data.state, "proforma");
   const b = DB.raw.prepare("SELECT * FROM sp_bundles WHERE id=?").get(sub.data.bundle_id);
   assert.deepEqual([b.state, b.pf_name], ["proforma", "pf6.pdf"]);
@@ -892,7 +899,12 @@ test("تأیید نهایی با فیلدِ اجباریِ خالی (کارشن�
   await call(`/sp/thread/${th}/terms`, { headers: H, body: { dtime: "7", pay: "نقدی", invoice: "رسمی", vat: "دارد", valid_days: 7 } });
   await call(`/sp/line/${id}`, { method: "PUT", headers: H, body: { price: 12000 } });
   await call(`/sp/line/${id}/ready`, { headers: H, body: { on: true } });
-  const bid = (await call(`/sp/thread/${th}/submit-pf?ids=${id}&filename=pf7.pdf`, { headers: { ...H, "Content-Type": "application/pdf" }, raw: "PDF" })).data.bundle_id;
+  const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aZ1sAAAAASUVORK5CYII=", "base64");
+  const upload = await call(`/sp/thread/${th}/submit-pf?ids=${id}&filename=pf7.png`, { headers: { ...H, "Content-Type": "image/png" }, raw: png });
+  assert.equal(upload.status, 200);
+  const bid = upload.data.bundle_id;
+  assert.deepEqual(Buffer.from(calls.filter(c => c.bot === "store" && c.method === "POST").at(-1).bytes), png);
+  assert.equal(DB.raw.prepare("SELECT pf_mime FROM sp_bundles WHERE id=?").get(bid).pf_mime, "image/png");
   aiReply = aiOut({ readable: true, currency: "ریال", ...terms({ delivery: v(null, true) }),
     lines: [{ key: "L1", found: true, qty: v(100), unit: { value: "عدد", same: true, sure: true }, unit_price: v(12000),
       layers: [{ name: "اندازه", status: "explicit", sure: true }, { name: "جنس", status: "missing", sure: true }] }] });
