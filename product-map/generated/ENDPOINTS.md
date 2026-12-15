@@ -270,6 +270,7 @@
 | `POST /sp/x/bundle/{}/accept` | corr.main | w/sp-api.js › spRoute |
 | `POST /sp/x/bundle/{}/ai` | corr.main | w/sp-api.js › spRoute |
 | `POST /sp/x/bundle/{}/decide` | corr.main | w/sp-api.js › spRoute |
+| `POST /sp/x/contact` | corr.main | w/sp-api.js › spRoute |
 | `POST /sp/x/phones` | corr.main | w/sp-api.js › spRoute |
 | `POST /sp/x/prop/{}` | corr.main | w/sp-api.js › spRoute |
 | `POST /sp/x/rate` | corr.main | w/sp-api.js › spRoute |

@@ -60,7 +60,7 @@
 
 | قابلیت | عنوان | مسیر | تست |
 |---|---|---|---|
-| [corr.main](../features/corr.main.md) | مکاتبات با تأمین‌کنندگان | 16 | 24 |
+| [corr.main](../features/corr.main.md) | مکاتبات با تأمین‌کنندگان | 17 | 24 |
 | [login.supplier](../features/login.supplier.md) | ورود به پنل تأمین‌کنندگان | 4 | 4 |
 | [sup.panel](../features/sup.panel.md) | پاسخ به استعلام | 25 | 26 |
 | [bot.sp](../features/bot.sp.md) | ربات تأمین‌کنندگان | 1 | 5 |
@@ -97,7 +97,7 @@
 
 ## جدول‌هایی که این جریان می‌نویسد
 
-ai_log، ai_props، ai_rates، ai_runs، ai_threads، alerts، assignments، commission_notes، commission_results، counters، decisions، events، final_call_sups، fm_choice، imports، item_changes، item_edits، item_models، items، letters، norm_cache، offpf، outbox، phone_channel_log، phone_channels، proformas، quote_edits، quotes، req_hist، requests، settings، smart_jobs، smart_searches، sp_bundles، sp_draft_reads، sp_files، sp_lines، sp_links، sp_msgs، sp_passes، sp_phones، sp_phones_x، sp_sessions، sp_sms، sp_suppliers، sp_tg، sp_threads، templates، tenders، tg_flows، tg_nav، tg_seen، tg_uploads، voice_jobs
+ai_log، ai_props، ai_rates، ai_runs، ai_threads، alerts، assignments، commission_notes، commission_results، counters، decisions، events، final_call_sups، fm_choice، imports، item_changes، item_edits، item_models، items، letters، norm_cache، offpf، outbox، phone_channel_log، phone_channels، proformas، quote_edits، quotes، req_hist، requests، settings، smart_jobs، smart_searches، sp_bundles، sp_contact_names، sp_draft_reads، sp_files، sp_fixed_pins، sp_lines، sp_links، sp_msgs، sp_passes، sp_phones، sp_phones_x، sp_sessions، sp_sms، sp_suppliers، sp_tg، sp_threads، templates، tenders، tg_flows، tg_nav، tg_seen، tg_uploads، voice_jobs
 
 ## همهٔ تست‌های این جریان (62)
 

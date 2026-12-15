@@ -1,5 +1,7 @@
 import http from "node:http";
-import { resolve } from "node:path";
+import { dirname, resolve } from "node:path";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { randomBytes } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { Readable } from "node:stream";
 import worker from "../worker.js";
@@ -116,7 +118,17 @@ export function createNodeServer(options = {}) {
 }
 
 async function main() {
-  const app = createNodeServer();
+  const database = process.env.DATABASE_PATH || resolve("data/asli.sqlite");
+  let secret = process.env.SUPPLIER_PIN_SECRET;
+  if (!secret) {
+    const path = database + ".supplier-pin-key";
+    mkdirSync(dirname(path), { recursive: true });
+    try { writeFileSync(path, randomBytes(32).toString("hex"), { flag: "wx", mode: 0o600 }); }
+    catch (e) { if (e.code !== "EEXIST") throw e; }
+    secret = readFileSync(path, "utf8").trim();
+  }
+  if (secret.length < 32) throw new Error("Invalid supplier PIN secret");
+  const app = createNodeServer({ env: { SUPPLIER_PIN_SECRET: secret } });
   const host = process.env.HOST || "127.0.0.1";
   const port = Number(process.env.PORT || 8787);
   if (process.env.SCHEDULER !== "off") app.startScheduler();
