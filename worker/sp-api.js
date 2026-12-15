@@ -382,6 +382,11 @@ export async function spRoute(request, env, ctx, path, m, url, deps) {
   if (path === "/sp/x/phones" && m === "GET") return json({ phones: await C.phonesOfName(env, url.searchParams.get("name")) });
   /* شمارهٔ تازه برای تأمین‌کننده — از کارتِ تأمین‌کنندهٔ «بررسی سوابق» در پنل کارشناس (مهر ۱۴۰۵)؛ تیکِ «پنل» اختیاری */
   if (path === "/sp/x/phones" && m === "POST") return json({ ok: true, ...(await C.savePhone(env, ex.id, await readJson(request))) });
+  if (path === "/sp/x/contact" && m === "POST") {
+    const b = await readJson(request);
+    await C.editContact(env, ex.id, b);
+    return json({ phones: await C.phonesOfName(env,b.supplier_name) });
+  }
   if (path === "/sp/x/send" && m === "POST") {
     const r = await C.spSend(env, ex, await readJson(request));
     await later(ctx, () => P.pushMsgs(env, { id: r.thread_id }, r.msgs));
@@ -389,7 +394,7 @@ export async function spRoute(request, env, ctx, path, m, url, deps) {
     const d = await deliverSms(env, { smsId: r.sms.id, expertId: ex.id, threadId: r.thread_id, supplier: r.supplier.name, to: r.sms.to, label: r.sms.label,
       text: r.sms.text, pattern: r.sms.pattern, panel: r.links.panel, bot: r.links.bot, kind: "rfq" }, { sim: "none" });
     return json({ ...r, sms: { to: r.sms.to, label: r.sms.label, sent: d.sent, via: d.via, error: d.error, note: smsNote(d, C.maskPhone(r.sms.to)),
-      ...(d.sent ? {} : { text: r.sms.text }) } });
+      ...(d.sent || env.SUPPLIER_PIN_SECRET ? {} : { text: r.sms.text }) } });
   }
   if ((mm = /^\/sp\/x\/bundle\/(\d+)\/decide$/.exec(path)) && m === "POST") {
     const b = await readJson(request);

@@ -17,7 +17,7 @@
 - `frontend/tamin-poshtibani/ph-props.js` — bundlesOf، talk، bundleEv، anchors، target، fail، T، finBody، replaceBody، acts
 - `frontend/tamin-poshtibani/phone-frame.svg`
 
-## مسیرهای سرور (16)
+## مسیرهای سرور (17)
 | مسیر | پاسخ‌گو | ماژول‌هایی که صدا می‌زند | در تست |
 |---|---|---|---|
 | `GET /sp/x/inbox` | w/sp-api.js › spRoute | w/sp-core.js#expertInbox | ✓ |
@@ -28,6 +28,7 @@
 | `POST /sp/x/bundle/{}/accept` | w/sp-api.js › spRoute | w/sp-core.js#acceptRows | ✓ |
 | `POST /sp/x/bundle/{}/ai` | w/sp-api.js › spRoute | w/sp-ai.js#runAiCheck، w/sp-core.js#aiTarget، w/sp-core.js#saveAi | ✓ |
 | `POST /sp/x/bundle/{}/decide` | w/sp-api.js › spRoute | w/sp-core.js#decide، w/sp-push.js#pushMsgs | ✓ |
+| `POST /sp/x/contact` | w/sp-api.js › spRoute | w/sp-core.js#editContact، w/sp-core.js#phonesOfName | ✓ |
 | `POST /sp/x/phones` | w/sp-api.js › spRoute | w/sp-core.js#savePhone | ✓ |
 | `POST /sp/x/prop/{}` | w/sp-api.js › spRoute | w/ai-agent.js#propDecide | ✓ |
 | `POST /sp/x/rate` | w/sp-api.js › spRoute | w/ai-rates.js#rate | ✓ |
@@ -37,7 +38,7 @@
 | `POST /sp/x/thread/{}/remind` | w/sp-api.js › spRoute | w/sp-core.js#maskPhone، w/sp-core.js#reminderSms، w/sp-core.js#threadFor، w/sp-sms.js#deliverSms، w/sp-sms.js#smsNote | — |
 | `POST /sp/x/thread/{}/takeover` | w/sp-api.js › spRoute | w/ai-takeover.js#takeoverThread، w/sp-core.js#threadFor | ✓ |
 
-## فراخوان در پنل‌ها (26)
+## فراخوان در پنل‌ها (27)
 - correspond.js › act → `POST /sp/x/bundle/{}/ai`، `POST /sp/x/bundle/{}/accept`، `POST /sp/x/bundle/{}/decide` (صفحه: correspond.html)
 - correspond.js › bind → `POST /sp/x/bundle/{}/accept` (صفحه: correspond.html)
 - correspond.js › connectTg → `POST /sp/x/tglink` (صفحه: correspond.html)
@@ -64,11 +65,12 @@
 - expert.js › saveLetterRate → `POST /sp/x/rate` (صفحه: expert.html)
 - expert.js › showNew → `GET /sp/x/phones`، `POST /sp/x/send` (صفحه: expert.html)
 - expert.js › smPickUI → `POST /sp/x/phones` (صفحه: expert.html)
+- expert.js › update → `GET /sp/x/phones`، `POST /sp/x/phones`، `POST /sp/x/contact`، `POST /sp/x/send` (صفحه: expert.html)
 
 جای راهنما در کد: correspond.js › render، correspond.js › askNote، correspond.js › capNote، correspond.js › negHtml، correspond.js › propCard، correspond.js › manualCard، correspond.js › watchNote، correspond.js › autoNote، correspond.js › rateNote، correspond.js › bundleCard
 
 ## جدول‌ها
-نوشتن: ai_log، ai_props، ai_rates، ai_runs، ai_threads، events، settings، sp_bundles، sp_lines، sp_links، sp_phones، sp_sms، sp_tg، sp_threads
+نوشتن: ai_log، ai_props، ai_rates، ai_runs، ai_threads، events، settings، sp_bundles، sp_contact_names، sp_lines، sp_links، sp_passes، sp_phones، sp_sessions، sp_sms، sp_tg، sp_threads
 خواندن: ai_agents، assignments، cr_facts، cr_turns، items، letters، proformas، quotes، requests، sp_msgs، sp_suppliers
 هم‌نویس‌های همین جدول‌ها: bot.sp، engine.ai، engine.structure، expert.ai، expert.finalcall، infra.core، login.supplier، notify.sms، sup.panel، support.ai، support.cm، support.fb
 

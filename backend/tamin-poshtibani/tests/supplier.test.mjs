@@ -1488,3 +1488,38 @@ test("تأمین‌کننده هیچ‌جا «🤖» نمی‌بیند: پیام
   assert.match(shownTxt, /قیمت‌تون رو دیدم، ممنون/);
   assert.doesNotMatch(shownTxt, /🤖/, "تاریخچه و کارت‌ها در بات");
 });
+
+test("ارسال دستی، رمز ثابت جدا برای هر شرکت و ویرایش مخاطب", { skip: SKIP }, async () => {
+  Object.assign(env, { SUPPLIER_PIN_SECRET: "a-dedicated-test-secret-at-least-32-characters", TEXTBEE_API_KEY: "test", TEXTBEE_API_BASE: "https://sms.test" });
+  try {
+    const phone = "09120000991", name = "شرکت آزمون دستی", other = "شرکت آزمون مستقل";
+    async function send(supplier_name, contact = { phone }) {
+      const r = await call("/sp/x/send", {headers:EX,body:{assignment_id:1,item_ids:[12],supplier_name,...contact,label:"فروش",text:"متن نهایی ویرایش‌شده",manual_sms:true}});
+      assert.equal(r.status,200,JSON.stringify(r.data));
+      const sms = calls.filter(c=>c.bot==="sms").at(-1).body.message;
+      assert.ok(sms.startsWith("متن نهایی ویرایش‌شده\n"));
+      return {k:keyOf(sms),password:/رمز ورود: (\d{4})$/.exec(sms)[1]};
+    }
+    const first = await send(name);
+    assert.deepEqual(await send(name),first);
+    const second = await send(other);
+    assert.notEqual(first.k,second.k);
+    assert.notEqual(first.password,second.password);
+    assert.equal((await call("/sp/login",{body:{...first,password:second.password}})).status,401);
+    const session=(await call("/sp/login",{body:first})).data.session;
+    await call("/sp/logout",{headers:{"X-SP-Session":session},body:{}});
+    assert.equal((await call("/sp/login",{body:first})).status,200);
+    const otp = await call("/sp/resend",{body:{k:first.k}});
+    assert.equal(otp.status,200);
+    assert.ok(calls.filter(c=>c.bot==="sms").at(-1).body.message.endsWith(first.password));
+    const list=()=>call("/sp/x/phones?name="+encodeURIComponent(name),{headers:EX});
+    const p=(await list()).data.phones[0];
+    const change=(phone)=>call("/sp/x/contact",{headers:EX,body:{supplier_name:name,id:p.id,phone,holder:"نام نمونه",label:"مدیر فروش"}});
+    assert.equal((await change(phone)).status,200);
+    assert.equal((await list()).data.phones[0].holder,"نام نمونه");
+    assert.deepEqual(await send(name,{phone_id:p.id}),first);
+    assert.equal((await change("09120000992")).status,200);
+    assert.equal((await call("/sp/login",{body:first})).status,404);
+    assert.equal((await call("/sp/login",{body:second})).status,200);
+  } finally {delete env.SUPPLIER_PIN_SECRET; delete env.TEXTBEE_API_KEY; delete env.TEXTBEE_API_BASE;}
+});

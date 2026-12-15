@@ -32,7 +32,7 @@ export async function deliverSms(env, s, opts = {}) {
     catch (e) { error = String((e && e.message) || e).slice(0, 300); status = "failed"; }
   }
   let pushed = 0, where = "";
-  if (via === "sim" && sim === "push") ({ pushed, where } = await simulate(env, s, error, opts.pointer !== false));
+  if (via === "sim" && sim === "push" && !env.SUPPLIER_PIN_SECRET) ({ pushed, where } = await simulate(env, s, error, opts.pointer !== false));
   if (s.smsId) {
     await env.DB.prepare("UPDATE sp_sms SET via=?, status=?, ref=?, error=? WHERE id=?").bind(via, status, ref, error, s.smsId).run()
       .catch((e) => console.error("sp_sms status", e && e.message));
@@ -58,7 +58,7 @@ async function simulate(env, s, error, pointer) {
 /** «ارسال رمز به پیامک» — صفحهٔ ورود یا بات. r خروجیِ C.resendPassword است (otp: همان رمز، برای الگوی رمزِ درگاه) */
 export function deliverPass(env, r) {
   return deliverSms(env, { smsId: r.smsId, expertId: r.expertId, expertChat: r.expertChat, threadId: r.threadId, supplier: r.supplier,
-    to: r.to, label: r.label, text: r.text, otp: r.otp, panel: r.panel, bot: r.bot, kind: "pass" });
+    to: r.to, label: r.label, text: r.text, otp: env.SUPPLIER_PIN_SECRET ? undefined : r.otp, panel: r.panel, bot: r.bot, kind: "pass" });
 }
 
 /** متنِ کوتاهِ وضعیتِ پیامک برای کارشناس — بی رمز */

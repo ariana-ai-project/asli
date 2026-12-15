@@ -1142,7 +1142,9 @@
           <section><div class="toolrow" style="margin:0"><b>قالب‌های آماده</b><span class="dim" style="font-size:.78rem">فقط‌خواندنی — مخصوصِ «✉️ پیام اول»</span></div>
             <ul class="tpl-list">${std.map(li).join("")}</ul></section></div>
         <div data-tl-msg>${st.msg ? `<div class="tp-note warn" style="margin:6px 0">${st.msg}</div>` : ""}</div>
-        <div data-tl-ed>${editor()}</div>`;
+        <div data-tl-ed>${editor()}</div>${o.select && st.mode === "view" ? '<button class="tp-btn primary" data-tl-use>انتخاب قالب</button>' : ""}`;
+      const use = box.querySelector("[data-tl-use]");
+      if (use) use.onclick = () => { o.select(byKey(st.key)); m.remove(); };
       bind();
     }
     const focus = (sel) => setTimeout(() => { const x = box.querySelector(sel); if (x) { x.focus(); x.scrollIntoView({ block: "nearest" }); } }, 0);
@@ -1947,11 +1949,12 @@
       ${norm}
       ${vTerms(it)}${vPicks(it)}
       ${sum}
+      ${manualA() ? '<div class="toolrow" style="justify-content:flex-end"><button class="tp-btn" style="background:white;color:#18233a" data-hx-template>قالب پیام</button><button class="tp-btn primary" data-hx-send disabled>ارسال پیام</button></div>' : ""}
       <div class="tp-scroll hx-table" data-keep-scroll style="max-height:56vh"><table class="tp-table grid"><thead><tr>
         <th>انتخاب</th><th class="rt">تأمین‌کننده</th>${th("n", "دفعات")}${th("qty", `مقدار${unit ? ` (${unit.trim()})` : ""}`)}${th("m", "گشتاوری", "مقدارِ وزن‌دار با تازگیِ خرید")}
         <th title="قیمت واحدِ میانگین به ازای واحد مرجع — ${u ? "به قیمت روز با نرخ دلار" : "با تعدیلِ مرکز آمار (زمستان ۱۴۰۴)"}">قیمت واحد</th>${th("v", "ارزش خرید")}${th("f", "امتیاز نهایی", "میانگینِ وزنیِ رتبه‌ها و رده — ترتیبِ دعوتِ کارشناس هوشمند")}<th>خریدها</th></tr></thead><tbody>
       ${rows.map((s) => `<tr class="${S.prof === s.key ? "sel" : ""}">
-        <td>${added.has(TP.nrm(s.name)) ? `<span class="chip ok">در استعلامات</span>`
+        <td>${manualA() ? `<input type="checkbox" aria-label="انتخاب برای پیامک" data-hx-recipient="${esc(s.key)}">` : ""}${added.has(TP.nrm(s.name)) ? `<span class="chip ok">در استعلامات</span>`
           : `<button class="tp-btn xs" data-to-quote="${esc(s.key)}" title="نام تأمین‌کننده به تب استعلامات">افزودن</button>`}${pkHistBtn(it, s.name)}
           <button class="tp-btn xs" data-hist-msg="${esc(s.key)}" title="پیام با قالب: نامِ همین تأمین‌کننده و اطلاعاتِ درخواست پر می‌شود؛ متن را کپی کنید">✉️ پیام</button></td>
         <td class="rt"><span class="supname" data-prof="${esc(s.key)}">${esc(s.name)}</span>${gradeChip(s, "", "رده")}${s.code ? ` <span class="dim num" title="کد تأمین‌کننده">${esc(s.code)}</span>` : ""}${s.unconverted ? ` <span class="chip warn" title="خریدهایی با واحدِ بی‌نرخ تبدیل">${M(s.unconverted)}</span>` : ""}</td>
@@ -3356,6 +3359,83 @@
   /** «قالب‌های پیام» (منوی اقدام‌ها و «ایجاد قالب پیام»ِ جستجوی هوشمند): همان کتابخانهٔ «📚 قالب‌های پیام»ِ «✉️ پیام اول» */
   function pickTemplate() { return tplLibUI(item()); }
 
+  const historyMessages = new Map();
+  function bindHistoryMessages() {
+    const send = G("[data-hx-send]");
+    if (!send) return;
+    const it = item(), aid = A().id, scope = S.expert.id + ":" + aid + ":" + it.id;
+    if (!historyMessages.has(scope)) historyMessages.set(scope, { rows: new Map(), template: DEFAULT_TPL[0].body });
+    const state = historyMessages.get(scope);
+    const ready = r => r.on && r.phone && r.text.trim() && !r.edit && !r.sent && !r.busy;
+    const update = () => { send.disabled = state.sending || ![...state.rows.values()].some(ready); };
+    G("[data-hx-template]").onclick = () => tplLibUI(it, { select(t) {
+      state.template = t.body;
+      for (const r of state.rows.values()) if (!r.dirty && !r.sent) r.text = fillTpl(t.body, r.name);
+      render();
+    } });
+    Q("[data-hx-recipient]").forEach(box => {
+      const key = box.dataset.hxRecipient, supplier = supOf(key);
+      if (!supplier) return;
+      let r = state.rows.get(key);
+      if (!r) {
+        r = { name: supplier.name, text: fillTpl(state.template, supplier.name), phones: [], on: false };
+        state.rows.set(key,r);
+      }
+      box.checked = r.on;
+      box.disabled = !!(r.busy || state.sending);
+      box.onchange = async () => {
+        r.on = box.checked;
+        if (r.on && !r.loaded) {
+          try {
+            const d = await TP.api("/sp/x/phones?name=" + encodeURIComponent(r.name));
+            r.phones = d.phones; r.phone = r.phones[0]?.id; r.loaded = true;
+            if (!r.phone) r.edit = {id: 0, phone: "", holder: "", label: ""};
+          } catch(e) { r.note = e.message; }
+        }
+        render();
+      };
+      if (!r.on) return;
+      const tr = document.createElement("tr");
+      box.closest("tr").after(tr);
+      const td = tr.insertCell(); td.colSpan = 9;
+      const phones = r.phones.length ? r.phones : (r.edit ? [r.edit] : []);
+      td.innerHTML = `<div class="hx-compose"><table class="tp-table"><thead><tr><th></th><th>نام صاحب شماره</th><th>سمت</th><th>شماره تلفن</th></tr></thead><tbody>${phones.map(p=>{
+        const editing = r.edit?.id === p.id;
+        return `<tr><td><input type="radio" name="hx-${esc(key)}" data-phone="${p.id}" ${r.phone===p.id?"checked":""}><button class="tp-btn xs" aria-label="${editing?"ذخیره":"ویرایش"}" data-edit="${p.id}">${editing?"✓":"✎"}</button></td>${["holder","label","phone"].map(k=>`<td>${editing?`<input class="tp-input" data-field="${k}" value="${esc(r.edit[k]||"")}">`:esc(p[k]||"—")}</td>`).join("")}</tr>`;
+      }).join("")}</tbody></table><label>متن پیام<textarea class="tp-textarea" maxlength="3000">${esc(r.text)}</textarea></label></div><span role="status">${esc(r.note||"")}</span>`;
+      td.querySelectorAll("input,button,textarea").forEach(el => {el.disabled = !!(r.busy || r.sent || state.sending);});
+      td.querySelector("textarea").oninput = e => {r.text=e.target.value; r.dirty=true; update();};
+      td.querySelectorAll("[data-phone]").forEach(el=>el.onchange=()=>{r.phone=+el.dataset.phone;update();});
+      td.querySelectorAll("[data-field]").forEach(el=>el.oninput=()=>{r.edit[el.dataset.field]=el.value;});
+      td.querySelectorAll("[data-edit]").forEach(el=>el.onclick=async()=>{
+        const id=+el.dataset.edit;
+        if(r.edit?.id!==id){r.edit={...r.phones.find(p=>p.id===id)};render();return;}
+        r.busy=true;render();
+        try {
+          const d=await TP.api("/sp/x/contact",{body:{...r.edit,supplier_name:r.name}});
+          r.phones=d.phones;
+          if(!r.phone) r.phone=r.phones[0]?.id;
+          r.edit=null;r.note="";
+        } catch(e){r.note=e.message;}
+        finally{r.busy=false;render();}
+      });
+    });
+    send.onclick=async()=>{
+      if(state.sending)return;
+      const rows=[...state.rows.values()].filter(ready);
+      state.sending=true;render();
+      try {
+        for(const r of rows){
+          try{
+            const d=await TP.api("/sp/x/send",{body:{assignment_id:aid,item_ids:[it.id],supplier_name:r.name,phone_id:r.phone,text:r.text,manual_sms:true}});
+            r.sent=d.sms.sent;r.note=d.sms.note;
+          }catch(e){r.note=e.message;}
+        }
+      }finally{state.sending=false;render();}
+    };
+    update();
+  }
+
   /* ---------- بارگیری ---------- */
   /* ---------- اتصال به تلگرام (TG-03) ----------
      بات نمی‌تواند گفت‌وگو را شروع کند؛ کارشناس باید یک بار /start بزند. سرور یک
@@ -3633,6 +3713,7 @@
     /* کادر باز است و این قلم هنوز ساختاری ندارد → خودکار از دیتابیس خوانده می‌شود (بی مدل؛ Task.txt: «به شکل خودکار») */
     if (S.screen === "detail" && S.tab === "history" && (S.normOn || S.hmode === "pick" || aiPending() || !normOk(item())) && item() && item().state === "open" && !S.norm[item().id]) runNormalize(false);
     const chb = G("[data-chart]"); if (chb) chb.onclick = () => { if (!chb.disabled) openChart(item()); };
+    bindHistoryMessages();
     Q("[data-hsort]").forEach((el) => el.onclick = () => { S.hsort = el.dataset.hsort; render(); });
     Q("[data-prof]").forEach((el) => el.onclick = () => { S.prof = S.prof === el.dataset.prof ? null : el.dataset.prof; render(); });
     const cp = G("[data-close-prof]"); if (cp) cp.onclick = () => { S.prof = null; render(); };

@@ -76,6 +76,8 @@ CREATE TABLE IF NOT EXISTS sp_sessions (h TEXT PRIMARY KEY, phone_id INTEGER NOT
 CREATE TABLE IF NOT EXISTS sp_tg (chat TEXT PRIMARY KEY, role TEXT NOT NULL, expert_id INTEGER, phone_id INTEGER, focus INTEGER, flow_json TEXT, ids_json TEXT, updated_at INTEGER NOT NULL) WITHOUT ROWID;
 CREATE TABLE IF NOT EXISTS sp_links (token TEXT PRIMARY KEY, expert_id INTEGER NOT NULL, created_at INTEGER NOT NULL, expires_at INTEGER NOT NULL, used_at INTEGER, payload TEXT) WITHOUT ROWID;
 CREATE TABLE IF NOT EXISTS sp_sms (id INTEGER PRIMARY KEY, phone_id INTEGER NOT NULL, thread_id INTEGER, expert_id INTEGER, kind TEXT NOT NULL, body TEXT NOT NULL, at INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS sp_fixed_pins (link TEXT PRIMARY KEY, phone TEXT NOT NULL, nonce TEXT NOT NULL, pin_tag TEXT NOT NULL, UNIQUE(phone,pin_tag));
+CREATE TABLE IF NOT EXISTS sp_contact_names (phone_id INTEGER PRIMARY KEY, holder TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS sp_passes (id INTEGER PRIMARY KEY, phone_id INTEGER NOT NULL, hash TEXT NOT NULL, created_at INTEGER NOT NULL);
 CREATE INDEX IF NOT EXISTS ix_sppass_phone ON sp_passes(phone_id, created_at);
 `;
@@ -342,13 +344,13 @@ export async function login(env, k, pass) {
   const code = latin(T(pass));
   const hashes = await liveHashes(env, p, t);
   const live = hashes.length > 0;
-  let ok = false;
+  let ok = /^\d{4}$/.test(code) && !!env.SUPPLIER_PIN_SECRET && code === await fixedPin(env, p);
   if (live && /^\d{6}$/.test(code)) for (const h of hashes) if (await passOk(h, code)) { ok = true; break; }
   if (!ok) {
     const fails = (p.fails || 0) + 1, lock = fails >= MAX_FAILS;
     await env.DB.prepare("UPDATE sp_phones SET fails=?, lock_until=? WHERE id=?").bind(lock ? 0 : fails, lock ? t + LOCK_MS : null, p.id).run();
     if (lock) throw new HttpError("پنج بار رمز اشتباه وارد شد؛ ورود ۱۵ دقیقه بسته شد.", 429);
-    if (!live) throw new HttpError("رمز فعالی برای این شماره نیست (یا منقضی شده است)؛ «ارسال رمز به پیامک» را بزنید.", 401);
+    if (!live && !env.SUPPLIER_PIN_SECRET) throw new HttpError("رمز فعالی برای این شماره نیست (یا منقضی شده است)؛ «ارسال رمز به پیامک» را بزنید.", 401);
     throw new HttpError("رمز درست نیست.", 401);
   }
   if (p.fails || p.lock_until) await env.DB.prepare("UPDATE sp_phones SET fails=0, lock_until=NULL WHERE id=?").bind(p.id).run();
@@ -357,7 +359,32 @@ export async function login(env, k, pass) {
 
 /** رمز تازه برای یک پیامک؛ خودِ رمز فقط برای متنِ پیامک برمی‌گردد و هیچ‌جا خام نمی‌ماند.
     رمزهای منقضیِ همین شماره همان‌جا پاک می‌شوند تا جدول بی‌دلیل بزرگ نشود. */
+async function fixedPin(env, phone, issue = false) {
+  const secret = env.SUPPLIER_PIN_SECRET;
+  if (!secret || secret.length < 32) throw new HttpError("کلید رمز ثابت تأمین‌کننده تنظیم نشده است.", 503);
+  const bytes = new TextEncoder();
+  const key = await crypto.subtle.importKey("raw", bytes.encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  async function pin(nonce) {
+    const digest = await crypto.subtle.sign("HMAC", key, bytes.encode(phone.k + ":" + nonce));
+    return String(new DataView(digest).getUint32(0) % 10000).padStart(4, "0");
+  }
+  for (let attempt = 0; attempt < 16; attempt++) {
+    const row = await env.DB.prepare("SELECT nonce FROM sp_fixed_pins WHERE link=?").bind(phone.k).first();
+    if (row) return pin(row.nonce);
+    if (!issue) return null;
+    const nonce = randHex(16), code = await pin(nonce);
+    const tag = hex(new Uint8Array(await crypto.subtle.sign("HMAC", key, bytes.encode(phone.phone + ":" + code))));
+    const saved = await env.DB.prepare("INSERT INTO sp_fixed_pins(link,phone,nonce,pin_tag) VALUES(?,?,?,?) ON CONFLICT DO NOTHING").bind(phone.k,phone.phone,nonce,tag).run();
+    if (saved.meta.changes) return code;
+  }
+  throw new HttpError("صدور رمز ممکن نشد. دوباره تلاش کنید.",503);
+}
+
 async function newPassword(env, phoneId) {
+  if (env.SUPPLIER_PIN_SECRET) {
+    const phone = await env.DB.prepare("SELECT phone,k FROM sp_phones WHERE id=?").bind(phoneId).first();
+    return {pass: await fixedPin(env, phone, true), stmts: []};
+  }
   const pass = rand6(), t = now();
   return { pass, stmts: [
     env.DB.prepare("INSERT INTO sp_passes (phone_id,hash,created_at) VALUES (?,?,?)").bind(phoneId, await passHash(pass), t),
@@ -397,7 +424,7 @@ export async function reminderSms(env, th) {
     SELECT ?,?,?,'rfq',?,? WHERE NOT EXISTS (SELECT 1 FROM sp_sms WHERE phone_id=? AND thread_id=? AND kind='rfq' AND at>?)`)
     .bind(phone.id, th.id, th.expert_id, sms.masked, t, phone.id, th.id, t - RESEND_GAP).run();
   if (!row.meta.changes) throw new HttpError("برای پیامک بعدی یک دقیقه صبر کنید.", 429);
-  await env.DB.batch(sms.stmts);
+  if (sms.stmts.length) await env.DB.batch(sms.stmts);
   return { smsId: row.meta.last_row_id, to: phone.phone, label: phone.label, ...sms };
 }
 
@@ -415,7 +442,7 @@ export async function resendPassword(env, k) {
     JOIN experts e ON e.id=a.expert_id WHERE t.supplier_id=? ORDER BY t.last_at DESC LIMIT 1`).bind(p.supplier_id).first();
   const { pass, stmts } = await newPassword(env, p.id);
   const bot = await spBotUser(env);
-  const text = smsBody(env, { intro: `رمز تازهٔ ورود به پنل تأمین‌کنندگان شرکت ${COMPANY(env)}`, k: p.k, bot, pass });
+  const text = smsBody(env, { intro: `رمز ورود به پنل تأمین‌کنندگان شرکت ${COMPANY(env)}`, k: p.k, bot, pass });
   const res = await env.DB.batch([
     ...stmts,
     env.DB.prepare("UPDATE sp_phones SET resend_at=? WHERE id=?").bind(t, p.id),
@@ -564,6 +591,7 @@ export async function savePhone(env, by, b) {
     ph.label = label;
   }
   if (b.panel !== undefined) await setPanel(env, ph.id, !!b.panel, by);
+  if (b.holder !== undefined) await env.DB.prepare("INSERT INTO sp_contact_names(phone_id,holder) VALUES(?,?) ON CONFLICT(phone_id) DO UPDATE SET holder=excluded.holder").bind(ph.id,nrm(b.holder).slice(0,100)).run();
   const row = await env.DB.prepare("SELECT id, phone, label, panel, panel_at FROM sp_phones WHERE id=?").bind(ph.id).first();
   return { supplier: { id: sup.id, name: sup.name }, phone: { ...row, panel: !!row.panel } };
 }
@@ -574,8 +602,29 @@ export async function setPanel(env, phoneId, on, by) {
 
 /** شماره‌های ثبت‌شدهٔ یک تأمین‌کننده (با نام) — برای انتخاب شماره هنگام ارسال */
 export async function phonesOfName(env, name) {
-  return (await env.DB.prepare(`SELECT p.id, p.phone, p.label, p.panel, s.id AS supplier_id, s.name FROM sp_phones p JOIN sp_suppliers s ON s.id=p.supplier_id
+  return (await env.DB.prepare(`SELECT p.id, p.phone, p.label, (SELECT holder FROM sp_contact_names WHERE phone_id=p.id) AS holder, p.panel, s.id AS supplier_id, s.name FROM sp_phones p JOIN sp_suppliers s ON s.id=p.supplier_id
     WHERE s.name_n=? AND s.demo=0 ORDER BY p.id`).bind(nkey(name)).all()).results || [];
+}
+
+export async function editContact(env, by, b) {
+  const phone = normPhone(b.phone), holder = nrm(b.holder).slice(0,100), label = nrm(b.label).slice(0,30);
+  if (!phone || phone === RESERVED_PHONE) throw new HttpError("شماره تلفن معتبر وارد کنید.",422);
+  if (!int(b.id)) return savePhone(env,by,{ supplier_name:b.supplier_name,phone,holder,label });
+  const contacts = await phonesOfName(env,b.supplier_name);
+  const old = contacts.find(p=>p.id===int(b.id));
+  if (!old) throw new HttpError("مخاطب پیدا نشد.",404);
+  if (contacts.some(p=>p.id!==old.id && p.phone===phone)) throw new HttpError("این شماره در همین شرکت ثبت شده است.",409);
+  const db=env.DB, id=old.id, statements=[];
+  if (phone!==old.phone) {
+    statements.push(db.prepare("UPDATE sp_phones SET phone=?,k=?,pass_hash=NULL,pass_at=NULL,fails=0,lock_until=NULL,resend_at=NULL WHERE id=?").bind(phone,randHex(6),id),
+      db.prepare("DELETE FROM sp_passes WHERE phone_id=?").bind(id),
+      db.prepare("UPDATE sp_sessions SET revoked_at=? WHERE phone_id=?").bind(now(),id),
+      db.prepare("DELETE FROM sp_tg WHERE phone_id=? AND expert_id IS NULL").bind(id),
+      db.prepare("UPDATE sp_tg SET phone_id=NULL,role='e',focus=NULL,flow_json=NULL,ids_json=NULL WHERE phone_id=?").bind(id));
+  }
+  statements.push(db.prepare("UPDATE sp_phones SET label=? WHERE id=?").bind(label,id),
+    db.prepare("INSERT INTO sp_contact_names(phone_id,holder) VALUES(?,?) ON CONFLICT(phone_id) DO UPDATE SET holder=excluded.holder").bind(id,holder));
+  await db.batch(statements);
 }
 
 /**
@@ -681,7 +730,7 @@ export async function spSend(env, ex, b) {
   for (const [who, kind, body, meta] of msgs) stmts.push(msgStmt(env, th.id, who, kind, body, meta, t));
   const bot = await spBotUser(env);
   /* پیامک کالا را نمی‌گوید، فقط «شرکت … درخواست خرید دارد» و لینک و رمز (درخواست مالک، ۸ آبان ۱۴۰۵)؛ متنِ کارشناس اولین پیامِ گفت‌وگوست */
-  const smsTxt = smsBody(env, { intro: buyIntro(env), k: ph.k, bot, pass });
+  const smsTxt = smsBody(env, { intro: b.manual_sms ? text : buyIntro(env), k: ph.k, bot, pass });
   const smsAt = stmts.length;
   stmts.push(env.DB.prepare("INSERT INTO sp_sms (phone_id,thread_id,expert_id,kind,body,at) VALUES (?,?,?,'rfq',?,?)").bind(ph.id, th.id, ex.id, maskPass(smsTxt, pass), t));
   const res = await env.DB.batch(stmts);
@@ -692,7 +741,7 @@ export async function spSend(env, ex, b) {
     lines: targets.map((x) => ({ item_id: x.item.id, model_id: x.model_id, model_no: x.model_no })),
     supplier: { id: sup.id, name: sup.name }, phone: { id: ph.id, phone: ph.phone, label: ph.label, k: ph.k },
     /* pattern رمز را دارد: فقط برای فرستادن (sp-sms.js)، هرگز در پاسخِ پنل */
-    sms: { id: res[smsAt].meta.last_row_id, to: ph.phone, label: ph.label, text: smsTxt, pattern: { key: "invite", params: { k: ph.k, code: pass } } },
+    sms: { id: res[smsAt].meta.last_row_id, to: ph.phone, label: ph.label, text: smsTxt, pattern: b.manual_sms ? null : { key: "invite", params: { k: ph.k, code: pass } } },
     links: { panel: panelLink(env, ph.k), bot: botLink(bot, "s" + ph.k) }, msgs: out,
   };
 }

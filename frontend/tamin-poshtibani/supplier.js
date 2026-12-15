@@ -224,7 +224,7 @@
     app.className = ""; lockPhone(false);
     UI.mountBg("fog");
     app.innerHTML = key
-      ? UI.login({ title: "ورود به پنل تأمین‌کنندگان", sub: "رمز ۶ رقمیِ پیامک را بنویسید", len: 6, max: 6, error: msg, ok, company: S.company, system: "پاسخ به استعلام خرید",
+      ? UI.login({ title: "ورود به پنل تأمین‌کنندگان", sub: "رمز ورود پیامک را بنویسید", len: 4, max: 6, error: msg, ok, company: S.company, system: "پاسخ به استعلام خرید",
         alt: `<button class="tp-btn" type="button" id="rs">📱 رمز ندارم — ارسال رمز به پیامک</button>`, foot: `<button type="button" data-help="login.supplier">راهنما</button>` })
       : `<div class="tp-auth"><div class="tp-auth-card"><div class="tp-auth-head"><div class="tp-auth-brand"><img src="../assets/logo-new.jpg" alt=""><div><b>${esc(S.company)}</b><span>پنل تأمین‌کنندگان</span></div></div>${UI.themeBtn()}</div>
           <h1>لینک ورود ناقص است</h1><p class="tp-auth-sub">لینک را از آخرین پیامک باز کنید.</p></div></div>`;
@@ -237,7 +237,7 @@
       boot();
     } });
     $("#rs").onclick = async () => {
-      try { const d = await api("/sp/resend", { json: { k: key } }); L.setErr(d.sent ? `رمز تازه به ${d.to} پیامک شد.` : (d.note || "پیامک فرستاده نشد."), d.sent); }
+      try { const d = await api("/sp/resend", { json: { k: key } }); L.setErr(d.sent ? `رمز ورود به ${d.to} پیامک شد.` : (d.note || "پیامک فرستاده نشد."), d.sent); }
       catch (e) { L.setErr(e.message); }
     };
   }

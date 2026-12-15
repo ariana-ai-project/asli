@@ -165,7 +165,7 @@ async function startSupplier(env, chat, row, k, startMid) {
   const was = row && row.expert_id ? "\n<i>(این گفت‌وگو نقش کارشناس هم دارد؛ بعد از ورود با «🔁» بین دو نقش جابه‌جا شوید.)</i>" : "";
   const r = await upsertRow(env, chat, "p", { flow: { step: "pass", k } });
   P.track(r, startMid);
-  await P.send(env, r, `🔐 ورود <b>${esc(ph.name)}</b>\n\nرمز ۶ رقمیِ پیامک را بفرستید.${was}`,
+  await P.send(env, r, `🔐 ورود <b>${esc(ph.name)}</b>\n\nرمز ورود پیامک را بفرستید.${was}`,
     [[{ text: "📱 رمز ندارم — ارسال رمز به پیامک", callback_data: `rs:${k}` }]]);
   await P.save(env, r);
   return { ok: true };

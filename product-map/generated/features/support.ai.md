@@ -48,7 +48,7 @@
 جای راهنما در کد: expert-ai.js › vHead، expert-ai.js › vRuns، expert-ai.js › vRun، expert-ai.js › vCalls، expert-ai.js › vSms، expert-ai.js › vPhones، expert-ai.js › f
 
 ## جدول‌ها
-نوشتن: ai_agents، ai_calls، ai_log، ai_runs، ai_threads، events، items، sp_phones
+نوشتن: ai_agents، ai_calls، ai_log، ai_runs، ai_threads، events، items، sp_contact_names، sp_phones
 خواندن: ai_props، assignments، decisions، experts، letters، requests، sp_bundles، sp_lines، sp_msgs، sp_sms، sp_suppliers، sp_threads
 هم‌نویس‌های همین جدول‌ها: corr.main، engine.ai، infra.core، login.supplier، sup.panel، support.fb
 
