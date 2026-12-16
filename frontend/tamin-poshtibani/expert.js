@@ -3360,7 +3360,7 @@
   function pickTemplate() { return tplLibUI(item()); }
 
   const historyMessages = new Map();
-  function bindHistoryMessages() {
+  function bindHistoryMessages(G, Q) {
     const send = G("[data-hx-send]");
     if (!send) return;
     const it = item(), aid = A().id, scope = S.expert.id + ":" + aid + ":" + it.id;
@@ -3713,7 +3713,7 @@
     /* کادر باز است و این قلم هنوز ساختاری ندارد → خودکار از دیتابیس خوانده می‌شود (بی مدل؛ Task.txt: «به شکل خودکار») */
     if (S.screen === "detail" && S.tab === "history" && (S.normOn || S.hmode === "pick" || aiPending() || !normOk(item())) && item() && item().state === "open" && !S.norm[item().id]) runNormalize(false);
     const chb = G("[data-chart]"); if (chb) chb.onclick = () => { if (!chb.disabled) openChart(item()); };
-    bindHistoryMessages();
+    bindHistoryMessages(G, Q);
     Q("[data-hsort]").forEach((el) => el.onclick = () => { S.hsort = el.dataset.hsort; render(); });
     Q("[data-prof]").forEach((el) => el.onclick = () => { S.prof = S.prof === el.dataset.prof ? null : el.dataset.prof; render(); });
     const cp = G("[data-close-prof]"); if (cp) cp.onclick = () => { S.prof = null; render(); };
