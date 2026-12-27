@@ -107,7 +107,7 @@ export const FEATURES = [
   { id: "bot.team", title: "ربات کارشناسان و تیم", desc: "بات تلگرامِ کارشناسان و سرگروه‌ها: اعلان ارجاع، منو، مینی‌اپ و صف پیام.",
     files: [`${W}bot.js`, `${W}tg-nav.js`], endpoints: ["POST /tg/webhook", "POST /tg/team-webhook", "/tg/link", "/tg/status", "/tg/setup", "/tg/flows", "POST /tg/tick"] },
   { id: "bot.sp", title: "ربات تأمین‌کنندگان", desc: "بات تلگرامِ تأمین‌کنندگان (SP-bot): همان پنل تأمین‌کننده در تلگرام، منوها، حالت صدا.",
-    files: [`${W}sp-bot.js`, `${W}sp-push.js`, `${W}sp-voice.js`, `${W}sp-voicemode.js`], endpoints: ["POST /tg/sp-webhook"] },
+    files: [`${W}sp-bot.js`, `${W}sp-push.js`, `${W}sp-voice.js`, `${W}sp-voicemode.js`], endpoints: ["POST /tg/sp-webhook", "GET /sp/msg/:id/attachment"] },
   { id: "bot.voice", title: "ربات صدا به متن", desc: "بات جدای تبدیل پیام صوتی به متن و موتور مشترک تبدیل صدا (برای نامهٔ کمیسیون هم).",
     files: [`${W}voice-bot.js`, `${W}voice-core.js`, `${W}stt.js`], endpoints: ["POST /tg/vb-webhook", "POST /voice/reset"] },
   { id: "bot.help", title: "دستیار سامانه", desc: "گفت‌وگوی راهنما در همهٔ پنل‌ها، با دانشِ ساخته‌شده از متن‌های راهنما.",

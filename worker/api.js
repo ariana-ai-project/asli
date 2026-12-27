@@ -49,7 +49,7 @@ import { missingRequired, INVOICE_DEFAULT, validateQuote, normalizeDtime, toNumb
 import { stamp, mergeSrc, manualStamp, overrides, srcMap, srcView, SRC_FA, QUOTE_EDITS_DDL } from "./quote-src.js";
 import { SP_DDL, SP_COLUMNS, spBackfill, itemLocks, sameAsLock, LOCK_MSG, migratePhonesMulti } from "./sp-core.js";
 import { spRoute } from "./sp-api.js";
-import { handleSpUpdate, ensureSpWebhook } from "./sp-bot.js";
+import { receiveSpUpdate, ensureSpWebhook } from "./sp-bot.js";
 import { expertOfInit } from "./tg-auth.js";
 import { NAV_DDL } from "./tg-nav.js";
 import { AI_DDL, aiRoute, aiAdmin, aiHandoff, picksRoute, propsRetime, tplCtx, tplNames, aiReleaseStmts, aiResumeStmts } from "./ai-agent.js";
@@ -2079,12 +2079,7 @@ async function route(request, env, ctx) {
         return new Response("forbidden", { status: 403 });
       }
       const u = await request.json().catch(() => null);
-      if (!u || !u.update_id) return json({ ok: true });
-      const fresh = await env.DB.prepare("INSERT INTO tg_seen (update_id,seen_at) VALUES (?,?) ON CONFLICT(update_id) DO NOTHING").bind(-(Math.abs(u.update_id) + 1e12), now()).run();
-      if (!fresh.meta.changes) return json({ ok: true, duplicate: true });
-      /* ctx: کارِ تأمین‌کننده در گفت‌وگوی کارشناس هوشمند، گامِ مذاکره را بعد از پاسخ (waitUntil) می‌زند */
-      await handleSpUpdate(env, u, ctx);
-      return json({ ok: true });
+      return json(await receiveSpUpdate(env, u, ctx));
     }
 
     /* وبهوکِ بات ویس (ویس ← متن، worker/voice-bot.js). همان راز؛ شناسهٔ آپدیت در بازهٔ جدای خودش در tg_seen. */

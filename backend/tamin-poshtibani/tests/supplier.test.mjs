@@ -1591,3 +1591,60 @@ test("استعلام چندقلمی، باز شدن لینک، ورود، الز
     assert.ok(await row());
   } finally {set.run(prev.terms_json);}
 });
+
+test("لینک تلگرام و مکاتبات وب روی همان استعلام با پیوست، پاسخ کارشناس و فرم داخل بات", {skip: SKIP}, async () => {
+  const id = 889921;
+  const msg = (text, extra={}) => handleSpUpdate(env, {message:{chat:{type:"private",id}, message_id:calls.length+10000,text,...extra}});
+  const cb = data => handleSpUpdate(env,{callback_query:{id:"click",data,from:{id},message:{chat:{id,type:"private"},message_id:123}}});
+  const focus = () => DB.raw.prepare("SELECT focus FROM sp_tg WHERE chat=?").get(String(id))?.focus;
+  const contact = {supplier_name:"آزمون ارتباط بات",phone:"09120000811",label:"فروش"};
+  const a = await call("/sp/x/send",{headers:EX,body:{...contact,assignment_id:1,item_ids:[11,12]}});
+  const b = await call("/sp/x/send",{headers:{"X-Expert-Code":"9002"},body:{...contact,assignment_id:2,item_ids:[21]}});
+  assert.equal(a.status,200); assert.equal(b.status,200);
+  const tid = a.data.thread_id, k = keyOf(a.data.sms.text);
+  const param = /t\.me\/AriaSupplierBot\?start=(\S+)/.exec(a.data.sms.text)[1];
+  assert.equal(param,`s${k}_t${tid}`);
+  await msg(`/start@AriaSupplierBot ${param}`);
+  await msg("12");
+  assert.equal(focus(),null);
+  const n = calls.length;
+  await msg(passOf(a.data.sms.text));
+  assert.equal(focus(),tid);
+  const card = sent(n,"sp",id).at(-1);
+  assert.match(card.body.text,/R-1/);
+  assert.doesNotMatch(card.body.text,/R-2/);
+  assert.match(card.body.text,/مهره/);
+  const buttons = btns(card);
+  for (const [label,action] of [["پر کردن دستی","form"],["بارگذاری پیش‌فاکتور","upload"]]) {
+    const link = buttons.find(x=>x.text.includes(label)).web_app.url;
+    assert.equal(link,`https://site.test/tamin-poshtibani/supplier?tg=1&t=${tid}&${action}=1`);
+  }
+  await cb(buttons.find(x=>x.text.includes("پیام به کارشناس")).callback_data);
+  const H = {"X-TG-Init":await initData("sptok",{id})};
+  const path = `/sp/thread/${tid}`;
+  const d = (await call(path,{headers:H})).data;
+  const sinceId = d.msgs.at(-1).id;
+  await msg("مقدار را تأیید می‌کنید؟");
+  await msg("",{caption:"نمونه",document:{file_id:"abc",file_name:"test.pdf",file_size:7,mime_type:"application/pdf"}});
+  const poll = await call(`/sp/poll?t=${tid}&since=${sinceId}`,{headers:EX});
+  assert.equal(poll.data.msgs.length,2);
+  assert.equal(poll.data.msgs[0].body,"مقدار را تأیید می‌کنید؟");
+  assert.deepEqual(poll.data.msgs[1].meta,{via:"telegram",attachment:true});
+  await checkAttachment(`/sp/msg/${poll.data.msgs[1].id}/attachment`,H,"test.pdf","PDFDATA");
+  const m = calls.length;
+  assert.equal((await call(path+"/msg",{headers:EX,body:{text:"بله، تأیید شد"}})).status,200);
+  assert.match(sent(m,"sp",id).at(-1).body.text,/بله، تأیید شد/);
+  const line=d.lines.find(x=>x.item_id===12).id;
+  assert.equal((await call(`/sp/line/${line}`,{method:"PUT",headers:H,body:{qty:50,price:5600}})).status,200);
+  assert.equal((await call(path,{headers:EX})).data.lines.find(l=>l.id===line).price,5600);
+  await msg(`/start s${k}_t${S.realTh}`);
+  assert.equal(focus(),null);
+  await msg(`/start s${k}`);
+  assert.equal(focus(),null);
+  await cb(`rfq:${b.data.thread_id}`);
+  assert.equal(focus(),b.data.thread_id);
+  await msg(`https://site.test/tamin-poshtibani/supplier#k=${k}&t=${tid}`);
+  assert.equal(focus(),tid);
+  await msg("/start s000000000000");
+  assert.equal(focus(),null);
+});

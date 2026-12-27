@@ -217,8 +217,13 @@ export const botLink = (user, param) => (user ? `https://t.me/${user}${param ? `
 
 /** نام کاربری بات تأمین‌کنندگان — از متغیر، یا آنچه وبهوکِ آن بات هنگام ثبت از getMe ذخیره کرده.
     اگر هنوز چیزی ذخیره نشده (اولین Cron بعد از استقرار نرسیده)، یک بار از خودِ تلگرام. */
+export function supplierBotLink(user, k, threadId) {
+  return botLink(user, `s${k}${threadId ? "_t" + threadId : ""}`);
+}
+
 export async function spBotUser(env) {
-  if (T(env.TG_SP_BOT_USERNAME)) return T(env.TG_SP_BOT_USERNAME);
+  if (env.spPolling?.username) return env.spPolling.username;
+  if (T(env.TG_SP_BOT_USERNAME)) return T(env.TG_SP_BOT_USERNAME).replace(/^@/, "");
   const r = await env.DB.prepare("SELECT value FROM settings WHERE key='spBot'").first().catch(() => null);
   const v = r ? parse(r.value, null) : null;
   if (v && v.username) return v.username;
@@ -241,6 +246,7 @@ export const msgOut = (m) => ({ id: m.id, who: m.who, kind: m.kind, body: m.body
  * را می‌بیند (درخواست مالک، مهر ۱۴۰۵) — و کلیدِ انبار هیچ‌جا بیرون نمی‌رود (صدا از /sp/msg/:id/voice با سنجشِ دسترسی).
  */
 export function msgFor(m, side) {
+  if (m?.meta?.attachment) return { ...m, meta: { via: "telegram", attachment: true } };
   if (!m || m.kind !== "voice") return m;
   const v = (m.meta && m.meta.voice) || {};
   const voice = { dur: v.dur || null, mime: v.mime || null };
@@ -401,7 +407,7 @@ async function newPassword(env, phoneId) {
 
 /** متن پیامک — همان که به‌جای پیامک (فعلاً خاموش) در گفت‌وگوی کارشناس نشان داده می‌شود */
 function smsBody(env, { intro, k, bot, pass, threadId }) {
-  return [T(intro), "", `🔗 پنل تأمین‌کننده: ${panelLink(env, k, threadId)}`, bot ? `📲 یا در تلگرام: ${botLink(bot, "s" + k)}` : null, `🔑 رمز ورود: ${pass}`]
+  return [T(intro), "", `🔗 پنل تأمین‌کننده: ${panelLink(env, k, threadId)}`, bot ? `📲 یا در تلگرام: ${supplierBotLink(bot, k, threadId)}` : null, `🔑 رمز ورود: ${pass}`]
     .filter((x) => x != null).join("\n");
 }
 const maskPass = (text, pass) => String(text).split(pass).join("••••••");
@@ -414,7 +420,7 @@ export async function smsWithLogin(env, phone, threadId) {
   const { pass, stmts } = await newPassword(env, phone.id);
   const bot = await spBotUser(env);
   const text = smsBody(env, { intro: buyIntro(env), k: phone.k, bot, pass, threadId });
-  return { text, masked: maskPass(text, pass), stmts, panel: panelLink(env, phone.k, threadId), bot: botLink(bot, "s" + phone.k),
+  return { text, masked: maskPass(text, pass), stmts, panel: panelLink(env, phone.k, threadId), bot: supplierBotLink(bot, phone.k, threadId),
     pattern: { key: "invite", params: { k: phone.k, code: pass } } };
 }
 
@@ -447,7 +453,7 @@ export async function resendPassword(env, k) {
     JOIN experts e ON e.id=a.expert_id WHERE t.supplier_id=? ORDER BY t.last_at DESC LIMIT 1`).bind(p.supplier_id).first();
   const { pass, stmts } = await newPassword(env, p.id);
   const bot = await spBotUser(env);
-  const text = smsBody(env, { intro: `رمز ورود به پنل تأمین‌کنندگان شرکت ${COMPANY(env)}`, k: p.k, bot, pass });
+  const text = smsBody(env, { intro: `رمز ورود به پنل تأمین‌کنندگان شرکت ${COMPANY(env)}`, k: p.k, bot, pass, threadId: th?.id });
   const res = await env.DB.batch([
     ...stmts,
     env.DB.prepare("UPDATE sp_phones SET resend_at=? WHERE id=?").bind(t, p.id),
@@ -455,7 +461,7 @@ export async function resendPassword(env, k) {
   ]);
   /* otp: خودِ رمز فقط برای الگوی رمزِ درگاه (sms.js) — هیچ‌جا ذخیره یا به پنل برگردانده نمی‌شود */
   return { to: p.phone, masked: maskPhone(p.phone), label: p.label, supplier: sup ? sup.name : "", text, otp: pass, expertChat: th ? th.telegram_chat : null,
-    expertId: th ? th.expert_id : null, threadId: th ? th.id : null, panel: panelLink(env, p.k), bot: botLink(bot, "s" + p.k),
+    expertId: th ? th.expert_id : null, threadId: th ? th.id : null, panel: panelLink(env, p.k, th?.id), bot: supplierBotLink(bot, p.k, th?.id),
     smsId: res[res.length - 1].meta.last_row_id };
 }
 
@@ -782,7 +788,7 @@ export async function spSend(env, ex, b) {
     supplier: { id: sup.id, name: sup.name }, phone: { id: ph.id, phone: ph.phone, label: ph.label, k: ph.k },
     /* pattern رمز را دارد: فقط برای فرستادن (sp-sms.js)، هرگز در پاسخِ پنل */
     sms: { id: res[smsAt].meta.last_row_id, to: ph.phone, label: ph.label, text: smsTxt, pattern: b.manual_sms ? null : { key: "invite", params: { k: ph.k, code: pass } } },
-    links: { panel: panelLink(env, ph.k, th.id), bot: botLink(bot, "s" + ph.k) }, msgs: out,
+    links: { panel: panelLink(env, ph.k, th.id), bot: supplierBotLink(bot, ph.k, th.id) }, msgs: out,
   };
 }
 
@@ -914,7 +920,7 @@ export async function draftReadUsed(env, th) {
 }
 
 /** همهٔ یک گفت‌وگو: خط‌ها، بسته‌ها، پیوست‌ها و ۲۰۰ پیام آخر (بعد از «پاک کردن» همین طرف) — و خوانده‌شدن */
-export async function threadFull(env, th, side) {
+export async function threadFull(env, th, side, { markRead = true } = {}) {
   const [lines, bundles, msgs, files, history, specs] = await Promise.all([
     env.DB.prepare("SELECT * FROM sp_lines WHERE thread_id=? ORDER BY id").bind(th.id).all(),
     env.DB.prepare("SELECT * FROM sp_bundles WHERE thread_id=? ORDER BY id").bind(th.id).all(),
@@ -923,7 +929,7 @@ export async function threadFull(env, th, side) {
     env.DB.prepare("SELECT row_json FROM sp_line_history WHERE thread_id=?").bind(th.id).all(),
     env.DB.prepare("SELECT id, spec, note FROM items WHERE assignment_id=? AND request_id=?").bind(th.assignment_id, th.request_id).all(),
   ]);
-  await markSeen(env, th.id, side);
+  if (markRead) await markSeen(env, th.id, side);
   const pfRead = await pfReadOn(env);
   /* فاز ۴ب گام ۳: شرایطِ 🔒/🔓ِ هر قلم و قیدِ مشترکِ اقلامِ قابلِ ویرایش (فرمِ شرایط فقط همین‌ها را می‌پذیرد)؛ revise: پیشنهادِ
      تأییدنهایی‌شده در کارِ زندهٔ کارشناس هوشمند اصلاح‌پذیر است */
@@ -1131,6 +1137,7 @@ export async function postVoice(env, th, side, v) {
   const t = now();
   const body = T(v.text).slice(0, 4000);
   const meta = {
+    ...(v.tg ? { via: "telegram" } : {}),
     voice: { key: v.key, mime: v.mime || null, size: v.size || null, dur: v.dur || null, ...(v.tg ? { tg: v.tg } : {}) },
     stt: v.error ? { ok: false, error: T(v.error).slice(0, 200) } : { ok: true, lang: v.lang || null },
   };

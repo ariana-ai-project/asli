@@ -16,7 +16,7 @@
 | /stop | w/bot.js › handleTeamUpdate، w/bot.js › onMessage | bot.team |
 | /support | w/bot.js › onMessage | bot.team |
 
-## دکمه‌ها (74)
+## دکمه‌ها (77)
 
 | دکمه | پاسخ‌گو | قابلیتِ پاسخ‌گو | سازنده‌ها |
 |---|---|---|---|
@@ -24,6 +24,7 @@
 | `av:` | w/sp-bot.js › onCallback | bot.sp | w/sp-push.js › lineCard |
 | `aw:` | w/bot.js › onCallback | bot.team | w/bot.js › awaitedProforma، w/bot.js › awaitStatus |
 | `cc:` | w/sp-bot.js › onCallback | bot.sp | w/sp-bot.js › onCallback، w/sp-push.js › showThread |
+| `chat:` | w/sp-bot.js › onCallback | bot.sp | w/sp-bot.js › supplierCard |
 | `cm:` | w/bot.js › onCallback | bot.team | w/bot.js › requestMenu، w/bot.js › makeTable، w/bot.js › closeCard، w/bot.js › deliverSend، w/support.js › setCommission |
 | `ct:` | w/bot.js › onCallback | bot.team | w/bot.js › requestMenu، w/bot.js › quoteCard، w/bot.js › tableSelect، w/bot.js › makeTable، w/bot.js › qtabRender |
 | `dg:` | w/bot.js › onCallback | bot.team | w/assign.js › seenKb، w/bot.js › firstStepsKb، w/bot.js › requestMenu |
@@ -41,7 +42,7 @@
 | `hv:` | w/bot.js › onCallback | bot.team | w/bot.js › histPicker، w/bot.js › spSupPick، w/bot.js › spSendGo |
 | `hx:` | w/bot.js › onCallback | bot.team | w/bot.js › histModeCard، w/bot.js › histSelCard، w/bot.js › histRun، w/bot.js › histPicker |
 | `hz:` | w/bot.js › onCallback | bot.team | w/bot.js › histItemRender |
-| `ic:` | w/sp-bot.js › onCallback | bot.sp | w/sp-push.js › lineCard، w/sp-push.js › actionKb |
+| `ic:` | w/sp-bot.js › onCallback | bot.sp | w/sp-bot.js › supplierCard، w/sp-push.js › lineCard |
 | `kt:` | w/bot.js › onCallback، w/tg-nav.js › stripNav | bot.team | w/bot.js › firstStepsKb، w/bot.js › — |
 | `ls:` | w/bot.js › onCallback | bot.team | w/bot.js › letterSubjectRender |
 | `lt:` | w/bot.js › onCallback | bot.team | w/bot.js › startLetter، w/bot.js › letterConfirmKb، w/bot.js › letterEdit |
@@ -49,7 +50,7 @@
 | `mn:` | w/bot.js › onCallback | bot.team | w/bot.js › manualStart، w/bot.js › manualItems |
 | `mseen:` | w/bot.js › onCallback | bot.team | w/manager.js › notifyClosed |
 | `oc:` | w/sp-bot.js › onCallback | bot.sp | w/sp-bot.js › offpfReply |
-| `op:` | w/sp-bot.js › onCallback | bot.sp | w/sp-bot.js › offpfReply، w/sp-bot.js › itemsCardSend، w/sp-bot.js › onCallback |
+| `op:` | w/sp-bot.js › onCallback | bot.sp | w/sp-bot.js › supplierCard، w/sp-bot.js › offpfReply، w/sp-bot.js › itemsCardSend، w/sp-bot.js › onCallback |
 | `pb:` | w/bot.js › onCallback | bot.team | w/bot.js › propAfterReason |
 | `pbx:` | w/bot.js › onCallback | bot.team | w/bot.js › boxKb |
 | `pf:` | w/bot.js › onCallback، w/sp-bot.js › bundleAction | bot.sp، bot.team | w/bot.js › dropFileKb، w/bot.js › freeProforma، w/bot.js › uploadItems، w/bot.js › uploadSupplier، w/bot.js › awaitedProforma |
@@ -63,6 +64,8 @@
 | `qv:` | w/bot.js › onCallback | bot.team | w/bot.js › askEnum |
 | `qw:` | w/bot.js › onCallback | bot.team | w/bot.js › quoteCard |
 | `qx:` | w/bot.js › onCallback | bot.team | w/bot.js › qtabRender، w/bot.js › qtabDeleteConfirm، w/bot.js › onCallback |
+| `rfq:` | w/sp-bot.js › onCallback | bot.sp | w/sp-bot.js › listSupplierThreads، w/sp-bot.js › supplierMessage، w/sp-bot.js › onCallback، w/sp-push.js › actionKb |
+| `rfqs:` | w/sp-bot.js › onCallback | bot.sp | w/sp-bot.js › invitation، w/sp-bot.js › supplierCard |
 | `rq:` | w/bot.js › onCallback، w/tg-nav.js › stripNav | bot.team | w/bot.js › reqBtn، w/bot.js › reqKb، w/bot.js › kartabl، w/bot.js › requestMenu، w/bot.js › makeTable |
 | `rs:` | w/sp-bot.js › onCallback | bot.sp | w/sp-bot.js › startSupplier، w/sp-bot.js › pendingPass، w/sp-bot.js › supplierMessage |
 | `rv:` | w/sp-bot.js › onCallback | bot.sp | w/sp-push.js › lineCard |
@@ -73,12 +76,12 @@
 | `si:` | w/sp-bot.js › onCallback | bot.sp | w/sp-bot.js › askValue، w/sp-bot.js › askTerm، w/sp-bot.js › wizardNext، w/sp-bot.js › onCallback، w/sp-push.js › itemsCard |
 | `sl:` | w/sp-bot.js › onCallback | bot.sp | w/sp-push.js › lineCard |
 | `sm:` | w/bot.js › onCallback، w/sp-bot.js › onCallback | bot.sp، bot.team | w/bot.js › firstStepsKb، w/bot.js › hubKb، w/bot.js › requestMenu، w/bot.js › smartPickItem، w/sp-push.js › lineCard |
-| `sp:` | w/sp-bot.js › onCallback | bot.sp | w/sp-push.js › itemsCard، w/sp-push.js › actionKb |
+| `sp:` | w/sp-bot.js › onCallback | bot.sp | w/sp-bot.js › supplierCard، w/sp-push.js › itemsCard، w/sp-push.js › actionKb |
 | `spf:` | w/bot.js › onCallback | bot.team | w/bot.js › spSupPick، w/bot.js › spTplPick، w/bot.js › spSendPick، w/bot.js › spSendLabel، w/bot.js › spSendConfirm، … (+1) |
 | `sq:` | w/bot.js › onCallback، w/sp-bot.js › onCallback | bot.sp، bot.team | w/bot.js › smartChoiceKb، w/sp-bot.js › onCallback |
 | `sr:` | w/sp-bot.js › onCallback | bot.sp | w/sp-push.js › lineCard |
 | `ss:` | w/sp-bot.js › onCallback | bot.sp | w/sp-push.js › itemsCard، w/sp-push.js › lineCard |
-| `st:` | w/sp-bot.js › onCallback | bot.sp | w/sp-bot.js › listSupplierThreads |
+| `st:` | w/sp-bot.js › onCallback | bot.sp | w/sp-bot.js › onCallback |
 | `sv:` | w/sp-bot.js › onCallback | bot.sp | w/sp-bot.js › askValue، w/sp-push.js › lineCard |
 | `sy:` | w/sp-bot.js › onCallback | bot.sp | w/sp-push.js › lineCard |
 | `tk:` | w/sp-bot.js › onCallback | bot.sp | w/sp-push.js › lineCard |

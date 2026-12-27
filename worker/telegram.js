@@ -48,11 +48,12 @@ export function telegram(env, which) {
   const api = env.TG_API_BASE || API;
   const fileApi = env.TG_FILE_API_BASE || FILE_API;
 
-  async function call(method, body) {
+  async function call(method, body, signal) {
     const r = await fetch(api + token + "/" + method, {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify(body || {}),
+      signal: signal || AbortSignal.timeout(30000),
     });
     const d = await r.json().catch(() => ({}));
     if (!d.ok) throw new TgError(method, d.error_code || r.status, d.description, d.parameters && d.parameters.retry_after);

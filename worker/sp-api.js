@@ -13,7 +13,6 @@ import { HttpError } from "./http.js";
 import { storage, storageKey, MAX_BYTES } from "./storage.js";
 import * as C from "./sp-core.js";
 import * as P from "./sp-push.js";
-import { ensureSpWebhook } from "./sp-bot.js";
 import { deliverSms, deliverPass, smsNote } from "./sp-sms.js";
 import { aiKick, autoDecide, propDecide, propCardsNow } from "./ai-agent.js";
 import { takeoverThread, handbackThread } from "./ai-takeover.js";
@@ -154,12 +153,10 @@ export async function spRoute(request, env, ctx, path, m, url, deps) {
 
   /* --- عمومی --- */
   if (path === "/sp/info" && m === "GET") {
-    let bot = await C.spBotUser(env);
-    if (env.TG_SP_BOT_TOKEN && env.TG_WEBHOOK_SECRET) {
-      const r = await ensureSpWebhook(env, url.origin).catch((e) => ({ error: e.message }));
-      if (r && r.username) bot = r.username;
-    }
-    return json({ bot, botUrl: C.botLink(bot), company: C.COMPANY(env), labels: C.FILE_LABELS, telegram: !!env.TG_SP_BOT_TOKEN });
+    const bot = await C.spBotUser(env);
+    const poll = env.spPolling;
+    const connection = poll ? { mode: "polling", state: poll.state, lastOk: poll.lastOk || null } : undefined;
+    return json({ bot, connection, botUrl: C.botLink(bot), company: C.COMPANY(env), labels: C.FILE_LABELS, telegram: !!env.TG_SP_BOT_TOKEN });
   }
   // ثبت باز شدن صفحه با کلید همان شماره. ورود موفق جدا ثبت می‌شود.
   if (path === "/sp/open" && m === "POST") {
@@ -227,6 +224,14 @@ export async function spRoute(request, env, ctx, path, m, url, deps) {
     return json(await C.clearMsgs(env, th, who.side));
   }
   /* صدای یک پیامِ صوتی — هر دو طرفِ همان گفت‌وگو؛ از خودِ Worker (انبار KV لینک امضاشده ندارد) */
+  if ((mm = /^\/sp\/msg\/(\d+)\/attachment$/.exec(path)) && m === "GET") {
+    const msg = await env.DB.prepare("SELECT thread_id,meta_json FROM sp_msgs WHERE id=? AND who='s' AND kind='text'").bind(int(mm[1])).first();
+    const file = msg && C.msgOut(msg).meta?.attachment;
+    if (!file?.key) throw new HttpError("پیوست پیدا نشد.", 404);
+    await C.threadFor(env, msg.thread_id, who, { read: true });
+    if (url.searchParams.get("content") === "1") return attachment(env, file.key, file.name, file.mime);
+    return json({ url: await signed(env, file.key), name: file.name });
+  }
   if ((mm = /^\/sp\/msg\/(\d+)\/voice$/.exec(path)) && m === "GET") {
     const v = await C.voiceOf(env, who, mm[1]);
     const store = storage(env);

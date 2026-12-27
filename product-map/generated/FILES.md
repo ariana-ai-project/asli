@@ -59,6 +59,7 @@
 | server/assets.mjs | infra.core |
 | server/import-d1.mjs | infra.core |
 | server/index.mjs | infra.core |
+| server/sp-telegram.mjs | infra.core |
 | server/sqlite-d1.mjs | infra.core |
 | server/verify-db.mjs | infra.core |
 | worker.js | infra.core |

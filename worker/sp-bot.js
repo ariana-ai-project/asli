@@ -47,6 +47,7 @@ async function settingJson(env, key) {
  * درخواست دوباره به تلگرام نرود. `force` از /tg/setup مدیر.
  */
 export async function ensureSpWebhook(env, origin, force) {
+  if (env.spPolling) return { cached: true, ok: env.spPolling.state === "ready", transport: "polling", username: env.spPolling.username };
   if (!env.TG_SP_BOT_TOKEN || !env.TG_WEBHOOK_SECRET) return { ok: false, reason: "TG_SP_BOT_TOKEN یا TG_WEBHOOK_SECRET ست نشده است." };
   const want = `${C.siteOrigin(env, origin)}/tamin-poshtibani/api/tg/sp-webhook`;
   const cur = await settingJson(env, "spBot");
@@ -65,6 +66,15 @@ export async function ensureSpWebhook(env, origin, force) {
 /* ورودی                                                                 */
 /* ------------------------------------------------------------------ */
 /* ctx (اختیاری): کارِ تأمین‌کننده در گفت‌وگوی کارشناس هوشمند، گامِ مذاکره را بعد از پاسخ می‌زند (aiKick، waitUntil) */
+export async function receiveSpUpdate(env, u, ctx) {
+  if (!Number.isSafeInteger(u?.update_id)) return { ok: true };
+  const key = -(Math.abs(u.update_id) + 1e12);
+  const fresh = await env.DB.prepare("INSERT INTO tg_seen (update_id,seen_at) VALUES (?,?) ON CONFLICT(update_id) DO NOTHING").bind(key, now()).run();
+  if (!fresh.meta.changes) return { ok: true, duplicate: true };
+  await handleSpUpdate(env, u, ctx);
+  return { ok: true };
+}
+
 export async function handleSpUpdate(env, u, ctx) {
   try {
     if (u.message) return await onMessage(env, u.message, ctx);
@@ -80,7 +90,7 @@ export async function handleSpUpdate(env, u, ctx) {
 }
 
 const WELCOME = "این بات برای مکاتبهٔ کارشناسان خرید شرکت و تأمین‌کنندگان است.\n\n"
-  + "• <b>تأمین‌کننده:</b> لینکی را که در پیامک آمده باز کنید و رمز همان پیامک را بفرستید.\n"
+  + "• <b>تأمین‌کننده:</b> لینک تلگرام پیامک را باز کنید و Start را بزنید. اگر چیزی باز نشد، فقط لینک پنل تأمین‌کننده را اینجا بفرستید. رمز را پس از درخواست بات وارد کنید.\n"
   + "• <b>کارشناس:</b> از «ارسال» در بات کارشناسان یا صفحهٔ مکاتبات، دکمهٔ «بات مکاتبات» را بزنید.";
 
 async function plain(env, chat, text, kb) {
@@ -98,10 +108,15 @@ async function onMessage(env, msg, ctx) {
   const chat = msg.chat && msg.chat.id;
   if (!chat || msg.chat.type !== "private") return { ok: true };
   const text = T(msg.text);
-  const st = /^\/start(?:\s+(\S+))?$/.exec(text);
+  const st = /^\/start(?:@\w+)?(?:\s+(\S+))?$/i.exec(text);
   const param = st ? st[1] || "" : "";
-  /* اتصال ردیفِ تازه‌ای می‌سازد؛ ردیفِ قبلی نباید بعدش روی آن نوشته شود */
-  if (/^s[0-9a-f]{12}$/.test(param)) return startSupplier(env, chat, await P.tgRow(env, chat), param.slice(1), msg.message_id);
+  const direct = /^s([0-9a-f]{12})(?:_t([1-9]\d{0,14}))?$/i.exec(param);
+  const panel = /^https:\/\/[^\s/]+\/tamin-poshtibani\/supplier#k=([0-9a-f]{12})(?:&t=([1-9]\d{0,14}))?$/i.exec(text);
+  const link = direct || panel;
+  if (link) return startSupplier(env, chat, await P.tgRow(env, chat), link[1].toLowerCase(), msg.message_id, Number(link[2]) || null);
+  if ((param && !/^e[0-9a-f]{24}$/.test(param)) || /\/supplier#k=|t\.me\/\w+\?start=s|🔑 رمز ورود/.test(text)) {
+    return recoverLink(env, chat);
+  }
   if (/^e[0-9a-f]{24}$/.test(param)) return startExpert(env, chat, await P.tgRow(env, chat), param, msg.message_id);
   const row = await P.tgRow(env, chat);
   if (!row) { await plain(env, chat, WELCOME); return { ok: true }; }
@@ -152,18 +167,28 @@ async function switchRole(env, row, role) {
   return home(env, row, role === "e" ? "🔁 حالا در نقشِ <b>کارشناس</b> هستید." : "🔁 حالا در نقشِ <b>تأمین‌کننده</b> هستید.");
 }
 
-async function startSupplier(env, chat, row, k, startMid) {
-  const ph = await env.DB.prepare("SELECT p.id, s.name FROM sp_phones p JOIN sp_suppliers s ON s.id=p.supplier_id WHERE p.k=?").bind(k).first();
-  if (!ph) { await plain(env, chat, "این لینک معتبر نیست. لینک را از آخرین پیامک باز کنید."); return { ok: true }; }
+async function recoverLink(env, chat) {
+  // A PIN following a stale invitation must never reach an earlier chat.
+  await env.DB.prepare("UPDATE sp_tg SET focus=NULL, flow_json=NULL, updated_at=? WHERE chat=?").bind(now(), String(chat)).run();
+  await plain(env, chat, "استعلام پیدا نشد. فقط لینک پنل تأمین‌کننده را از آخرین پیامک اینجا بفرستید یا از کارشناس لینک تازه بخواهید. رمز را فعلاً نفرستید.");
+  return { ok: true };
+}
+
+async function startSupplier(env, chat, row, k, startMid, threadId) {
+  const ph = await env.DB.prepare("SELECT p.id, s.name FROM sp_phones p JOIN sp_suppliers s ON s.id=p.supplier_id WHERE p.k=? AND s.demo=0").bind(k).first();
+  if (!ph) return recoverLink(env, chat);
   if (row && row.phone_id === ph.id && row.role !== "p") {
     P.track(row, startMid);
     try {
-      if (row.role !== "s") return await switchRole(env, row, "s");
-      return await home(env, row, "شما از قبل وارد شده‌اید.");
+      if (row.role !== "s") {
+        row.role = "s";
+        await P.setMenuButton(env, chat, "s");
+      }
+      return await invitation(env, row, await C.phoneIdentity(env, ph.id), threadId);
     } finally { await P.save(env, row); }
   }
   const was = row && row.expert_id ? "\n<i>(این گفت‌وگو نقش کارشناس هم دارد؛ بعد از ورود با «🔁» بین دو نقش جابه‌جا شوید.)</i>" : "";
-  const r = await upsertRow(env, chat, "p", { flow: { step: "pass", k } });
+  const r = await upsertRow(env, chat, "p", { flow: { step: "pass", k, threadId } });
   P.track(r, startMid);
   await P.send(env, r, `🔐 ورود <b>${esc(ph.name)}</b>\n\nرمز ورود پیامک را بفرستید.${was}`,
     [[{ text: "📱 رمز ندارم — ارسال رمز به پیامک", callback_data: `rs:${k}` }]]);
@@ -182,8 +207,8 @@ async function pendingPass(env, row, text) {
     await env.DB.prepare("UPDATE sp_tg SET role='s', phone_id=?, flow_json=NULL, focus=NULL, updated_at=? WHERE chat=?").bind(sup.phone_id, now(), row.chat).run();
     Object.assign(row, { role: "s", phone_id: sup.phone_id, flow_json: null, focus: null });
     await P.setMenuButton(env, row.chat, "s");
-    await P.send(env, row, `✅ خوش آمدید، <b>${esc(sup.name)}</b>.\nاز منوی پایین «📋 استعلام‌ها» را بزنید؛ یا همه‌چیز را در «🧩 پنل (مینی‌اپ)» ببینید.`, P.menuKb(env, "s", P.hasBoth(row)));
-    return listSupplierThreads(env, row, sup);
+    await P.send(env, row, `✅ خوش آمدید، <b>${esc(sup.name)}</b>.`, P.menuKb(env, "s", P.hasBoth(row)));
+    return invitation(env, row, sup, f.threadId);
   } catch (e) {
     await P.send(env, row, `⚠️ ${esc(e.message)}`, [[{ text: "📱 ارسال رمز به پیامک", callback_data: `rs:${f.k}` }]]);
     return { ok: true };
@@ -444,15 +469,61 @@ async function toggleAccept(env, row, ex, bid, i, mid, ack) {
 /* ------------------------------------------------------------------ */
 /* تأمین‌کننده                                                            */
 /* ------------------------------------------------------------------ */
+async function invitation(env, row, sup, threadId) {
+  P.setFocus(row, null);
+  P.setFlow(row, null);
+  if (!threadId) return listSupplierThreads(env, row, sup);
+  const th = await C.threadFor(env, threadId, { supplier: sup }).catch(() => null);
+  if (!th) {
+    await P.send(env, row, "این استعلام در دسترس نیست. از فهرست، استعلام خود را انتخاب کنید.", [[{ text: "استعلام‌ها", callback_data: "rfqs" }]]);
+    return { ok: true };
+  }
+  return supplierCard(env, row, th);
+}
+
+async function supplierCard(env, row, th) {
+  const d = await C.threadFull(env, th, "s", { markRead: false });
+  const url = `${P.appUrl(env, "s")}&t=${th.id}`;
+  const kb = [];
+  if (d.lines.some(l => C.LINE_EDITABLE.includes(l.state))) {
+    kb.push([{ text: "📝 پر کردن دستی", web_app: { url: url + "&form=1" } }],
+      [{ text: "📄 بارگذاری پیش‌فاکتور", web_app: { url: url + "&upload=1" } }]);
+  } else kb.push([{ text: "مشاهده پاسخ و پیش‌فاکتور", web_app: { url } }]);
+  kb.push([{ text: "💬 پیام به کارشناس", callback_data: `chat:${th.id}` }],
+    [{ text: "اقلام و مراحل در بات", callback_data: `ic:${th.id}` }, { text: "استعلام‌ها", callback_data: "rfqs" }]);
+  const fc = await callForThread(env, th, "s");
+  if (fc?.can_upload) kb.unshift([{ text: "🧾 بارگذاری پیش‌فاکتور رسمی", callback_data: `op:${th.id}:c` }]);
+  for (const b of d.bundles.filter(b => b.state === "approved").slice(-5)) {
+    kb.unshift([{ text: `📄 ارسال پیش‌فاکتور بسته ${fa(b.id)}`, callback_data: `sp:${b.id}` }]);
+  }
+  const header = `📦 <b>اقلام استعلام ${esc(th.request_id)}</b> · ${fa(d.lines.length)} قلم`;
+  let text = header;
+  for (const l of d.lines) {
+    const detail = [l.layers.map(x => `${x.k}  ${x.v}`).join("، "), l.spec, l.request_note, l.limits_txt,
+      l.limits?.offpf?.lock ? "ارسال پیش‌فاکتور الزامی است" : ""].filter(Boolean).join("\n");
+    const line = `\n\n• <b>${esc(P.lineTag(l))}</b> — ${esc(fa(l.req_qty ?? "—"))} ${esc(l.req_unit || "")}\n${esc(short(detail, 420))}`;
+    if (text.length + line.length > 3450) { text += "\n\nفهرست کامل را در پنل ببینید."; break; }
+    text += line;
+  }
+  text += "\n\nبرای ثبت پاسخ، روش ورود اطلاعات را انتخاب کنید. پیام‌های این گفت‌وگو در پنل کارشناس ثبت می‌شوند.";
+  P.setFlow(row, null);
+  P.setFocus(row, th.id);
+  await P.send(env, row, text, kb);
+  await env.DB.prepare("UPDATE sp_threads SET panel_seen_at=COALESCE(panel_seen_at,?), link_opened_at=COALESCE(link_opened_at,?) WHERE id=?")
+    .bind(now(), now(), th.id).run();
+  return { ok: true };
+}
+
 async function listSupplierThreads(env, row, sup, mid) {
+  P.setFocus(row, null);
+  P.setFlow(row, null);
   const list = await C.supplierThreads(env, sup);
   if (!list.length) { await P.show(env, row, mid, "فعلاً استعلامی برای شما نیست. وقتی کارشناس استعلامی بفرستد، همین‌جا خبرتان می‌کنیم.", []); return { ok: true }; }
   if (list.length === 1 && !mid) {
     const th = await C.threadFor(env, list[0].id, { supplier: sup });
-    await P.showThread(env, row, th);
-    return { ok: true };
+    return supplierCard(env, row, th);
   }
-  const kb = list.map((t) => [{ text: `${t.unread ? `🔴${fa(t.unread)} ` : ""}${t.need_pf ? "📄 " : ""}استعلام ${t.request_id} — ${fa(t.lines)} قلم${t.todo ? ` (${fa(t.todo)} مانده)` : ""}`, callback_data: `st:${t.id}` }]);
+  const kb = list.map((t) => [{ text: `${t.unread ? `🔴${fa(t.unread)} ` : ""}${t.need_pf ? "📄 " : ""}استعلام ${t.request_id} — ${fa(t.lines)} قلم${t.todo ? ` (${fa(t.todo)} مانده)` : ""}`, callback_data: `rfq:${t.id}` }]);
   await P.show(env, row, mid, "📋 <b>استعلام‌های شما</b>\n<i>🔴 پیام نخوانده · 📄 منتظر پیش‌فاکتور</i>", kb);
   return { ok: true };
 }
@@ -767,12 +838,34 @@ async function supplierMessage(env, row, msg, text) {
       return afterSave(env, row, sup, f.line, "✅ ذخیره شد.");
     } catch (e) { await P.send(env, row, `⚠️ ${esc(e.message)}`); return { ok: true }; }
   }
+  if (file && f?.step === "chat" && f.th === row.focus) {
+    const th = await C.threadFor(env, f.th, { supplier: sup });
+    let key, result;
+    try {
+      if (!/^(application\/pdf|image\/(png|jpeg|webp))$/i.test(file.mime)) throw new Error("لطفاً فایل PDF یا عکس بفرستید.");
+      key = await storeTgFile(env, th.assignment_id, file);
+      result = await C.postMsg(env, th, "s", [T(msg.caption), `📎 ${short(file.name, 160)}`].filter(Boolean).join("\n"),
+        { via: "telegram", attachment: { key, name: file.name, mime: file.mime } });
+    } catch (e) {
+      if (key) await storage(env).remove(key).catch(() => {});
+      await P.send(env, row, e.message?.startsWith("لطفاً") ? e.message : "فایل ثبت نشد. حجم و نوع فایل را بررسی و دوباره تلاش کنید.");
+      return { ok: true };
+    }
+    await P.pushMsgs(env, th, result.msgs);
+    await P.send(env, row, "پیوست پیام در مکاتبات ثبت شد. برای ثبت پیش‌فاکتور از گزینهٔ بارگذاری پیش‌فاکتور استفاده کنید.",
+      [[{ text: "بازگشت به استعلام", callback_data: `rfq:${th.id}` }]]);
+    return { ok: true };
+  }
   if (file) { await P.send(env, row, "برای فرستادن فایل، از کارت قلم «📎 پیوست» را بزنید؛ برای پیش‌فاکتور دکمهٔ «📄 ارسال پیش‌فاکتور» را."); return { ok: true }; }
   if (!text) return { ok: true };
   if (!row.focus) return listSupplierThreads(env, row, sup);
   const th = await C.threadFor(env, row.focus, { supplier: sup }).catch(() => null);
   if (!th) { P.setFocus(row, null); return listSupplierThreads(env, row, sup); }
-  const r = await C.postMsg(env, th, "s", text);
+  if (text.length > 3000) {
+    await P.send(env, row, "پیام طولانی است. آن را در چند بخش کوتاه‌تر از ۳۰۰۰ نویسه بفرستید.");
+    return { ok: true };
+  }
+  const r = await C.postMsg(env, th, "s", text, { via: "telegram" });
   await P.pushMsgs(env, th, r.msgs);
   aiKick(env, row._ctx, th.id);
   return { ok: true };
@@ -870,7 +963,7 @@ async function onCallback(env, cq, ctx) {
   const parts = T(cq.data).split(":");
   const [a] = parts;
   const n = (i) => parseInt(parts[i], 10) || 0;
-  if (!chat) { await ack(); return { ok: true }; }
+  if (!chat || (cq.from && cq.from.id !== chat) || (cq.message.chat.type && cq.message.chat.type !== "private")) { await ack(); return { ok: true }; }
 
   /* «ارسال رمز به پیامک» — پیش از ورود هم کار می‌کند */
   if (a === "rs") {
@@ -941,6 +1034,18 @@ async function onCallback(env, cq, ctx) {
     /* تأمین‌کننده */
     const sup = await supplierOf(env, row);
     if (!sup) { await ack(); return { ok: true }; }
+    if (a === "rfqs") { await ack(); return await listSupplierThreads(env, row, sup); }
+    if (a === "rfq" || a === "chat") {
+      const th = await C.threadFor(env, n(1), { supplier: sup }).catch(() => null);
+      if (!th) { await ack("این استعلام پیدا نشد.", true); return { ok: true }; }
+      await ack();
+      if (a === "rfq") return await supplierCard(env, row, th);
+      P.setFocus(row, th.id);
+      P.setFlow(row, { step: "chat", th: th.id });
+      await P.send(env, row, `💬 درخواست <b>${esc(th.request_id)}</b>\nپیام متنی، صوتی، عکس یا فایل را همین‌جا برای کارشناس بفرستید. برای ثبت قیمت از دکمهٔ استعلام استفاده کنید.`,
+        [[{ text: "بازگشت به استعلام", callback_data: `rfq:${th.id}` }, { text: "تاریخچه", callback_data: `st:${th.id}` }]]);
+      return { ok: true };
+    }
     if (a === "st" || a === "go") {
       const th = await C.threadFor(env, n(1), { supplier: sup }).catch(() => null);
       if (!th) { await ack("این استعلام پیدا نشد.", true); return { ok: true }; }

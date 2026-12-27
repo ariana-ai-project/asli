@@ -562,7 +562,7 @@
     rate: rateOf,
     after: after || {},
     rich: (m) => PH.evCard(m, { mine: m.who === "e", termsLine, goLabel: "دیدن در اقلام و تصمیم‌ها" }),
-    transcript: true,
+    transcript: true, telegram: true,
     empty: `<div class="ph-void"><b>هنوز پیامی نیست</b>اولین پیام را برای ${esc(S.d.thread.supplier)} بنویسید.</div>`,
   });
   const I = PH.I;
@@ -785,6 +785,7 @@
     const tg = $("[data-tg]"); if (tg) tg.onclick = connectTg;
     $$("[data-follow]").forEach(b => b.onclick = () => followDialog(b.dataset.follow === "renew").catch(e => say(e.message)));
     const snd = $("[data-send]"); if (snd) snd.onclick = () => sendDialog().catch((e) => say(e.message));
+    $$("[data-msg-file]").forEach(b => { b.onclick = () => openUrl(`/sp/msg/${b.dataset.msgFile}/attachment`); });
     $$("[data-file]").forEach((b) => { b.onclick = () => openUrl(`/sp/file/${b.dataset.file}/url`); });
     $$("[data-pf]").forEach((b) => { b.onclick = () => openUrl(`/sp/bundle/${b.dataset.pf}/pf-url`); });
     $$("[data-gen]").forEach((b) => { b.onclick = () => pfDialog(+b.dataset.gen); });

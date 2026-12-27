@@ -28,7 +28,8 @@ export async function deliverSms(env, s, opts = {}) {
   else if (s.to !== C.RESERVED_PHONE && smsReady(env)) {
     /* smsId: با پلِ پیامک (worker/relay.js) نتیجهٔ دیرآمده روی همین ردیف می‌نشیند */
     /* pattern: الگوی IPPanelِ همین پیامک (worker/sms-patterns.js) — تا تأیید نشده همان متن می‌رود */
-    try { const r = await sendSms(env, s.to, s.text, { ...(s.otp ? { otp: s.otp } : {}), ...(s.pattern ? { pattern: s.pattern } : {}), smsId: s.smsId }); via = r.provider; status = "queued"; ref = r.ref; }
+    // The old IPPanel invite template omits the Telegram link and thread id.
+    try { const r = await sendSms(env, s.to, s.text, { ...(s.otp ? { otp: s.otp } : {}), ...(s.pattern && !(s.bot && s.pattern.key === "invite" && env.spPolling) ? { pattern: s.pattern } : {}), smsId: s.smsId }); via = r.provider; status = "queued"; ref = r.ref; }
     catch (e) { error = String((e && e.message) || e).slice(0, 300); status = "failed"; }
   }
   let pushed = 0, where = "";

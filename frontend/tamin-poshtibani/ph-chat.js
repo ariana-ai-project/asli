@@ -103,7 +103,7 @@
     const kindOf = (m) => (m.kind === "event" ? (o.rich && evItems(m).length ? "rich" : "sys") : m.kind === "note" ? "sys" : m.kind === "voice" ? "voice" : "text");
     const sideOf = (m) => (o.mine(m) ? "me" : "them");
     const isAi = (m) => !!(o.ai && o.ai(m));
-    const same = (a, b) => !!a && !!b && kindOf(a) !== "sys" && kindOf(b) !== "sys" && sideOf(a) === sideOf(b) && isAi(a) === isAi(b)
+    const same = (a, b) => !!a && !!b && kindOf(a) !== "sys" && kindOf(b) !== "sys" && sideOf(a) === sideOf(b) && isAi(a) === isAi(b) && a.meta?.via === b.meta?.via
       && b.at - a.at < GROUP && dayKey(a.at) === dayKey(b.at);
     const after = o.after || {};
     let h = after[0] || "";
@@ -118,10 +118,10 @@
       } else {
         const side = sideOf(m), ai = isAi(m);
         const first = !same(prev, m), last = !same(m, next);
-        const cap = first && ai ? `<div class="ph-cap">🤖 <span>کارشناس هوشمند</span></div>` : "";
+        const cap = first && o.telegram && m.meta?.via === "telegram" ? '<div class="ph-cap">تلگرام</div>' : first && ai ? `<div class="ph-cap">🤖 <span>کارشناس هوشمند</span></div>` : "";
         const body = k === "rich" ? o.rich(m)
           : k === "voice" ? voiceHtml(m, side, last, o)
-            : `<div class="ph-b ${side}${ai ? " ai" : ""}${last ? " tail" : ""}${m.pending ? " sending" : ""}" title="${m.pending ? "در حال ارسال…" : hm(m.at)}">${esc(m.body)}</div>`;
+            : `<div class="ph-b ${side}${ai ? " ai" : ""}${last ? " tail" : ""}${m.pending ? " sending" : ""}" title="${m.pending ? "در حال ارسال…" : hm(m.at)}">${esc(m.body)}${o.telegram && m.meta?.attachment ? `<br><button class="tp-btn xs" data-msg-file="${m.id}">مشاهده پیوست</button>` : ""}</div>`;
         /* ⭐ امتیازِ کارشناس به پیامِ کارشناس هوشمند (فقط صفحهٔ مکاتباتِ کارشناس): {cls, html} — ستاره‌ها زیرِ حباب */
         const rt = k === "text" && o.rate ? o.rate(m) : null;
         h += `<div class="ph-row ${side}${first ? " first" : ""}${rt ? ` ${rt.cls}` : ""}"${rt ? ` data-rate-row="${m.id}"` : ""}>${cap}${body}${rt ? rt.html : ""}${last ? `<div class="ph-meta">${m.pending ? "در حال ارسال…" : hm(m.at)}</div>` : ""}</div>`;

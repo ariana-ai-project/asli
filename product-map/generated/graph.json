@@ -102,6 +102,7 @@
     "worker/sp-voicemode.js"
    ],
    "endpoints": [
+    "GET /sp/msg/{}/attachment",
     "POST /tg/sp-webhook"
    ],
    "tests": [
@@ -109,6 +110,7 @@
     "backend/tamin-poshtibani/tests/final-call.test.mjs",
     "backend/tamin-poshtibani/tests/item-models.test.mjs",
     "backend/tamin-poshtibani/tests/multiprice.test.mjs",
+    "backend/tamin-poshtibani/tests/sp-poll.test.mjs",
     "backend/tamin-poshtibani/tests/supplier.test.mjs"
    ],
    "tables": {
@@ -116,6 +118,7 @@
      "settings",
      "sp_links",
      "sp_tg",
+     "sp_threads",
      "tg_seen",
      "voice_jobs"
     ],
@@ -1653,6 +1656,7 @@
     "server/assets.mjs",
     "server/import-d1.mjs",
     "server/index.mjs",
+    "server/sp-telegram.mjs",
     "server/sqlite-d1.mjs",
     "server/verify-db.mjs",
     "worker.js",
@@ -1680,6 +1684,7 @@
     "backend/tamin-poshtibani/tests/reports.test.mjs",
     "backend/tamin-poshtibani/tests/review-fixes.test.mjs",
     "backend/tamin-poshtibani/tests/secure-admin.test.mjs",
+    "backend/tamin-poshtibani/tests/sp-poll.test.mjs",
     "backend/tamin-poshtibani/tests/storage.test.mjs",
     "backend/tamin-poshtibani/tests/time.test.mjs"
    ],
@@ -2141,6 +2146,7 @@
      "items",
      "quotes",
      "sp_lines",
+     "sp_msgs",
      "sp_phones",
      "sp_tg",
      "sp_threads",
@@ -3865,6 +3871,7 @@
      "items",
      "quotes",
      "sp_lines",
+     "sp_msgs",
      "sp_phones",
      "sp_tg",
      "sp_threads",
@@ -4652,6 +4659,15 @@
     ]
    },
    {
+    "prefix": "chat",
+    "handlers": [
+     "worker/sp-bot.js#onCallback"
+    ],
+    "producers": [
+     "worker/sp-bot.js#supplierCard"
+    ]
+   },
+   {
     "prefix": "cm",
     "handlers": [
      "worker/bot.js#onCallback"
@@ -4838,8 +4854,8 @@
      "worker/sp-bot.js#onCallback"
     ],
     "producers": [
-     "worker/sp-push.js#lineCard",
-     "worker/sp-push.js#actionKb"
+     "worker/sp-bot.js#supplierCard",
+     "worker/sp-push.js#lineCard"
     ]
    },
    {
@@ -4916,6 +4932,7 @@
      "worker/sp-bot.js#onCallback"
     ],
     "producers": [
+     "worker/sp-bot.js#supplierCard",
      "worker/sp-bot.js#offpfReply",
      "worker/sp-bot.js#itemsCardSend",
      "worker/sp-bot.js#onCallback"
@@ -5057,6 +5074,28 @@
     ]
    },
    {
+    "prefix": "rfq",
+    "handlers": [
+     "worker/sp-bot.js#onCallback"
+    ],
+    "producers": [
+     "worker/sp-bot.js#listSupplierThreads",
+     "worker/sp-bot.js#supplierMessage",
+     "worker/sp-bot.js#onCallback",
+     "worker/sp-push.js#actionKb"
+    ]
+   },
+   {
+    "prefix": "rfqs",
+    "handlers": [
+     "worker/sp-bot.js#onCallback"
+    ],
+    "producers": [
+     "worker/sp-bot.js#invitation",
+     "worker/sp-bot.js#supplierCard"
+    ]
+   },
+   {
     "prefix": "rq",
     "handlers": [
      "worker/bot.js#onCallback",
@@ -5175,6 +5214,7 @@
      "worker/sp-bot.js#onCallback"
     ],
     "producers": [
+     "worker/sp-bot.js#supplierCard",
      "worker/sp-push.js#itemsCard",
      "worker/sp-push.js#actionKb"
     ]
@@ -5229,7 +5269,7 @@
      "worker/sp-bot.js#onCallback"
     ],
     "producers": [
-     "worker/sp-bot.js#listSupplierThreads"
+     "worker/sp-bot.js#onCallback"
     ]
    },
    {
@@ -5487,6 +5527,7 @@
   "server/assets.mjs": "infra.core",
   "server/import-d1.mjs": "infra.core",
   "server/index.mjs": "infra.core",
+  "server/sp-telegram.mjs": "infra.core",
   "server/sqlite-d1.mjs": "infra.core",
   "server/verify-db.mjs": "infra.core",
   "worker.js": "infra.core",
@@ -7218,7 +7259,6 @@
     "login.supplier"
    ],
    "uses": [
-    "worker/sp-bot.js#ensureSpWebhook",
     "worker/sp-core.js#COMPANY",
     "worker/sp-core.js#FILE_LABELS",
     "worker/sp-core.js#botLink",
@@ -7249,6 +7289,25 @@
    ],
    "tables": {
     "r": [],
+    "w": []
+   }
+  },
+  {
+   "key": "GET /sp/msg/{}/attachment",
+   "file": "worker/sp-api.js",
+   "fn": "spRoute",
+   "features": [
+    "bot.sp"
+   ],
+   "uses": [
+    "worker/http.js#HttpError",
+    "worker/sp-core.js#msgOut",
+    "worker/sp-core.js#threadFor"
+   ],
+   "tables": {
+    "r": [
+     "sp_msgs"
+    ],
     "w": []
    }
   },
@@ -10798,13 +10857,11 @@
     "bot.sp"
    ],
    "uses": [
-    "worker/sp-bot.js#handleSpUpdate"
+    "worker/sp-bot.js#receiveSpUpdate"
    ],
    "tables": {
     "r": [],
-    "w": [
-     "tg_seen"
-    ]
+    "w": []
    }
   },
   {
@@ -15355,6 +15412,18 @@
    ],
    "imports": [
     "worker/sp-ai.js"
+   ]
+  },
+  {
+   "file": "backend/tamin-poshtibani/tests/sp-poll.test.mjs",
+   "features": [
+    "bot.sp",
+    "infra.core"
+   ],
+   "imports": [
+    "backend/tamin-poshtibani/tests/run.mjs",
+    "server/sp-telegram.mjs",
+    "worker/sp-bot.js"
    ]
   },
   {

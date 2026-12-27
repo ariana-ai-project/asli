@@ -95,6 +95,7 @@
 | `GET /sp/file/{}/url` | sup.panel | w/sp-api.js › spRoute |
 | `GET /sp/info` | login.supplier | w/sp-api.js › spRoute |
 | `GET /sp/me` | sup.panel | w/sp-api.js › spRoute |
+| `GET /sp/msg/{}/attachment` | bot.sp | w/sp-api.js › spRoute |
 | `GET /sp/msg/{}/voice` | sup.panel | w/sp-api.js › spRoute |
 | `GET /sp/poll` | sup.panel | w/sp-api.js › spRoute |
 | `GET /sp/thread/{}` | sup.panel | w/sp-api.js › spRoute |

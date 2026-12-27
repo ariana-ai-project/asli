@@ -5,6 +5,7 @@ import { randomBytes } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { Readable } from "node:stream";
 import worker from "../worker.js";
+import { startSupplierPolling } from "./sp-telegram.mjs";
 import { createAssets } from "./assets.mjs";
 import { openSqliteD1 } from "./sqlite-d1.mjs";
 
@@ -140,12 +141,13 @@ async function main() {
     app.server.once("error", reject);
     app.server.listen(port, host, resolveListen);
   });
+  const polling = startSupplierPolling(app.env, executionContext());
   console.log(`asli listening on http://${host}:${port}`);
   let stopping = false;
   const stop = async () => {
     if (stopping) return;
     stopping = true;
-    try { await app.close(); process.exitCode = 0; }
+    try { await polling?.stop(); await app.close(); process.exitCode = 0; }
     catch (error) { console.error("shutdown failed", error); process.exitCode = 1; }
   };
   process.on("SIGTERM", stop);

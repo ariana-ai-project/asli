@@ -215,7 +215,7 @@
   UI.theme.key = "sp.theme";
   function top() {
     UI.mountBg("");
-    const items = [...(S.botLogin && !inTg ? [{ label: "همین پنل در تلگرام", icon: "telegram", href: S.botLogin, attrs: 'target="_blank" rel="noopener"' }] : []),
+    const items = [...(S.botLogin && !inTg ? [{ label: "همین پنل در تلگرام", icon: "telegram", href: S.botLogin + (S.th ? "_t" + S.th : ""), attrs: 'target="_blank" rel="noopener"' }] : []),
       { label: "راهنما", icon: "help", attrs: 'data-help="sup.panel"' }, "-", { label: "خروج", icon: "logout", attrs: "data-logout", cls: "danger" }];
     return UI.topbar({ title: "پنل تأمین‌کنندگان", sub: `شرکت ${esc(S.company)}`, home: "#", homeTitle: "",
       user: S.me ? { name: S.me.name, sub: "تأمین‌کننده" } : null, items: S.me ? items : [] });
@@ -276,6 +276,7 @@
       S.pfRead = d.pf_read === true;
       if (!S.threads.length) { app.className = ""; lockPhone(false); app.innerHTML = `${top()}<div class="sp-center"><div class="sp-box"><h2>فعلاً استعلامی نیست</h2><p class="lead">وقتی کارشناس خرید استعلامی بفرستد، همین‌جا دیده می‌شود.</p></div></div>`; return; }
       const want = parseInt(linkThread || (hp.has("k") ? "" : store.sget("sp.th")), 10);
+      if (linkThread && !S.threads.some(t => String(t.id) === linkThread)) throw new Error("این استعلام در دسترس نیست. از فهرست استعلام‌ها در بات یا لینک جدید وارد شوید.");
       await openThread(S.threads.some((t) => t.id === want) ? want : S.threads[0].id, true);
       startPoll();
     } catch (e) {
@@ -295,7 +296,12 @@
     await loadThread();
     if (S.th !== id) return false;
     const qp = new URLSearchParams(location.search);
-    if (qp.get("form") === "1" && !S.formAuto && S.d && S.d.lines.some((l) => FILLING.includes(l.state))) { S.formAuto = true; openFormSheet(+qp.get("line") || null); }
+    if (first && qp.get("upload") === "1" && S.d?.lines.some(l => EDITABLE.includes(l.state))) {
+      const d = modal("بارگذاری پیش‌فاکتور", `<p>درخواست ${esc(S.d.thread.request_id)} · فایل PDF یا عکس را انتخاب کنید. پیش از ارسال، اطلاعات را بررسی و تأیید می‌کنید.</p>${uploadButton()}`, null, null, "بازگشت");
+      bindPdf(d);
+      d.querySelector("[data-read-pdf],[data-attach-only]").addEventListener("click", () => d.remove());
+    }
+    if (first && qp.get("form") === "1" && !S.formAuto && S.d && S.d.lines.some((l) => FILLING.includes(l.state))) { S.formAuto = true; openFormSheet(+qp.get("line") || null); }
     return true;
   }
   /** خواندنِ دوبارهٔ استعلام؛ quiet: فقط داده (کارِ بات خودش کارت می‌گذارد و یک بار رسم می‌کند) */

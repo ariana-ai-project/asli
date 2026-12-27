@@ -82,7 +82,7 @@
 
 جای راهنما در کد: supplier.js › renderAll
 
-متغیرهای Worker (نام): AI_MODEL، ANTHROPIC_API_BASE، ANTHROPIC_API_KEY، COMPANY، SITE_ORIGIN، SUPPLIER_PIN_SECRET، TG_BOT_TOKEN، TG_SP_BOT_TOKEN، TG_SP_BOT_USERNAME، TG_WEBHOOK_SECRET
+متغیرهای Worker (نام): AI_MODEL، ANTHROPIC_API_BASE، ANTHROPIC_API_KEY، COMPANY، SITE_ORIGIN، SUPPLIER_PIN_SECRET، TG_BOT_TOKEN، TG_SP_BOT_TOKEN، TG_SP_BOT_USERNAME
 
 ## جدول‌ها
 نوشتن: ai_runs، events، final_call_sups، item_models، offpf، outbox، proformas، quotes، settings، sp_bundles، sp_contact_names، sp_draft_reads، sp_files، sp_fixed_pins، sp_line_history، sp_lines، sp_links، sp_msgs، sp_passes، sp_phones، sp_phones_x، sp_sessions، sp_sms، sp_suppliers، sp_tg، sp_threads

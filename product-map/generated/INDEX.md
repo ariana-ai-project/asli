@@ -3,7 +3,7 @@
 > خودکار است؛ دستی ویرایش نکنید. منبع: `product-map/taxonomy.mjs` + کد. بازسازی: `node scripts/map/build.mjs`.
 > اثرِ یک تغییر: `node scripts/map/impact.mjs <فایل|فایل#تابع|مسیر|جدول|قابلیت>` یا `--changed`. راهنمای کامل: `product-map/README.md`.
 
-آمار: 78 قابلیت در 13 بخش | 167 فایل | 370 مسیر (282 در تست صدا زده می‌شوند) | 379 فراخوان پنل | 127 جدول | 91 تست
+آمار: 78 قابلیت در 13 بخش | 168 فایل | 371 مسیر (284 در تست صدا زده می‌شوند) | 379 فراخوان پنل | 127 جدول | 92 تست
 
 نقشه‌های دیگر: [PANELS.md](PANELS.md) پنل ← تب ← قابلیت | [BOTS.md](BOTS.md) دستور و دکمهٔ بات‌ها، Cron | کارتِ هر جریان: workflows/<شناسه>.md
 
@@ -140,7 +140,7 @@
 | شناسه | عنوان | فایل‌های صاحب | مسیر (بی‌تست) | تست |
 |---|---|---|---|---|
 | [bot.help](features/bot.help.md) | دستیار سامانه | w/help-bot.js، w/help-knowledge.js | 5 | 3 |
-| [bot.sp](features/bot.sp.md) | ربات تأمین‌کنندگان | w/sp-bot.js، w/sp-push.js، w/sp-voice.js، w/sp-voicemode.js | 1 (1) | 5 |
+| [bot.sp](features/bot.sp.md) | ربات تأمین‌کنندگان | w/sp-bot.js، w/sp-push.js، w/sp-voice.js، w/sp-voicemode.js | 2 | 6 |
 | [bot.team](features/bot.team.md) | ربات کارشناسان و تیم | w/bot.js، w/tg-nav.js | 8 (8) | 6 |
 | [bot.voice](features/bot.voice.md) | ربات صدا به متن | w/stt.js، w/voice-bot.js، w/voice-core.js | 2 | 2 |
 
@@ -176,7 +176,7 @@
 |---|---|---|---|---|
 | [infra.access](features/infra.access.md) | دسترسی و API | secure-admin.js، w/model-provider.js، w/secure-config.js | 4 (1) | 2 |
 | [infra.auth](features/infra.auth.md) | ورود با کد و تلگرام | w/auth-guard.js، w/tg-auth.js | 0 | 1 |
-| [infra.core](features/infra.core.md) | مسیریاب و هستهٔ سرور | server/assets.mjs، server/import-d1.mjs، server/index.mjs، server/sqlite-d1.mjs (+9) | 4 (3) | 11 |
+| [infra.core](features/infra.core.md) | مسیریاب و هستهٔ سرور | server/assets.mjs، server/import-d1.mjs، server/index.mjs، server/sp-telegram.mjs (+10) | 4 (3) | 12 |
 | [infra.help](features/infra.help.md) | متن‌های راهنما | guide-a4.html، help-content.js، help-flows.js | 0 | 3 |
 | [infra.site](features/infra.site.md) | دروازهٔ سایت | index.html، w/site.js | 5 | 5 |
 | [infra.ui](features/infra.ui.md) | کیت رابط کاربری مشترک | config.js، panel.css، shared.js، ui-kit.js (+3) | 0 | 9 |

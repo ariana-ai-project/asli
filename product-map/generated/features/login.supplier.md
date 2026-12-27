@@ -13,7 +13,7 @@
 ## مسیرهای سرور (4)
 | مسیر | پاسخ‌گو | ماژول‌هایی که صدا می‌زند | در تست |
 |---|---|---|---|
-| `GET /sp/info` | w/sp-api.js › spRoute | w/sp-bot.js#ensureSpWebhook، w/sp-core.js#COMPANY، w/sp-core.js#FILE_LABELS، w/sp-core.js#botLink، w/sp-core.js#spBotUser | — |
+| `GET /sp/info` | w/sp-api.js › spRoute | w/sp-core.js#COMPANY، w/sp-core.js#FILE_LABELS، w/sp-core.js#botLink، w/sp-core.js#spBotUser | — |
 | `POST /sp/login` | w/sp-api.js › spRoute | w/sp-core.js#login، w/sp-core.js#newSession | ✓ |
 | `POST /sp/logout` | w/sp-api.js › spRoute | w/sp-core.js#endWebSession، w/sp-core.js#logout | ✓ |
 | `POST /sp/resend` | w/sp-api.js › spRoute | w/sp-core.js#resendPassword، w/sp-sms.js#deliverPass | ✓ |

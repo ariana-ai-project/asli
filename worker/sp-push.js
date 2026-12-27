@@ -283,8 +283,8 @@ export function itemsCard(env, th, lines, bundles) {
   if (ready.length) kb.push([{ text: `📤 ارسال برای کارشناس (${fa(ready.length)} قلمِ آماده)`, callback_data: `ss:${th.id}` }]);
   for (const b of waitPf) kb.push([{ text: `📄 ارسال پیش‌فاکتور (بستهٔ ${fa(b.id)})`, callback_data: `sp:${b.id}` }]);
   /* آبان ۱۴۰۵ (خواستهٔ مالک): قیمت و شرایطِ همهٔ اقلام یک‌جا در فیلدهای فرم (مینی‌اپ)، بی پرسش‌های گام‌به‌گام */
-  if (L.some((l) => ["new", "draft", "returned"].includes(l.state))) kb.unshift([{ text: "📝 فرم قیمت و شرایط (همه یک‌جا)", web_app: { url: `${appUrl(env, "s")}&form=1` } }]);
-  kb.push([{ text: "🧩 باز کردن در پنل", web_app: { url: appUrl(env, "s") } }]);
+  if (L.some((l) => ["new", "draft", "returned"].includes(l.state))) kb.unshift([{ text: "📝 فرم قیمت و شرایط (همه یک‌جا)", web_app: { url: `${appUrl(env, "s")}&t=${th.id}&form=1` } }]);
+  kb.push([{ text: "🧩 باز کردن در پنل", web_app: { url: `${appUrl(env, "s")}&t=${th.id}` } }]);
   return { text, kb };
 }
 
@@ -334,7 +334,7 @@ export function lineCard(l, files, others, terms, opt = {}) {
   if (editable && miss.length) text += `\n\n<i>مانده برای «آمادهٔ ارسال»: ${esc(miss.join("، "))}</i>`;
   if (editable) {
     /* یک دکمهٔ اصلی: «📝 پر کردن اطلاعات» — پرسش‌های نوبتی، همان ترتیبِ پنل وب (sp-bot.js:wizardNext؛ مهر ۱۴۰۵) */
-    kb.push(opt.env ? [{ text: "📝 فرم کامل", web_app: { url: `${appUrl(opt.env, "s")}&form=1&line=${l.id}` } }, { text: "🪜 گام‌به‌گام", callback_data: `wz:${l.id}` }]
+    kb.push(opt.env ? [{ text: "📝 فرم کامل", web_app: { url: `${appUrl(opt.env, "s")}&t=${l.thread_id}&form=1&line=${l.id}` } }, { text: "🪜 گام‌به‌گام", callback_data: `wz:${l.id}` }]
       : [{ text: "📝 پر کردن اطلاعات", callback_data: `wz:${l.id}` }]);
     /* مقدارِ 🔒 و واحدِ ثابت دکمه ندارند */
     kb.push([...(lk.legacy || !lk.qty ? [{ text: "🔢 مقدار", callback_data: `sv:${l.id}:q` }] : []), ...(lk.legacy || !lk.unit ? [{ text: "📏 واحد", callback_data: `sv:${l.id}:u` }] : []),
@@ -415,7 +415,7 @@ async function actionKb(env, th, m, side) {
   }
   if (side === "s") {
     if (ev === "approve" && m.meta.bundle) return { kb: [[{ text: "📄 ارسال پیش‌فاکتور", callback_data: `sp:${m.meta.bundle}` }]] };
-    if (["rfq", "remind", "return"].includes(ev)) return { kb: [[{ text: "📝 دیدن و پر کردن اقلام", callback_data: `ic:${th.id}` }]] };
+    if (["rfq", "remind", "return"].includes(ev)) return { kb: [[{ text: "📋 مشاهده استعلام", callback_data: `rfq:${th.id}` }]] };
   }
   return null;
 }
@@ -471,7 +471,9 @@ export async function pushMsgs(env, thIn, msgs) {
             [[{ text: "🔀 رفتن به این گفت‌وگو", callback_data: `go:${th.id}:${side}` }]]);
           sent++;
         }
-        await save(env, row);
+        // An outbound notification must never overwrite a later /start or form step.
+        await env.DB.prepare("UPDATE sp_tg SET ids_json=? WHERE chat=? AND updated_at=?")
+          .bind(JSON.stringify(idsOf(row).slice(-KEEP_IDS)), row.chat, row.updated_at).run();
       } catch (e) {
         if (e instanceof TgError && (e.code === 403 || /chat not found/i.test(e.description))) await env.DB.prepare("DELETE FROM sp_tg WHERE chat=?").bind(row.chat).run();
         else console.error("sp push", e && e.message);
