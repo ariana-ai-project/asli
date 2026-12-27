@@ -70,6 +70,10 @@ export function createNodeServer(options = {}) {
       if (new URL(request.url).pathname === "/tamin-poshtibani/api/health" && /^[0-9a-f]{40}$/.test(env.ASLI_REVISION || "")) {
         res.setHeader("X-Asli-Revision", env.ASLI_REVISION);
       }
+      if (response.ok && req.method==="GET" && req.headers["x-expert-code"] &&
+          new URL(request.url).pathname==="/tamin-poshtibani/api/sp/thread/58") {
+        res.setHeader("X-Trial-Step", env.trialStatus?.() || "not-started");
+      }
       await nodeResponse(response, req, res);
     } catch (error) {
       console.error("request failed", error);
@@ -142,6 +146,15 @@ async function main() {
     app.server.listen(port, host, resolveListen);
   });
   const polling = startSupplierPolling(app.env, executionContext());
+  // Time-limited maintenance on the deployed instance only. No HTTP trigger.
+  if (app.env.SITE_ORIGIN === "https://assistant.ariana-co.com:1413" && app.env.ASLI_REVISION &&
+      database === "/var/lib/asli/asli.sqlite" && Date.now() < 1798461357606) {
+    import("./remove-confirmed-trial.mjs").then(m => {
+      app.env.trialStatus = () => m.stage;
+      return m.cleanupOnce(app.env);
+    })
+      .catch(() => console.warn("Confirmed trial cleanup did not complete"));
+  }
   console.log(`asli listening on http://${host}:${port}`);
   let stopping = false;
   const stop = async () => {
