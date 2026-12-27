@@ -1694,13 +1694,13 @@ test("supplier file control handles cancel, repeat, invalid files, drop and a ch
   const notices = [], chosen = [];
   const top = {};
   top.parent = top;
-  const { bindFile, uploadButton } = Function("S", "say", "fa", "esc", "draftReadsPending", "rfqIcon", "window",
+  const { bindFile, uploadButton } = Function("S", "say", "fa", "esc", "draftReadsPending", "rfqIcon", "window", "inTg",
     part("function fileField(", "function pickFile(") + part("function uploadButton(", "function bindPdf(") +
-    "return {bindFile, uploadButton};")(S, msg => notices.push(msg), String, String, new Set(), () => "", top);
+    "return {bindFile, uploadButton};")(S, msg => notices.push(msg), String, String, new Set(), () => "", top, false);
   assert.match(uploadButton(), /<input type="file" data-read-pdf/);
   S.d.draft_read_used = true;
   assert.match(uploadButton(), /<input type="file" data-attach-only/);
-  const input = { isConnected: true, accept: ".pdf,image/*", files: [] };
+  const input = { isConnected: true, hasAttribute: k => k === "data-invoice-file", files: [] };
   bindFile(input, f => chosen.push(f), 10);
   input.onchange();
   assert.deepEqual(chosen, []);
@@ -1716,4 +1716,50 @@ test("supplier file control handles cancel, repeat, invalid files, drop and a ch
   input.isConnected = false; input.onchange();
   input.isConnected = true; S.th = 2; input.onchange(); drop([pdf]);
   assert.deepEqual(chosen, [pdf, pdf, pdf]);
+});
+
+test("phone picker transfers one fresh PDF to the original Telegram supplier only, without submitting", { skip: SKIP }, async () => {
+  const thread = DB.raw.prepare("SELECT id,phone_id FROM sp_threads WHERE phone_id IS NOT NULL ORDER BY id LIMIT 1").get();
+  const id = 8172745;
+  DB.raw.prepare("INSERT INTO sp_tg(chat,role,phone_id,focus,updated_at) VALUES(?,'s',?,?,?)")
+    .run(String(id),thread.phone_id,thread.id,Date.now());
+  const h = {"X-TG-Init":await initData("sptok",{id})};
+  const base = `/sp/thread/${thread.id}/picker`;
+  const count = () => DB.raw.prepare("SELECT COUNT(*) AS n FROM sp_bundles").get().n;
+  const before = count();
+  const start = () => call(base,{headers:h,method:"POST"});
+  const upload = (token, raw, size=raw.length) => call("/sp/picker/file",{raw,headers:{
+    "X-Pick-Write":token, "X-Pick-Name":encodeURIComponent("نمونه تازه.pdf"), "Content-Length":String(size)
+  }});
+  const read = (token, headers=h, path=base) => route(new Request("https://site.test/tamin-poshtibani/api"+path,
+    {headers:{...headers,"X-Pick-Read":token}}),env,ctx);
+  const close = ticket => call(base,{method:"DELETE",headers:{...h,"X-Pick-Read":ticket.read}});
+  const pdf = enc("%PDF-1.7\nfresh phone quote\n%%EOF");
+  assert.equal((await call(base,{method:"POST",headers:EX})).status,403);
+  const first = await start();
+  assert.equal(first.status,200);
+  const ticket = (await start()).data;
+  assert.equal((await upload(first.data.write,pdf)).status,410);
+  assert.equal((await read(ticket.read)).status,204);
+  assert.equal((await upload(ticket.read,pdf)).status,410);
+  assert.equal((await upload(ticket.write,enc("not pdf"))).status,422);
+  assert.equal((await upload(ticket.write,pdf,pdf.length+1)).status,422);
+  assert.equal((await upload(ticket.write,pdf,21*1048576)).status,413);
+  assert.equal((await upload(ticket.write,pdf)).status,200);
+  assert.equal((await upload(ticket.write,pdf)).status,410);
+  assert.equal((await read(ticket.write)).status,410);
+  assert.equal((await read(ticket.read,{})).status,401);
+  assert.equal((await read(ticket.read,EX)).status,403);
+  const other = DB.raw.prepare("SELECT id FROM sp_threads WHERE id<>?").get(thread.id);
+  if (other) assert.ok([403,410].includes((await read(ticket.read,h,`/sp/thread/${other.id}/picker`)).status));
+  const result = await read(ticket.read);
+  assert.equal(result.status,200);
+  assert.equal(result.headers.get("Content-Type"),"application/pdf");
+  assert.equal(decodeURIComponent(result.headers.get("X-Pick-Name")),"نمونه تازه.pdf");
+  assert.match(result.headers.get("Cache-Control"),/no-store/);
+  assert.deepEqual(new Uint8Array(await result.arrayBuffer()),pdf);
+  assert.equal((await close(ticket)).status,200);
+  assert.equal((await read(ticket.read)).status,410);
+  assert.equal(count(),before);
+  DB.raw.prepare("DELETE FROM sp_tg WHERE chat=?").run(String(id));
 });

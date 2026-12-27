@@ -13,6 +13,7 @@
 | `* /notify/telegram` | notify.telegram | w/api.js › route |
 | `* /push/subscribe` | notify.push | w/api.js › route |
 | `* /reviews` | infra.core | w/api.js › route |
+| `* /sp/thread/{}/picker` | sup.panel | w/sp-api.js › spRoute |
 | `* /support/graph` | support.cr | w/api.js › route |
 | `* /support/supplier` | support.sup | w/api.js › route |
 | `* /support/suppliers` | support.sup | w/api.js › route |
@@ -262,6 +263,7 @@
 | `POST /sp/logout` | login.supplier | w/sp-api.js › spRoute |
 | `POST /sp/offpf/{}/decide` | sup.panel | w/sp-api.js › spRoute |
 | `POST /sp/open` | sup.panel | w/sp-api.js › spRoute |
+| `POST /sp/picker/file` | sup.panel | w/sp-api.js › spRoute |
 | `POST /sp/resend` | login.supplier | w/sp-api.js › spRoute |
 | `POST /sp/thread/{}/clear` | sup.panel | w/sp-api.js › spRoute |
 | `POST /sp/thread/{}/msg` | sup.panel | w/sp-api.js › spRoute |

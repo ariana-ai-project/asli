@@ -9,6 +9,7 @@
  * فایل‌ها خام و جریانی به انبار می‌روند (مثل /proformas/upload) تا CPU صرف کدگذاری نشود.
  * پخش به تلگرام بعد از پاسخ (waitUntil) — کندیِ تلگرام کاربر پنل را معطل نمی‌کند.
  */
+import { phonePicker, receivePhoneFile } from "./sp-picker.js";
 import { HttpError } from "./http.js";
 import { storage, storageKey, MAX_BYTES } from "./storage.js";
 import * as C from "./sp-core.js";
@@ -152,6 +153,7 @@ export async function spRoute(request, env, ctx, path, m, url, deps) {
   let mm;
 
   /* --- عمومی --- */
+  if (path === "/sp/picker/file" && m === "POST") return receivePhoneFile(request);
   if (path === "/sp/info" && m === "GET") {
     const bot = await C.spBotUser(env);
     const poll = env.spPolling;
@@ -187,6 +189,12 @@ export async function spRoute(request, env, ctx, path, m, url, deps) {
   }
 
   const who = await whoAmI(request, env, deps);
+
+  if ((mm = /^\/sp\/thread\/(\d+)\/picker$/.exec(path)) && ["GET", "POST", "DELETE"].includes(m)) {
+    if (who.side !== "s") throw new HttpError("فقط تأمین‌کننده می‌تواند فایل انتخاب کند.", 403);
+    const th = await C.threadFor(env, mm[1], who);
+    return phonePicker(request, th, who);
+  }
 
   /* --- هر دو طرف --- */
   if ((mm = /^\/sp\/thread\/(\d+)$/.exec(path)) && m === "GET") {

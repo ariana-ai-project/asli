@@ -2715,9 +2715,11 @@
     "worker/sp-ai.js",
     "worker/sp-api.js",
     "worker/sp-core.js",
+    "worker/sp-picker.js",
     "worker/sp-sms.js"
    ],
    "endpoints": [
+    "* /sp/thread/{}/picker",
     "DELETE /sp/file/{}",
     "GET /sp/bundle/{}/pf-url",
     "GET /sp/bundle/{}/proforma",
@@ -2734,6 +2736,7 @@
     "POST /sp/line/{}/revise",
     "POST /sp/offpf/{}/decide",
     "POST /sp/open",
+    "POST /sp/picker/file",
     "POST /sp/thread/{}/clear",
     "POST /sp/thread/{}/msg",
     "POST /sp/thread/{}/offpf",
@@ -5607,6 +5610,7 @@
   "worker/sp-api.js": "sup.panel",
   "worker/sp-bot.js": "bot.sp",
   "worker/sp-core.js": "sup.panel",
+  "worker/sp-picker.js": "sup.panel",
   "worker/sp-push.js": "bot.sp",
   "worker/sp-sms.js": "sup.panel",
   "worker/sp-voice.js": "bot.sp",
@@ -5795,6 +5799,23 @@
    ],
    "uses": [
     "worker/http.js#HttpError"
+   ],
+   "tables": {
+    "r": [],
+    "w": []
+   }
+  },
+  {
+   "key": "* /sp/thread/{}/picker",
+   "file": "worker/sp-api.js",
+   "fn": "spRoute",
+   "features": [
+    "sup.panel"
+   ],
+   "uses": [
+    "worker/http.js#HttpError",
+    "worker/sp-core.js#threadFor",
+    "worker/sp-picker.js#phonePicker"
    ],
    "tables": {
     "r": [],
@@ -9942,6 +9963,21 @@
     "w": [
      "sp_threads"
     ]
+   }
+  },
+  {
+   "key": "POST /sp/picker/file",
+   "file": "worker/sp-api.js",
+   "fn": "spRoute",
+   "features": [
+    "sup.panel"
+   ],
+   "uses": [
+    "worker/sp-picker.js#receivePhoneFile"
+   ],
+   "tables": {
+    "r": [],
+    "w": []
    }
   },
   {

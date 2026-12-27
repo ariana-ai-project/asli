@@ -11,15 +11,17 @@
 - `frontend/tamin-poshtibani/sp.css`
 - `frontend/tamin-poshtibani/sup.css`
 - `frontend/tamin-poshtibani/supplier.html`
-- `frontend/tamin-poshtibani/supplier.js` — $، $$، failed، latin، toNum، code، tag، pad، when، fetch، lockOf، layerTxt، extraOf، jToday، g، lockPhone، onPhoneMode، authHeaders، …
+- `frontend/tamin-poshtibani/supplier.js` — $، $$، latin، toNum، code، tag، pad، when، fetch، lockOf، layerTxt، extraOf، jToday، g، lockPhone، onPhoneMode، authHeaders، idleKey، …
 - `worker/sp-ai.js` — AI_VERSION، acceptable، aiUsable، bundlePrompt، headKey، judge، lineKey، numOf، resolve، runAiCheck
 - `worker/sp-api.js` — spRoute، verifyInitData
 - `worker/sp-core.js` — BUNDLE_FA، COMPANY، CORR_PATH، DEMO_GONE، DOCX_MIME، FILE_LABELS، LINE_EDITABLE، LINE_FA، LOCK_MSG، PANEL_PATH، RESERVED_PHONE، SP_COLUMNS، SP_DDL، TERM_ENUMS، TERM_FA، TERM_FIELDS، TERM_REQUIRED، acceptRows، …
+- `worker/sp-picker.js` — phonePicker، receivePhoneFile
 - `worker/sp-sms.js` — deliverPass، deliverSms، smsNote
 
-## مسیرهای سرور (26)
+## مسیرهای سرور (28)
 | مسیر | پاسخ‌گو | ماژول‌هایی که صدا می‌زند | در تست |
 |---|---|---|---|
+| `* /sp/thread/{}/picker` | w/sp-api.js › spRoute | w/sp-core.js#threadFor، w/sp-picker.js#phonePicker | ✓ |
 | `DELETE /sp/file/{}` | w/sp-api.js › spRoute | w/sp-core.js#delFile، w/storage.js#storage | — |
 | `GET /sp/bundle/{}/pf-url` | w/sp-api.js › spRoute | w/sp-core.js#proformaOfBundle | ✓ |
 | `GET /sp/bundle/{}/proforma` | w/sp-api.js › spRoute | w/pfdoc.js#PROFORMA_CSS، w/pfdoc.js#proformaHtml، w/pfdoc.js#renderProformaDoc، w/sp-core.js#DOCX_MIME، w/sp-core.js#bundleProforma، w/sp-core.js#proformaInput | ✓ |
@@ -36,6 +38,7 @@
 | `POST /sp/line/{}/revise` | w/sp-api.js › spRoute | w/sp-core.js#lineRevise، w/sp-core.js#threadRow، w/sp-push.js#pushMsgs | ✓ |
 | `POST /sp/offpf/{}/decide` | w/sp-api.js › spRoute | w/final-call.js#offpfDecide | ✓ |
 | `POST /sp/open` | w/sp-api.js › spRoute | — | ✓ |
+| `POST /sp/picker/file` | w/sp-api.js › spRoute | w/sp-picker.js#receivePhoneFile | ✓ |
 | `POST /sp/thread/{}/clear` | w/sp-api.js › spRoute | w/sp-core.js#clearMsgs، w/sp-core.js#threadFor | ✓ |
 | `POST /sp/thread/{}/msg` | w/sp-api.js › spRoute | w/ai-agent.js#aiKick، w/sp-core.js#postMsg، w/sp-core.js#threadFor، w/sp-push.js#pushMsgs | ✓ |
 | `POST /sp/thread/{}/offpf` | w/sp-api.js › spRoute | w/final-call.js#offpfIngest، w/sp-core.js#threadFor، w/storage.js#storage | ✓ |

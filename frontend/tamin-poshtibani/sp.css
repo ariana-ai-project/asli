@@ -63,8 +63,22 @@
   min-width: 100%; min-inline-size: 100%; opacity: .01; cursor: pointer; z-index: 1;
 }
 .rfq-methods .sp-file-window { grid-column: 1/-1; justify-self: center; }
-.tp-modal .sp-file-window { display: flex; margin: 12px auto 0; }
+.tp-modal .sp-file-field { width: 100%; min-height: 60px; gap: 10px; white-space: normal; color: var(--tp-accent); }
+.tp-modal .sp-file-window { display: flex; margin: 12px auto 0; min-height: 42px; }
+.tp-modal .sp-file-field input[type=file] { color: transparent; }
 .sp-file-field input::file-selector-button { cursor: pointer; }
+.sp-center.sp-phone-shell { display: grid; align-items: center; min-height: 100dvh; padding: 18px; margin: auto; }
+.sp-box.sp-phone-picker { width: 100%; min-width: 0; padding: 24px; border-radius: 22px; box-shadow: 0 16px 46px #19396810; }
+.sp-phone-brand { display: flex; align-items: center; gap: 10px; font-size: .85rem; font-weight: 700; color: var(--tp-muted); }
+.sp-phone-brand img { width: 38px; border-radius: 50%; }
+.sp-phone-picker h2 { margin: 22px 0 6px; font-size: 1.18rem; }
+.sp-phone-picker label { display: block; margin-top: 20px; font-weight: 650; }
+.sp-phone-picker p { line-height: 1.95; color: var(--tp-muted); font-size: .91rem; }
+.sp-phone-picker .tp-btn { width: 100%; min-height: 48px; }
+.sp-phone-picker input[type=file] { display: block; width: 100%; margin-top: 10px; height: auto; padding: 12px; }
+.sp-phone-picker [role=status], .sp-transfer + p { overflow-wrap: anywhere; line-height: 1.9; }
+.sp-transfer { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.sp-transfer > [hidden], .sp-phone-picker [hidden] { display: none; }
 .sp-file-field:focus-within { outline: 2px solid currentColor; outline-offset: 3px; }
 .sp-file-field:has(input:disabled) { opacity: .55; cursor: wait; }
 .sp-pfname { display: inline-flex; gap: 6px; align-items: center; font-size: .85rem; }

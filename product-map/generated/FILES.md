@@ -133,6 +133,7 @@
 | worker/sp-api.js | sup.panel |
 | worker/sp-bot.js | bot.sp |
 | worker/sp-core.js | sup.panel |
+| worker/sp-picker.js | sup.panel |
 | worker/sp-push.js | bot.sp |
 | worker/sp-sms.js | sup.panel |
 | worker/sp-voice.js | bot.sp |

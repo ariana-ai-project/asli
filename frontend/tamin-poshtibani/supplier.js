@@ -22,30 +22,47 @@
   const $ = (s, r) => (r || document).querySelector(s);
   const $$ = (s, r) => [...(r || document).querySelectorAll(s)];
   const { esc, fa, money, qty } = PH;
-  // In an embedded WebView a file chooser may be blocked. The separate picker
-  // has no supplier credentials in its URL, and only talks to its same-origin opener.
+  // A phone browser opened by Telegram does not share the WebView's window,
+  // cookies or login. The fragment grants only a single temporary upload.
   if (new URLSearchParams(location.search).get("invoicePicker") === "1") {
-    const opener = window.opener;
-    app.innerHTML = `<main class="sp-center"><div class="sp-box"><h2>انتخاب پیش‌فاکتور</h2>
-      <p role="status">برای بازگشت فایل به مینی‌اپ، یک PDF یا تصویر انتخاب کنید. ارسال نهایی در مینی‌اپ انجام می‌شود.</p>
-      <input class="tp-input" type="file" aria-label="انتخاب پیش‌فاکتور" accept=".pdf,image/*" disabled></div></main>`;
-    const field = $("input", app), info = $("[role=status]", app);
-    const failed = () => { info.textContent = "ارتباط با مینی‌اپ برقرار نشد. به تلگرام برگردید و فایل را مستقیم انتخاب کنید."; };
-    if (!opener) { failed(); return; }
-    const timer = setTimeout(failed, 7000);
-    window.addEventListener("message", e => {
-      if (e.origin !== location.origin || e.source !== opener) return;
-      if (e.data === "invoice:ready") { clearTimeout(timer); field.disabled = false; }
-      if (e.data === "invoice:received") { info.textContent = "فایل انتخاب شد. برای ادامه به تلگرام برگردید."; window.close(); }
-    });
+    const params = new URLSearchParams(location.hash.slice(1));
+    const key = params.get("upload");
+    history.replaceState(null, "", location.pathname + location.search);
+    const ok = /^[a-f0-9]{32}$/.test(key || "");
+    app.innerHTML = `<main class="sp-center sp-phone-shell"><div class="sp-box sp-phone-picker">
+      <div class="sp-phone-brand"><img src="../assets/logo-new.jpg" alt=""> تونل سد آریانا</div>
+      <h2>انتخاب پیش‌فاکتور از گوشی</h2>
+      <p>فایل را به فرم تلگرام منتقل کنید. کارشناس پس از تأیید شما آن را دریافت می‌کند.</p>
+      <label>PDF یا عکس تا ۲۰ مگابایت<input type="file" class="tp-input" aria-label="انتخاب فایل از گوشی" ${ok ? "" : "disabled"}></label>
+      <p role="status">${ok ? "فایل جدید را انتخاب کنید." : "از داخل تلگرام لینک جدید بگیرید."}</p>
+      <button class="tp-btn primary" disabled>انتقال به فرم تلگرام</button>
+    </div></main>`;
+    const field = $("input", app), info = $("[role=status]", app), send = $("button", app);
     field.onchange = () => {
       const file = field.files?.[0];
-      if (!file) return;
-      if (!file.size || file.size > 20 * 1048576) { info.textContent = "فایل خالی یا بزرگ‌تر از ۲۰ مگابایت است."; return; }
-      opener.postMessage({ type: "invoice:file", file }, location.origin);
-      info.textContent = "برای بررسی فایل به تلگرام برگردید.";
+      send.disabled = !file?.size || file.size > 20 * 1048576;
+      info.textContent = send.disabled ? "یک فایل غیرخالی تا ۲۰ مگابایت انتخاب کنید." : "فایل انتخاب شد · " + Math.ceil(file.size / 1024).toLocaleString("fa-IR") + " کیلوبایت";
     };
-    opener.postMessage("invoice:open", location.origin);
+    send.onclick = async () => {
+      const file = field.files?.[0];
+      if (!file || send.disabled) return;
+      send.disabled = field.disabled = true;
+      info.textContent = "در حال انتقال فایل…";
+      try {
+        const res = await fetch(API + "/sp/picker/file", { method:"POST", credentials:"omit", body:file,
+          headers: { "X-Pick-Write":key, "X-Pick-Name":encodeURIComponent(file.name) } });
+        if (!res.ok) {
+          const data = await res.json().catch(() => ({}));
+          throw new Error(data.error || "انتقال انجام نشد. دوباره تلاش کنید.");
+        }
+        field.value = "";
+        field.parentElement.hidden = send.hidden = true;
+        info.textContent = "فایل منتقل شد. به مینی‌اپ تلگرام برگردید و پس از بررسی، «تأیید و ارسال» را بزنید.";
+      } catch (e) {
+        field.disabled = send.disabled = false;
+        info.textContent = e instanceof TypeError ? "ارتباط قطع شد. وضعیت فایل را در تلگرام بررسی کنید." : e.message;
+      }
+    };
     return;
   }
   const FA = "۰۱۲۳۴۵۶۷۸۹";
@@ -314,6 +331,7 @@
 
   async function openThread(id, first, noCard) {
     if (!first && (S.dirty.size || S.termsDirty || S.pfFile) && S.th !== id && !confirm("تغییرات ذخیره‌نشده دارید. بی ذخیره بروید؟")) return false;
+    stopPicker?.();
     const was = $("#msgIn"); if (was && was.dataset.draft) S.drafts[was.dataset.draft] = was.value;
     S.tab = "home"; S.chatting = false; S.newChat = false; S.formOpen = {}; S.d = null;
     app.innerHTML = '<div class="sp-center" role="status">در حال دریافت استعلام…</div>';
@@ -739,54 +757,145 @@
   /** فایل‌گیر — باید در همان کلیک باز شود (مرورگر بی کلیکِ کاربر پنجرهٔ فایل باز نمی‌کند) */
   // The actual file control receives the tap, including inside Telegram WebViews.
   function fileField(attr, caption, cls, label, accept = ".pdf,image/*") {
-    return `<label class="tp-btn sp-file-field ${cls}">${caption}<input type="file" ${attr} aria-label="${esc(label)}" accept="${esc(accept)}"></label>`;
+    // Android WebViews do not consistently handle mixed extensions and MIME filters.
+    const options = accept === ".pdf,image/*" ? 'data-invoice-file' : `accept="${esc(accept)}"`;
+    return `<label class="tp-btn sp-file-field ${cls}">${caption}<input type="file" ${attr} aria-label="${esc(label)}" ${options}></label>`;
   }
   let stopPicker;
-  function popupPicker(input, take) {
+  async function phoneFile(input, take) {
     stopPicker?.();
-    const child = window.open(location.pathname + "?invoicePicker=1", "_blank");
-    if (!child) return say("پنجره جدا باز نشد. از دکمه اصلی انتخاب فایل استفاده کنید.");
-    function receive(event) {
-      if (event.source !== child || event.origin !== location.origin) return;
-      if (event.data === "invoice:open") child.postMessage("invoice:ready", location.origin);
-      if (event.data?.type !== "invoice:file" || !(event.data.file instanceof File)) return;
-      child.postMessage("invoice:received", location.origin);
-      stop();
-      if (input.isConnected) take(event.data.file);
-      else say("فرم تغییر کرده است. فایل را دوباره انتخاب کنید.");
-    }
+    const thread = S.th;
+    const path = "/sp/thread/" + thread + "/picker";
+    const dialog = modal("انتخاب فایل در مرورگر گوشی", `
+      <p>مرورگر را باز کنید، فایل را انتخاب کنید و «انتقال به فرم تلگرام» را بزنید. سپس به همین صفحه برگردید.</p>
+      <div class="sp-transfer">
+        <a class="tp-btn primary" data-launch target="_blank" rel="noopener noreferrer" hidden>باز کردن مرورگر گوشی</a>
+        <button class="tp-btn sm" data-copy hidden>کپی لینک برای مرورگر</button>
+      </div>
+      <p role="status">در حال آماده‌سازی…</p>
+      <small>لینک خصوصی است و تا ۵ دقیقه برای یک فایل اعتبار دارد. آن را برای دیگران نفرستید.</small>`, null, null, "انصراف");
+    const status = $("[role=status]", dialog), launch = $("[data-launch]", dialog), copy = $("[data-copy]", dialog);
+    let read, timer, loading = false, closed = false, until;
+    const current = () => !closed && dialog.isConnected && thread === S.th && input.isConnected;
+    const release = () => {
+      if (read) fetch(API + path, { method:"DELETE", headers:{...authHeaders(), "X-Pick-Read":read} }).catch(() => {});
+    };
     function stop() {
+      if (closed) return;
+      closed = true;
       clearTimeout(timer);
-      window.removeEventListener("message", receive);
-      stopPicker = null;
+      document.removeEventListener("visibilitychange", check);
+      window.removeEventListener("focus", check);
+      dialog.remove();
+      release();
+      if (stopPicker === stop) stopPicker = null;
     }
-    const timer = setTimeout(stop, 180000);
+    function fail(msg) {
+      stop();
+      if (thread === S.th) say(msg);
+    }
+    async function check() {
+      if (!current()) return stop();
+      if (loading || !read) return;
+      clearTimeout(timer);
+      if (Date.now() >= until) return fail("مهلت انتقال تمام شد. دوباره فایل را انتخاب کنید.");
+      if (document.hidden) return;
+      loading = true;
+      try {
+        const res = await fetch(API + path, { cache:"no-store", headers:{...authHeaders(), "X-Pick-Read":read} });
+        if (!current()) return stop();
+        if (res.status === 200) {
+          const blob = await res.blob();
+          if (!current()) return stop();
+          const name = decodeURIComponent(res.headers.get("X-Pick-Name") || "");
+          const file = new File([blob], name, {type:blob.type});
+          stop();
+          return take(file);
+        }
+        if (res.status >= 400 && res.status < 500) return fail("انتقال دیگر فعال نیست. از همین فرم دوباره شروع کنید.");
+        if (res.status !== 204) throw new Error();
+      } catch {
+        if (current()) status.textContent = "ارتباط برقرار نشد. در حال تلاش دوباره…";
+      } finally {
+        loading = false;
+        if (current()) timer = setTimeout(check, 3000);
+      }
+    }
     stopPicker = stop;
-    window.addEventListener("message", receive);
+    $("[data-n]", dialog).onclick = stop;
+    dialog.onclick = e => { if (e.target === dialog) stop(); };
+    try {
+      const ticket = await api(path, { method:"POST" });
+      read = ticket.read;
+      if (closed) return release();
+      if (!current()) return stop();
+      until = Date.now() + ticket.ttl;
+      const link = location.origin + location.pathname + "?invoicePicker=1#upload=" + ticket.write;
+      launch.href = link;
+      launch.hidden = copy.hidden = false;
+      status.textContent = "منتظر انتخاب فایل… اگر مرورگر باز نشد لینک را کپی کنید و در مرورگر گوشی باز کنید.";
+      launch.onclick = e => {
+        if (!window.Telegram?.WebApp?.openLink) return;
+        try { window.Telegram.WebApp.openLink(link); e.preventDefault(); }
+        catch { /* The same user gesture can follow the link normally. */ }
+      };
+      copy.onclick = async () => {
+        try {
+          await navigator.clipboard.writeText(link);
+          status.textContent = "لینک کپی شد. آن را در مرورگر گوشی باز کنید.";
+        } catch {
+          const text = document.createElement("input");
+          text.readOnly = true; text.dir = "ltr"; text.className = "tp-input"; text.value = link;
+          status.textContent = "لینک را نگه دارید و کپی کنید.";
+          status.appendChild(text); text.select();
+        }
+      };
+      document.addEventListener("visibilitychange", check);
+      window.addEventListener("focus", check);
+      timer = setTimeout(check, 3000);
+    } catch (e) { if (current()) fail(e.message); else stop(); }
   }
   function bindFile(input, onFile, limit = 20) {
     const thread = S.th;
+    const invoice = input.hasAttribute("data-invoice-file");
     const take = file => {
       if (!file || !input.isConnected || input.disabled || S.th !== thread) return;
       if (!file.size || file.size > limit * 1048576) return say(`یک فایل غیرخالی تا ${fa(limit)} مگابایت انتخاب کنید.`);
-      if (input.accept === ".pdf,image/*" && !/^image\//i.test(file.type) && !/\.pdf$/i.test(file.name) && file.type !== "application/pdf")
+      if (invoice && !/^image\//i.test(file.type) && !/\.pdf$/i.test(file.name) && file.type !== "application/pdf")
         return say("فقط فایل PDF یا عکس انتخاب کنید.");
       onFile(file);
     };
-    if (window.parent !== window && input.accept === ".pdf,image/*") {
+    if (invoice && (inTg || window.parent !== window)) {
       const label = input.parentElement;
       const button = label.nextElementSibling?.hasAttribute("data-file-window") ? label.nextElementSibling : document.createElement("button");
       button.type = "button";
       button.className = "tp-btn xs sp-file-window";
       button.dataset.fileWindow = "";
-      button.textContent = "انتخاب فایل در پنجره جدا";
-      button.onclick = () => { if (!input.disabled) popupPicker(input, take); };
+      button.textContent = "انتخاب از مرورگر گوشی";
+      button.onclick = () => { if (!input.disabled) phoneFile(input, take); };
       if (!button.isConnected) label.after(button);
     }
-    input.onchange = () => {
+    input.onchange = async () => {
       const file = input.files?.[0];
-      input.value = "";
-      take(file);
+      if (!file) return;
+      if (invoice && file.size && file.size <= limit * 1048576 && typeof file.arrayBuffer === "function") {
+        // Copy the chosen content before clearing the native control. Some Android
+        // providers only grant the WebView temporary access to the selected URI.
+        input.disabled = true;
+        try {
+          const bytes = await file.arrayBuffer();
+          if (bytes.byteLength !== file.size) throw new Error();
+          const pdf = String.fromCharCode(...new Uint8Array(bytes, 0, Math.min(5, bytes.byteLength))) === "%PDF-";
+          const snapshot = new File([bytes], file.name, {type:pdf ? "application/pdf" : file.type});
+          input.disabled = false;
+          take(snapshot);
+        } catch {
+          if (thread === S.th && input.isConnected) say("خواندن فایل ممکن نشد. آن را روی گوشی ذخیره کنید یا از مرورگر گوشی انتخاب کنید.");
+        } finally { input.disabled = false; input.value = ""; }
+      } else {
+        input.value = "";
+        take(file);
+      }
     };
     input.ondragover = event => event.preventDefault();
     input.ondrop = event => {
@@ -1102,6 +1211,11 @@
     $$("[data-read-pdf]", root).forEach(input => bindFile(input, file => {
       const thread = S.th;
       close();
+      if (file.size > 10 * 1048576) {
+        S.pfFile = file;
+        openFormSheet();
+        return say("فایل پیوست شد. خوانش خودکار فقط تا ۱۰ مگابایت است. اطلاعات را دستی تکمیل کنید.");
+      }
       const d = modal("خوانش پیش‌فاکتور", `<p><bdi>${esc(file.name)}</bdi></p><p>برای استخراج خودکار، فایل و مشخصات اقلام یک بار ارسال می‌شوند. می‌توانید فایل را فقط پیوست کنید و اطلاعات را دستی وارد کنید.</p>`,
         () => { if (thread === S.th) readDraftFile(file); }, "ارسال برای خوانش", "انصراف");
       const attach = document.createElement("button");
@@ -1114,7 +1228,7 @@
         openFormSheet();
       };
       $("[data-n]", d).before(attach);
-    }, 10));
+    }));
   }
   async function readDraftFile(file) {
     const thread = S.th;
@@ -1133,7 +1247,11 @@
       reviewPdf(file, result.suggestions);
     } catch (e) {
       used = e.data?.draft_read_used === true;
-      if (wait.isConnected) { wait.remove(); if (S.th === thread) say(e.message); }
+      if (wait.isConnected) {
+        wait.remove();
+        if (S.th === thread) modal("خوانش انجام نشد", `<p>${esc(e.message)}</p><p>فایل «${esc(file.name)}» را پیوست و فرم را دستی تکمیل کنید.</p>`,
+          () => { if (S.th === thread) { S.pfFile = file; openFormSheet(); } }, "پیوست و تکمیل دستی", "بازگشت");
+      }
     } finally {
       draftReadsPending.delete(thread);
       if (S.th === thread) {

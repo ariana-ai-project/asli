@@ -3,7 +3,7 @@
 > خودکار است؛ دستی ویرایش نکنید. منبع: `product-map/taxonomy.mjs` + کد. بازسازی: `node scripts/map/build.mjs`.
 > اثرِ یک تغییر: `node scripts/map/impact.mjs <فایل|فایل#تابع|مسیر|جدول|قابلیت>` یا `--changed`. راهنمای کامل: `product-map/README.md`.
 
-آمار: 78 قابلیت در 13 بخش | 168 فایل | 372 مسیر (285 در تست صدا زده می‌شوند) | 381 فراخوان پنل | 127 جدول | 92 تست
+آمار: 78 قابلیت در 13 بخش | 169 فایل | 374 مسیر (287 در تست صدا زده می‌شوند) | 381 فراخوان پنل | 127 جدول | 92 تست
 
 نقشه‌های دیگر: [PANELS.md](PANELS.md) پنل ← تب ← قابلیت | [BOTS.md](BOTS.md) دستور و دکمهٔ بات‌ها، Cron | کارتِ هر جریان: workflows/<شناسه>.md
 
@@ -100,7 +100,7 @@
 
 | شناسه | عنوان | فایل‌های صاحب | مسیر (بی‌تست) | تست |
 |---|---|---|---|---|
-| [sup.panel](features/sup.panel.md) | پاسخ به استعلام | sp.css، sup.css، supplier.html، supplier.js (+4) | 26 (3) | 28 |
+| [sup.panel](features/sup.panel.md) | پاسخ به استعلام | sp.css، sup.css، supplier.html، supplier.js (+5) | 28 (3) | 28 |
 
 ### پنل پشتیبانی (support)
 

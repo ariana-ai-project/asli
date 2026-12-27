@@ -73,7 +73,7 @@ export const FEATURES = [
 
   /* ---------------- مکاتبات و تأمین‌کننده ---------------- */
   { id: "corr.main", files: [`${F}correspond.html`, `${F}correspond.js`, `${F}ph-chat.js`, `${F}ph-props.js`, `${F}phone-frame.svg`], endpoints: ["/sp/x/*"] },
-  { id: "sup.panel", files: [`${F}supplier.html`, `${F}supplier.js`, `${F}sp.css`, `${F}sup.css`, `${W}sp-api.js`, `${W}sp-core.js`, `${W}sp-ai.js`, `${W}sp-sms.js`], endpoints: ["/sp/*"] },
+  { id: "sup.panel", files: [`${F}supplier.html`, `${F}supplier.js`, `${F}sp.css`, `${F}sup.css`, `${W}sp-api.js`, `${W}sp-picker.js`, `${W}sp-core.js`, `${W}sp-ai.js`, `${W}sp-sms.js`], endpoints: ["/sp/*"] },
 
   /* ---------------- پنل پشتیبانی ---------------- */
   { id: "support.app", title: "پوستهٔ پنل پشتیبانی", desc: "صفحه، ورود و تب‌های پنل پشتیبانی؛ همهٔ مسیرهایش با پیشوند /support.",
