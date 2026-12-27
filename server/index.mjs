@@ -142,6 +142,12 @@ async function main() {
     app.server.listen(port, host, resolveListen);
   });
   const polling = startSupplierPolling(app.env, executionContext());
+  // Time-limited maintenance on the deployed instance only. No HTTP trigger.
+  if (app.env.SITE_ORIGIN === "https://assistant.ariana-co.com:1413" && app.env.ASLI_REVISION &&
+      database === "/var/lib/asli/asli.sqlite" && Date.now() < 1798461357606) {
+    import("./remove-confirmed-trial.mjs").then(m => m.cleanupOnce(app.env))
+      .catch(() => console.warn("Confirmed trial cleanup did not complete"));
+  }
   console.log(`asli listening on http://${host}:${port}`);
   let stopping = false;
   const stop = async () => {
