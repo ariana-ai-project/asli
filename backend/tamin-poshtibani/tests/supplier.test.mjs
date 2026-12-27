@@ -1685,3 +1685,33 @@ test("تخفیف اختیاری ردیف به ریال و کنترل سقف بع
   assert.equal((await put({discount:""})).status,200);
   assert.equal(get().discount,null);
 });
+
+
+test("supplier file control handles cancel, repeat, invalid files, drop and a changed thread", async () => {
+  const script = await readFile(new URL("../../../frontend/tamin-poshtibani/supplier.js", import.meta.url), "utf8");
+  const part = (from, to) => script.slice(script.indexOf(from), script.indexOf(to, script.indexOf(from)));
+  const S = { th: 1, d: { draft_read_used: false } };
+  const notices = [], chosen = [];
+  const { bindFile, uploadButton } = Function("S", "say", "fa", "esc", "draftReadsPending", "rfqIcon",
+    part("function fileField(", "function pickFile(") + part("function uploadButton(", "function bindPdf(") +
+    "return {bindFile, uploadButton};")(S, msg => notices.push(msg), String, String, new Set(), () => "");
+  assert.match(uploadButton(), /<input type="file" data-read-pdf/);
+  S.d.draft_read_used = true;
+  assert.match(uploadButton(), /<input type="file" data-attach-only/);
+  const input = { isConnected: true, accept: ".pdf,image/*", files: [] };
+  bindFile(input, f => chosen.push(f), 10);
+  input.onchange();
+  assert.deepEqual(chosen, []);
+  const pdf = { name: "test.pdf", type: "application/pdf", size: 128 };
+  for (const f of [{ ...pdf, size: 0 }, { ...pdf, size: 10485761 }, { name: "other.txt", type: "text/plain", size: 12 }, pdf, pdf]) {
+    input.files = [f]; input.value = f.name; input.onchange();
+    assert.equal(input.value, "");
+  }
+  assert.equal(notices.length, 3);
+  assert.deepEqual(chosen, [pdf, pdf]);
+  const drop = files => input.ondrop({ preventDefault() {}, dataTransfer: { files } });
+  drop([pdf, pdf]); drop([pdf]);
+  input.isConnected = false; input.onchange();
+  input.isConnected = true; S.th = 2; input.onchange(); drop([pdf]);
+  assert.deepEqual(chosen, [pdf, pdf, pdf]);
+});

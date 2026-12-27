@@ -298,8 +298,7 @@
     const qp = new URLSearchParams(location.search);
     if (first && qp.get("upload") === "1" && S.d?.lines.some(l => EDITABLE.includes(l.state))) {
       const d = modal("بارگذاری پیش‌فاکتور", `<p>درخواست ${esc(S.d.thread.request_id)} · فایل PDF یا عکس را انتخاب کنید. پیش از ارسال، اطلاعات را بررسی و تأیید می‌کنید.</p>${uploadButton()}`, null, null, "بازگشت");
-      bindPdf(d);
-      d.querySelector("[data-read-pdf],[data-attach-only]").addEventListener("click", () => d.remove());
+      bindPdf(d, () => d.remove());
     }
     if (first && qp.get("form") === "1" && !S.formAuto && S.d && S.d.lines.some((l) => FILLING.includes(l.state))) { S.formAuto = true; openFormSheet(+qp.get("line") || null); }
     return true;
@@ -712,11 +711,34 @@
   }
 
   /** فایل‌گیر — باید در همان کلیک باز شود (مرورگر بی کلیکِ کاربر پنجرهٔ فایل باز نمی‌کند) */
+  // The actual file control receives the tap, including inside Telegram WebViews.
+  function fileField(attr, caption, cls, label, accept = ".pdf,image/*") {
+    return `<label class="tp-btn sp-file-field ${cls}">${caption}<input type="file" ${attr} aria-label="${esc(label)}" accept="${esc(accept)}"></label>`;
+  }
+  function bindFile(input, onFile, limit = 20) {
+    const thread = S.th;
+    const take = file => {
+      if (!file || !input.isConnected || input.disabled || S.th !== thread) return;
+      if (!file.size || file.size > limit * 1048576) return say(`یک فایل غیرخالی تا ${fa(limit)} مگابایت انتخاب کنید.`);
+      if (input.accept === ".pdf,image/*" && !/^image\//i.test(file.type) && !/\.pdf$/i.test(file.name) && file.type !== "application/pdf")
+        return say("فقط فایل PDF یا عکس انتخاب کنید.");
+      onFile(file);
+    };
+    input.onchange = () => {
+      const file = input.files?.[0];
+      input.value = "";
+      take(file);
+    };
+    input.ondragover = event => event.preventDefault();
+    input.ondrop = event => {
+      event.preventDefault();
+      if (event.dataTransfer.files.length !== 1) return say("فقط یک فایل انتخاب کنید.");
+      take(event.dataTransfer.files[0]);
+    };
+  }
   function pickFile(accept, fn) {
-    const inp = document.createElement("input");
-    inp.type = "file"; inp.accept = accept; inp.style.display = "none";
-    inp.onchange = () => { const f = inp.files && inp.files[0]; inp.remove(); if (!f) return; if (f.size > 20 * 1048576) return say("حجم فایل بیشتر از ۲۰ مگابایت است."); fn(f); };
-    document.body.appendChild(inp); inp.click();
+    const d = modal("انتخاب فایل", fileField("data-file-dialog", "انتخاب فایل", "primary", "انتخاب فایل", accept), null, null, "بازگشت");
+    bindFile($("[data-file-dialog]", d), file => { d.remove(); fn(file); });
   }
 
   /** دکمه‌های بات (همان callback_dataهای worker/sp-bot.js) */
@@ -952,15 +974,17 @@
     ? '<span class="sp-pf-required">پیش‌فاکتور الزامی</span>' : "";
   function requestInvoice(ids) {
     const thread = S.th;
-    return modal("پیوست پیش‌فاکتور الزامی است",`<p>فایل PDF یا عکس پیش‌فاکتور را برای این اقلام انتخاب کنید.</p>
-      ${ids.filter(id=>requiresFile([id])).map(id=>`<p>${esc(tag(lineOf(id)))}</p>`).join("")}`,
-      () => pickFile(".pdf,image/*", file=>{
-        if (S.th !== thread) return;
-        if (!file.size) return say("فایل خالی است.");
-        S.pfFile = file;
-        renderAll();
-        submitDialog(ids);
-      }), "انتخاب فایل", "برگشت");
+    const d = modal("پیوست پیش‌فاکتور الزامی است",`<p>فایل PDF یا عکس پیش‌فاکتور را برای این اقلام انتخاب کنید.</p>
+      ${ids.filter(id=>requiresFile([id])).map(id=>`<p>${esc(tag(lineOf(id)))}</p>`).join("")}
+      ${fileField("data-required-file", "انتخاب فایل", "primary", "انتخاب فایل")}`, null, null, "برگشت");
+    bindFile($("[data-required-file]", d), file => {
+      if (S.th !== thread) return;
+      d.remove();
+      S.pfFile = file;
+      renderAll();
+      submitDialog(ids);
+    });
+    return d;
   }
   const offpfLocked = (ids) => S.d.lines.some((l) => ids.includes(l.id) && !l.unavailable && l.limits && l.limits.offpf && l.limits.offpf.lock && !l.limits.offpf.fileOnly);
   /** فایل‌گیر در همان کلیک؛ بعد سنجشِ هوشمند و حکم. done(id): بعد از ثبت (برای «📤 ارسال») */
@@ -1006,22 +1030,32 @@
 
   function uploadButton() {
     const used = S.d.draft_read_used;
-    return `<button type="button" class="tp-btn rfq-choice" ${used ? "data-attach-only" : "data-read-pdf"} ${draftReadsPending.has(S.th) ? "disabled" : ""}>
-      ${rfqIcon("upload")}<span>بارگذاری پیش‌فاکتور<small>${used ? "پیوست فایل و تکمیل دستی" : "خواندن اطلاعات از PDF یا عکس"}</small></span></button>`;
+    const attr = (used ? "data-attach-only" : "data-read-pdf") + (draftReadsPending.has(S.th) ? " disabled" : "");
+    const caption = `${rfqIcon("upload")}<span>بارگذاری پیش‌فاکتور<small>${used ? "پیوست فایل و تکمیل دستی" : "خواندن اطلاعات از PDF یا عکس"}</small></span>`;
+    return fileField(attr, caption, "rfq-choice", "بارگذاری پیش‌فاکتور");
   }
-  function bindPdf(root) {
+  function bindPdf(root, close = () => {}) {
     $$("[data-manual-form]", root).forEach((b) => { b.onclick = () => openFormSheet(); });
-    $$("[data-attach-only]",root).forEach(b => b.onclick = () => pickFile(".pdf,image/*",file => {
-      if (!file.size || file.size > 20 * 1048576) return say("یک فایل تا ۲۰ مگابایت انتخاب کنید.");
+    $$("[data-attach-only]",root).forEach(input => bindFile(input, file => {
+      close();
       S.pfFile = file; openFormSheet();
     }));
-    $$("[data-read-pdf]", root).forEach((b) => {
-      b.onclick = () => pickFile(".pdf,image/*", (file) => {
-        if (!file.size || file.size > 10 * 1048576) return say("یک فایل تا ۱۰ مگابایت انتخاب کنید.");
-        modal("خوانش پیش‌فاکتور", `<p><b>${esc(file.name)}</b></p><p>فایل و مشخصات اقلام برای خوانش خودکار ارسال می‌شوند. هر تأمین‌کننده برای این استعلام یک بار می‌تواند از این امکان استفاده کند. در مرحلهٔ بعد، فیلدهای پیشنهادی را بررسی و انتخاب کنید.</p>`,
-          () => readDraftFile(file), "ارسال برای خوانش", "انصراف");
-      });
-    });
+    $$("[data-read-pdf]", root).forEach(input => bindFile(input, file => {
+      const thread = S.th;
+      close();
+      const d = modal("خوانش پیش‌فاکتور", `<p><bdi>${esc(file.name)}</bdi></p><p>برای استخراج خودکار، فایل و مشخصات اقلام یک بار ارسال می‌شوند. می‌توانید فایل را فقط پیوست کنید و اطلاعات را دستی وارد کنید.</p>`,
+        () => { if (thread === S.th) readDraftFile(file); }, "ارسال برای خوانش", "انصراف");
+      const attach = document.createElement("button");
+      attach.className = "tp-btn";
+      attach.textContent = "فقط پیوست و تکمیل دستی";
+      attach.onclick = () => {
+        d.remove();
+        if (S.th !== thread) return;
+        S.pfFile = file;
+        openFormSheet();
+      };
+      $("[data-n]", d).before(attach);
+    }, 10));
   }
   async function readDraftFile(file) {
     const thread = S.th;
@@ -1382,12 +1416,38 @@
     </article>`;
   }
   const pending = () => S.d.lines.filter(l => ["draft", "returned"].includes(l.state));
+  // Only offer the supplier's own document when correcting the same returned lines.
+  const previousFiles = new WeakMap();
+  function returnedInvoice() {
+    const ids = S.d.lines.filter(l => ["returned", "ready", "draft"].includes(l.state) && !l.unavailable && !S.excluded.has(l.id)).map(l => l.id);
+    return ids.length && S.d.bundles.find(b => b.state === "returned" && b.pf && b.line_ids.length === ids.length &&
+      ids.every(id => b.line_ids.includes(id) && lineOf(id)?.bundle_id === b.id));
+  }
+  async function reuseInvoice(button) {
+    const thread = S.th, b = returnedInvoice();
+    if (!b || b.id !== +button.dataset.reusePf || S.pfFile) return;
+    button.disabled = true;
+    try {
+      const r = await fetch(`${API}/sp/bundle/${b.id}/pf-url?content=1`, { headers: authHeaders() });
+      if (!r.ok) throw new Error();
+      const blob = await r.blob();
+      if (!blob.size || blob.size > 20 * 1048576 || (b.pf.size && blob.size !== b.pf.size)) throw new Error();
+      if (thread !== S.th || !button.isConnected || S.pfFile || returnedInvoice()?.id !== b.id) return;
+      S.pfFile = new File([blob], b.pf.name, { type: b.pf.mime || blob.type });
+      previousFiles.set(S.pfFile, b.id);
+      renderAll();
+    } catch {
+      if (thread === S.th && button.isConnected) say("پیوست قبلی دریافت نشد. فایل را از دستگاه انتخاب کنید.");
+    } finally { button.disabled = false; }
+  }
   function sendBox(where) {
     if (!S.d.lines.some(l => EDITABLE.includes(l.state))) return "";
+    const previous = !S.pfFile && returnedInvoice();
     return `<div class="rfq-dock">
       <div class="rfq-dock-in"><div class="rfq-attachment">
         ${S.pfFile ? `<bdi>${esc(S.pfFile.name)}</bdi><button class="tp-btn xs" data-pf-clear aria-label="برداشتن پیش‌فاکتور">×</button>` :
-          `<label class="tp-btn sm sp-pfplus">＋ پیوست پیش‌فاکتور<input type="file" data-pf-pick accept=".pdf,image/*" hidden></label>`}
+          fileField("data-pf-pick", "＋ پیوست پیش‌فاکتور", "sm sp-pfplus", "پیوست پیش‌فاکتور")}
+        ${previous ? `<button class="tp-btn xs" data-reuse-pf="${previous.id}" title="${esc(previous.pf.name)}">پیوست قبلی بستهٔ ${fa(previous.id)}</button>` : ""}
         <small data-pf-required hidden>فایل الزامی است</small>
       </div>
       <button class="tp-btn primary" data-send-box="${where}">ارسال</button>
@@ -1592,11 +1652,13 @@
     Q("[data-upload]").forEach((b) => { b.onclick = () => uploadFile(cardOf(b)); });
     Q("[data-open-file]").forEach((b) => { b.onclick = () => openUrl(`/sp/file/${b.dataset.openFile}/url`); });
     Q("[data-del-file]").forEach((b) => { b.onclick = () => modal("حذف پیوست", "<p>این پیوست حذف شود؟</p>", async () => { try { await api(`/sp/file/${b.dataset.delFile}`, { method: "DELETE" }); await loadThread(); } catch (e) { say(e.message); } }, "حذف", "انصراف"); });
-    Q("[data-pf-pick]").forEach((inp) => { inp.onchange = () => { const f = inp.files && inp.files[0]; if (!f) return; if (f.size > 20 * 1048576) return say("حجم فایل بیشتر از ۲۰ مگابایت است."); S.pfFile = f; renderAll(); }; });
+    Q("[data-pf-pick]").forEach(input => bindFile(input, file => { S.pfFile = file; renderAll(); }));
+    Q("[data-reuse-pf]").forEach(b => { b.onclick = () => reuseInvoice(b); });
     Q("[data-pf-clear]").forEach((b) => { b.onclick = () => { S.pfFile = null; renderAll(); }; });
     const updateSend = () => {
       const selected = [...sendIds(S.tab).map(lineOf), ...pending()];
       const priced = selected.filter((l) => !l.unavailable);
+      Q("[data-reuse-pf]").forEach(b => { b.hidden = returnedInvoice()?.id !== +b.dataset.reusePf; });
       Q("[data-pick-count]").forEach(c => { c.textContent = `${fa(selected.length)} ردیف انتخاب شده`; });
       Q("[data-pf-required]").forEach(el => { el.hidden = !!S.pfFile || !requiresFile(selected.map(l => l.id)); });
       Q("[data-send-box]").forEach(b => {
@@ -1657,6 +1719,14 @@
       return modal("پیش‌نمایش عدم تأمین", `<p>این اقلام بدون قیمت و پیش‌فاکتور به کارشناس اعلام می‌شوند.</p>
         ${ids.map(id => `<p>${code(lineOf(id))}${esc(lineOf(id).title)}</p>`).join("")}`,
         () => doSubmit(ids), "تأیید و ارسال", "بازگشت");
+    }
+    if (previousFiles.has(S.pfFile)) {
+      const previous = returnedInvoice();
+      if (!previous || previous.id !== previousFiles.get(S.pfFile) || ids.length !== previous.line_ids.length || ids.some(id => !previous.line_ids.includes(id))) {
+        S.pfFile = null;
+        renderAll();
+        return say("اقلام تغییر کرده‌اند. پیوست قبلی برداشته شد. فایل مناسب را انتخاب کنید.");
+      }
     }
     if (requiresFile(ids) && !S.pfFile) return requestInvoice(ids);
     return previewDialog(ids, true);
