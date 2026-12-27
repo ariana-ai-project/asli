@@ -8,7 +8,7 @@
 - پنل مدیر تدارکات (میز ارجاع) › میز ارجاع › بارگذاری درخواست‌های روزانه (اکسل)
 
 ## فایل‌های این قابلیت (صاحب)
-- `frontend/tamin-poshtibani/import.js` — T، mapHeader، readRows، build، get، fnv32، cnt
+- `frontend/tamin-poshtibani/import.js` — T، mapHeader، readRows، build، get، expertConflict، fnv32، cnt
 
 ## مسیرهای سرور (6)
 | مسیر | پاسخ‌گو | ماژول‌هایی که صدا می‌زند | در تست |

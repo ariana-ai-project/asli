@@ -24,14 +24,15 @@
 نوشتن: events، items
 خواندن: assignments، experts، sp_lines، sp_suppliers، sp_threads
 
-## تست‌ها (4)
+## تست‌ها (5)
 - final-call.test.mjs
 - multiprice.test.mjs
 - phase4b3.test.mjs
+- supplier.test.mjs
 - terms-company.test.mjs
 
 ```
-node --test backend/tamin-poshtibani/tests/final-call.test.mjs backend/tamin-poshtibani/tests/multiprice.test.mjs backend/tamin-poshtibani/tests/phase4b3.test.mjs backend/tamin-poshtibani/tests/terms-company.test.mjs
+node --test backend/tamin-poshtibani/tests/final-call.test.mjs backend/tamin-poshtibani/tests/multiprice.test.mjs backend/tamin-poshtibani/tests/phase4b3.test.mjs backend/tamin-poshtibani/tests/supplier.test.mjs backend/tamin-poshtibani/tests/terms-company.test.mjs
 ```
 
 ## مرتبط

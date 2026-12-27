@@ -60,11 +60,11 @@
 
 | قابلیت | عنوان | مسیر | تست |
 |---|---|---|---|
-| [corr.main](../features/corr.main.md) | مکاتبات با تأمین‌کنندگان | 17 | 24 |
+| [corr.main](../features/corr.main.md) | مکاتبات با تأمین‌کنندگان | 18 | 24 |
 | [login.supplier](../features/login.supplier.md) | ورود به پنل تأمین‌کنندگان | 4 | 4 |
-| [sup.panel](../features/sup.panel.md) | پاسخ به استعلام | 25 | 26 |
+| [sup.panel](../features/sup.panel.md) | پاسخ به استعلام | 26 | 26 |
 | [bot.sp](../features/bot.sp.md) | ربات تأمین‌کنندگان | 1 | 5 |
-| [expert.terms](../features/expert.terms.md) | 📋 شرایط خرید هر قلم | 1 | 4 |
+| [expert.terms](../features/expert.terms.md) | 📋 شرایط خرید هر قلم | 1 | 5 |
 
 ## گام 7 — پیش‌فاکتور و استعلامات
 

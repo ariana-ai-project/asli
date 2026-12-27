@@ -250,7 +250,7 @@
     const off = !s.on;
     const sub = mode === "w"
       ? `${s.n ? `${fa(s.n)} خرید${s.last ? ` · آخرین ${esc(fa(s.last))}` : ""}` : esc(s.source === "smart" ? "جستجوی هوشمند" : s.source === "book" ? "دفترچه" : "دستی")}${s.grade ? ` · ردهٔ ${esc(s.grade)}` : ""}${(s.items || []).length > 1 ? ` · ${fa(s.items.length)} قلم` : ""}`
-      : `${esc(s.label)}${s.rank ? ` · رتبهٔ ${fa(s.rank)} — ${money(s.best)}` : ""}${s.seen_at ? " · وارد شد" : ""}${s.proxy_min ? ` · 🤖 خودکار تا ${money(s.proxy_min)}` : ""}${s.accepted_at ? " · شرایط را پذیرفت" : ""}${s.notify_off ? " · پیامک رتبه را بسته" : ""}${s.outbid_n ? ` · ${fa(s.outbid_n)} پیامک رتبه` : ""}`;
+      : `${esc(s.label)}${s.rank ? ` · رتبهٔ ${fa(s.rank)} — ${money(s.best)}` : ""}${s.seen_at ? " · وارد شد" : ""}${s.proxy_active ? " · 🤖 خودکار فعال" : ""}${s.accepted_at ? " · شرایط را پذیرفت" : ""}${s.notify_off ? " · پیامک رتبه را بسته" : ""}${s.outbid_n ? ` · ${fa(s.outbid_n)} پیامک رتبه` : ""}`;
     return `<div class="td-sup ${off ? "off" : ""}"><input type="checkbox" ${s.on ? "checked" : ""} ${mode === "w" ? `data-tdson="${i}"` : `data-tdinvon="${s.alias}"`} aria-label="دعوت ${esc(s.name)}">
       <span class="w"><b>${esc(s.name)}</b><small>${sub}</small></span>
       <input class="tp-input ph ${!s.phone ? "bad" : phoneBad(s.phone) ? "bad" : ""}" ${mode === "w" ? `data-tdsph="${i}"` : `data-tdinvph="${s.alias}"`} value="${esc(s.phone || "")}" placeholder="${s.phone ? "" : "شماره ندارد"}" inputmode="tel" dir="ltr" aria-label="شمارهٔ ${esc(s.name)}">
@@ -269,7 +269,7 @@
   const fld = (k, label, sub, attrs) => F(label, `<input class="tp-input" data-tdfld="${k}" value="${esc(T.w.f[k])}" ${attrs || ""}>`, sub);
   function priceHint(it) {
     const a = D.parseAmt(it.start_price), q = Number(D.latin(it.qty)) || 0;
-    return a > 0 ? `${esc(D.words(a))} ریال${q ? ` · جمع: ${short(a * q)}` : ""} · کف: ${money(Math.ceil(a * (1 - (Number(n0(T.w.f.floor_pct)) || 0) / 100)))}` : "سقف قیمت واحد (ریال)";
+    return a > 0 ? `${esc(D.words(a))} ریال${q ? ` · جمع: ${short(a * q)}` : ""} · کف: ${money(D.floorPrice(a, Number(n0(T.w.f.floor_pct)) || 0))}` : "سقف قیمت واحد (ریال)";
   }
   function itemRow(it, i) {
     return `<div class="td-irow"><label class="dim" style="font-size:.78rem">عنوان<input class="tp-input" data-tdit="${i}:title" value="${esc(it.title)}">${it.item_code ? `<small dir="ltr">${esc(it.item_code)}</small>` : ""}</label>

@@ -29,7 +29,7 @@
 ## جدول‌ها
 نوشتن: commission_notes، commission_results، events، items، sp_msgs، sp_threads
 خواندن: assignments، experts، quotes، requests، settings، sp_bundles، sp_phones، sp_suppliers
-هم‌نویس‌های همین جدول‌ها: corr.main، expert.finalcall، infra.core، manager.desk، sup.panel
+هم‌نویس‌های همین جدول‌ها: expert.finalcall، infra.core، manager.desk، sup.panel
 
 ## تست‌ها (3)
 - commission-need.test.mjs

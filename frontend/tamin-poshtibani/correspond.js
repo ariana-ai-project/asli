@@ -210,10 +210,14 @@
     const a = $("[data-reqs]"), b = $("[data-sups]");
     if (a) a.innerHTML = reqList();
     if (b) b.innerHTML = supList();
+    const seen = $("[data-visit]"), current = findThread(S.th);
+    if (seen && current) seen.textContent = visitLabel(current.t);
     bind();
   }
   async function loadThread() {
-    const d = await api(`/sp/thread/${S.th}`);
+    const tid = S.th;
+    const d = await api(`/sp/thread/${tid}`);
+    if (tid !== S.th) return;
     S.d = d; S.rev = d.thread.rev; S.lastMsg = d.msgs.length ? d.msgs[d.msgs.length - 1].id : 0;
     /* «⏱ با مهلت»: شمارش با ساعتِ سرور، نه ساعتِ دستگاه */
     S.skew = d.watch && d.watch.now ? d.watch.now - Date.now() : 0;
@@ -262,6 +266,20 @@
     return (withT.map(item).join("") || (q ? `<div class="sp-empty">چیزی با «${esc(S.rq)}» پیدا نشد.</div>` : `<div class="sp-empty">هنوز گفت‌وگویی نیست.</div>`))
       + (rest.length ? `<div class="tp-chat-sep">درخواست‌های باز بدون گفت‌وگو</div>${rest.map(item).join("")}` : "");
   }
+  function visitLabel(t) {
+    return t.panel_seen_at ? "✓✓ استعلام دیده شد" : t.link_opened_at ? "✓ لینک باز شد" : "بازدید ثبت نشده";
+  }
+  function supplierRow(t,row) {
+    const at = t.panel_seen_at || t.link_opened_at;
+    return `<div class="sp-contact">
+      ${row}
+      <div class="sp-contact-actions">
+        <span class="sp-visit ${at ? "visited" : ""}" title="${at ? esc(TP.fmt(at)) : "برای لینک‌های قدیمی ممکن است زمان بازدید موجود نباشد"}">${visitLabel(t)}</span>
+        ${t.phone && t.ai !== "locked" ? `<button type="button" class="tp-btn xs" data-remind="${t.id}" aria-label="یادآوری پیامکی به ${esc(t.supplier)}">یادآوری</button>` : ""}
+        <button type="button" class="tp-btn xs" data-hide-thread="${t.id}" aria-label="حذف ${esc(t.supplier)} از مکاتبات این درخواست">حذف</button>
+      </div>
+    </div>`;
+  }
   function supList() {
     const g = S.reqs.find((x) => x.assignment_id === S.aid);
     if (!g) return `<div class="sp-empty">یک درخواست را انتخاب کنید.</div>`;
@@ -271,15 +289,15 @@
     if (!T.length) return `<div class="sp-empty">چیزی با «${esc(S.sq)}» پیدا نشد.</div>`;
     return T.map((t) => {
       const av = { text: TP.ui.avInitial(t.supplier), color: TP.ui.avColor(t.supplier) };
-      if (t.ai === "locked") return TP.ui.chatRow({ on: S.th === t.id, cls: "lock", lock: true, av, attrs: `data-th="${t.id}" title="گفت‌وگوی کارشناس هوشمند — فقط دیدن"`,
-        title: esc(t.supplier), time: when(t.last_at), sub: preview(t) ? `🤖 ${preview(t)}` : `🤖 دستِ کارشناس هوشمند · فقط دیدن · ${fa(t.lines)} قلم` });
+      if (t.ai === "locked") return supplierRow(t, TP.ui.chatRow({ on: S.th === t.id, cls: "lock", lock: true, av, attrs: `data-th="${t.id}" title="گفت‌وگوی کارشناس هوشمند — فقط دیدن"`,
+        title: esc(t.supplier), time: when(t.last_at), sub: preview(t) ? `🤖 ${preview(t)}` : `🤖 دستِ کارشناس هوشمند · فقط دیدن · ${fa(t.lines)} قلم` }));
       /* «⏱ با مهلت»: شمارِ پیشنهادهای معطل همان‌جا که چشم می‌رود (W3) — بی پیشنهاد، همان «با تأیید شما» */
       const sub = t.ai === "ask" ? `🤖 سؤال: ${esc(t.ask || "")}` : t.ai === "watch" ? (t.props ? `⏱ ${fa(t.props)} پیشنهادِ کارشناس هوشمند منتظرِ شماست` : `👁 با تأیید شما · ${fa(t.lines)} قلم`)
-        : preview(t) || `📞 ${esc(t.phone || "")}${t.phone_label ? ` (${esc(t.phone_label)})` : ""} · ${fa(t.lines)} قلم`;
+        : preview(t) || `📞 <bdi dir="ltr">${esc(t.phone || "")}</bdi>${t.phone_label ? ` (${esc(t.phone_label)})` : ""} · ${fa(t.lines)} قلم`;
       const row = TP.ui.chatRow({ on: S.th === t.id, cls: t.ai === "ask" ? "ask" : t.ai === "watch" ? "watch" : "", av, attrs: `data-th="${t.id}" aria-label="${esc(t.supplier)}"`,
         title: `${t.ai === "ask" ? "🚨 " : t.ai === "watch" ? "⏱ " : t.ai === "human" ? "✋ " : ""}${esc(t.supplier)}`, time: when(t.last_at), sub,
         badges: `${propBadge(t.props)}${badge(t.unread)}${badge(t.waiting, "wait")}` });
-      return t.phone ? `<div class="sp-supplier-row">${row}<button type="button" class="tp-btn xs" data-remind="${t.id}" aria-label="یادآوری پیامکی به ${esc(t.supplier)}">یادآوری</button></div>` : row;
+      return supplierRow(t,row);
     }).join("");
   }
   /* «⏱ با مهلت»: شمارِ پیشنهادهای کارشناس هوشمند که منتظرِ «تأیید» یا «رد»ِ شمایند (سرور: sp-core.js:expertThreads، همان یک کوئریِ فهرست) */
@@ -344,7 +362,7 @@
     /* «👤 پروفایل تأمین‌کننده» (sup-profile.js) — فقط وقتی کلیدِ دفتر تأمین‌کنندگان در پنل پشتیبانی روشن است */
     if (S.crReg === undefined && TP.supProfile) { S.crReg = null; TP.supProfile.enabled().then((v) => { S.crReg = v; if (v) render(); }); }
     return `<div class="sp-conv"><div class="sp-head sp-head2 ${phoneMode ? "" : "sp-sticky"}">${av}<div class="hd"><h3>${esc(th.supplier)}${S.crReg ? ` ${TP.supProfile.btn(th.supplier)}` : ""}${propChip("sp-badge prop sp-pjump")}</h3>
-        <span class="sp-muted">📞 <span dir="ltr">${esc(th.phone || "—")}</span>${th.phone_label ? ` (${esc(th.phone_label)})` : ""} · درخواست <b>${esc(th.request_id)}</b></span></div>${back}</div>
+        <span class="sp-muted">📞 <span dir="ltr">${esc(th.phone || "—")}</span>${th.phone_label ? ` (${esc(th.phone_label)})` : ""} · درخواست <bdi dir="ltr">${esc(th.request_id)}</bdi> · <span data-visit>‌${visitLabel(th)}</span></span></div>${back}</div>
       <div class="sp-kpis">${TP.ui.stat({ label: "اقلام", value: fa(S.d.lines.length), icon: "box", sub: `${fa(priced)} با قیمت` })}
         ${TP.ui.stat({ label: "منتظر تصمیم", value: fa(waitingCount()), icon: "flag", tone: waitingCount() ? "warn" : "ok" })}
         ${TP.ui.stat({ label: "جمع پیشنهادها", value: sum ? short(sum)[0] : "—", icon: "file", tone: "sum", sub: sum ? short(sum)[1] : "", attrs: sum ? `title="${money(sum)} ریال"` : "" })}</div>
@@ -542,7 +560,7 @@
            «⏱ n»ِ پیشنهادهای معطل (W3) — کلیکش به اولین پیشنهاد می‌رود */
         start: propChip("ph-glass ph-pchip").trim(),
         title: `${humanOf() ? "✋ " : ""}${th.supplier}`, initial: String(th.supplier || "").replace(/^(تأمین‌کنندهٔ|شرکت|فروشگاه)\s+/, "").trim()[0] || "؟",
-        whoAttrs: "data-items", whoTitle: `${th.supplier} · 📞 ${th.phone || ""} · درخواست ${th.request_id}`,
+        whoAttrs: "data-items", whoTitle: `${th.supplier} · 📞 \u2066${th.phone || ""}\u2069 · درخواست ${th.request_id} · ${visitLabel(th)}`,
         acts: `${humanOf() ? `<button class="ph-glass ph-circ" type="button" data-handback aria-label="برگرداندن به کارشناس هوشمند" title="✋ اضطراری دستِ شماست — برگرداندن به کارشناس هوشمند">🤖</button>` : ""}${framed ? "" : `<button class="ph-glass ph-circ" type="button" data-help="corr.main" aria-label="راهنما" title="راهنما">${TP.ui.ICON.help}</button>`}<button class="ph-glass ph-circ" data-clear-chat aria-label="پاک کردن گفت‌وگو" title="پاک کردن گفت‌وگو — فقط از صفحهٔ شما">${I.erase}</button>
           <button class="ph-glass ph-circ" data-items aria-label="اقلام و تصمیم‌ها${waiting ? ` — ${fa(waiting)} بسته منتظر تصمیم` : ""}" title="اقلام و تصمیم‌ها">${I.box}${waiting ? `<b class="ph-dot">${fa(waiting)}</b>` : ""}</button>`,
       },
@@ -720,6 +738,18 @@
     const sq = $("[data-sq]"); if (sq) sq.oninput = () => { S.sq = sq.value; const b = $("[data-sups]"); if (b) { b.innerHTML = supList(); bind(); } };
     $$("[data-aid]").forEach((b) => { b.onclick = () => { S.aid = +b.dataset.aid; S.view = "sup"; S.sq = ""; ss.set("sp.aid", String(S.aid)); render(); }; });
     $$("[data-th]").forEach((b) => { b.onclick = () => openThread(+b.dataset.th); });
+    $$("[data-hide-thread]").forEach(b=>b.onclick=()=>{
+      const id = Number(b.dataset.hideThread), found = findThread(id);
+      if (!found) return;
+      dlg("حذف از مکاتبات",`<p>«${esc(found.t.supplier)}» از فهرست مکاتبات درخواست <bdi dir="ltr">${esc(found.g.request_id)}</bdi> حذف شود؟</p>
+        <p>سوابق و استعلام‌ها حفظ می‌شوند. با پیام یا استعلام تازه، گفت‌وگو دوباره نمایش داده می‌شود.</p><div data-err class="sp-err"></div>`,[
+        {label:"حذف از فهرست",cls:"danger",fn:async()=>{
+          await api(`/sp/x/thread/${id}/hide`,{body:{}});
+          delete S.drafts[id];
+          if (S.th===id) { S.pane=null; await shut(); }
+          else await refreshLists();
+        }},{label:"انصراف"}]);
+    });
     $$("[data-remind]").forEach((b) => { b.onclick = () => remindSupplier(+b.dataset.remind); });
     /* «🚨 باز کردنِ اضطراری»: کادرِ «فقط دیدن»ِ 🤖 خودکار و نوارِ وضعیتِ «⏱ با مهلت / ⏸ بی‌مهلت» (W3) */
     $$("[data-takeover]").forEach((b) => { b.onclick = takeoverDialog; });
@@ -1139,7 +1169,7 @@
   function remindSupplier(id) {
     const supplier = S.reqs.flatMap((group) => group.threads).find((thread) => thread.id === id);
     if (!supplier) return;
-    dlg("یادآوری پیامکی", `<p>لینک و رمز تازه برای <b>${esc(supplier.supplier)}</b> به شمارهٔ ${esc(supplier.phone)} پیامک شود؟</p><div class="sp-err" data-err></div>`, [
+    dlg("یادآوری پیامکی", `<p>لینک و رمز تازه برای <b>${esc(supplier.supplier)}</b> به شمارهٔ <bdi dir="ltr">${esc(supplier.phone)}</bdi> پیامک شود؟</p><div class="sp-err" data-err></div>`, [
       { label: "ارسال پیامک", cls: "primary", fn: async () => {
         const result = await api(`/sp/x/thread/${id}/remind`, { body: {} });
         say(result.note || "پیامک یادآوری به درگاه ارسال شد.");
@@ -1183,7 +1213,9 @@
     S.busy = true;
     try {
       if (S.th && S.d) {
-        const r = await api(`/sp/poll?t=${S.th}&since=${S.lastMsg}`);
+        const tid = S.th;
+        const r = await api(`/sp/poll?t=${tid}&since=${S.lastMsg}`);
+        if (S.th !== tid || !S.d) return;
         addMsgs(r.msgs);
         const typing = document.activeElement && /INPUT|TEXTAREA/.test(document.activeElement.tagName);
         /* «👁 با تأیید»: پیشنهادِ تازه یا کنار رفته هم گفت‌وگو را دوباره می‌خواند */
@@ -1201,8 +1233,7 @@
     } catch (e) {
       if (e.status === 401 && !inTg) { clearInterval(timer); TP.session.clear(); renderLogin("نشست شما تمام شده است؛ دوباره وارد شوید."); }
       else if (e.status === 423 && S.th) await shut(e.message);
-    }
-    S.busy = false;
+    } finally { S.busy = false; }
   }
 
   boot();

@@ -54,7 +54,7 @@
 
 ## جدول‌هایی که این جریان می‌نویسد
 
-alarms، alerts، assignments، commission_notes، commission_results، counters، decisions، events، fm_choice، item_models، items، letters، outbox، proformas، quotes، req_hist، requests، settings، smart_jobs، smart_searches، sms_outbox، sp_sms، sp_tg، tender_bids، tender_invites، tender_jobs، tender_sessions، tenders، tg_flows، tg_nav، tg_uploads
+alarms، alerts، assignments، commission_notes، commission_results، counters، decisions، events، fm_choice، item_models، items، letters، outbox، proformas، quotes، req_hist، requests، settings، smart_jobs، smart_searches، sms_outbox، sp_sms، sp_tg، sp_threads، tender_bids، tender_invites، tender_jobs، tender_sessions، tenders، tg_flows، tg_nav، tg_uploads
 
 ## همهٔ تست‌های این جریان (31)
 

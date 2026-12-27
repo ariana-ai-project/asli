@@ -1523,3 +1523,49 @@ test("ارسال دستی، رمز ثابت جدا برای هر شرکت و و�
     assert.equal((await call("/sp/login",{body:second})).status,200);
   } finally {delete env.SUPPLIER_PIN_SECRET; delete env.TEXTBEE_API_KEY; delete env.TEXTBEE_API_BASE;}
 });
+
+test("استعلام چندقلمی، باز شدن لینک، ورود، الزام فایل و حذف از فهرست", { skip: SKIP }, async () => {
+  const prev = DB.raw.prepare("SELECT terms_json FROM items WHERE id=12").get();
+  const set = DB.raw.prepare("UPDATE items SET terms_json=? WHERE id=12");
+  const {cleanLimits} = await import("../../../worker/terms-locks.js");
+  const terms = cleanLimits({offpf:{on:true,fileOnly:true}});
+  assert.equal(terms.offpf.lock,true);
+  set.run(JSON.stringify(terms));
+  try {
+    const q = await call("/sp/x/send",{headers:EX,body:{assignment_id:1,item_ids:[12,13],supplier_name:"شرکت چندقلمی",phone:"09120000731",label:"فروش",text:"استعلام دو قلم",manual_sms:true}});
+    assert.equal(q.status,200,JSON.stringify(q.data));
+    const {thread_id:id,sms} = q.data, k = keyOf(sms.text);
+    assert.ok(sms.text.includes("&t="+id));
+    assert.match(sms.text,/پیش‌فاکتور/);
+    const row = async () => (await call("/sp/x/threads",{headers:EX})).data.requests.flatMap(g=>g.threads).find(t=>t.id===id);
+    await call("/sp/open",{body:{k:"wrong",thread_id:id}});
+    assert.equal((await row()).link_opened_at,null);
+    await call("/sp/open",{body:{k,thread_id:id}});
+    assert.ok((await row()).link_opened_at);
+    assert.equal((await row()).panel_seen_at,null);
+    const H = {"X-SP-Session":(await call("/sp/login",{body:{k,password:passOf(sms.text)}})).data.session};
+    const path = `/sp/thread/${id}`;
+    const lines = (await call(path,{headers:H})).data.lines;
+    assert.deepEqual(lines.map(l=>l.item_id).sort(),[12,13]);
+    assert.ok((await row()).panel_seen_at);
+    const line = lines.find(l=>l.item_id===12).id;
+    await call(`/sp/line/${line}`,{method:"PUT",headers:H,body:{qty:50,price:2900}});
+    await call(path+"/terms",{headers:H,body:{dtime:"5",pay:"نقدی",invoice:"رسمی",vat:"دارد",valid_days:7}});
+    assert.equal((await call(`/sp/line/${line}/ready`,{headers:H,body:{on:true}})).status,200);
+    const no = await call(path+"/submit",{headers:H,body:{line_ids:[line]}});
+    assert.equal(no.status,422);
+    assert.match(no.data.error,/الزامی/);
+    const pdf = await readFile(new URL("./fixtures/supplier-upload.pdf",import.meta.url));
+    const sub = await call(path+`/submit-pf?ids=${line}&filename=required.pdf`,{headers:{...H,"Content-Type":"application/pdf"},raw:pdf});
+    assert.equal(sub.status,200,JSON.stringify(sub.data));
+    const full = (await call(path,{headers:EX})).data;
+    assert.equal(full.bundles.find(b=>b.id===sub.data.bundle_id).pf.name,"required.pdf");
+    const hide = `/sp/x/thread/${id}/hide`;
+    assert.ok((await call(hide,{headers:H,body:{}})).status>=400);
+    assert.equal((await call(hide,{headers:EX,body:{}})).status,200);
+    assert.equal(await row(),undefined);
+    assert.equal((await call(path,{headers:H})).data.lines.length,2);
+    await call(path+"/msg",{headers:H,body:{text:"پیام تازه"}});
+    assert.ok(await row());
+  } finally {set.run(prev.terms_json);}
+});

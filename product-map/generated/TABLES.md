@@ -57,6 +57,7 @@
 | legal_auth_guard | legal.app | — |
 | legal_calls | legal.app | — |
 | legal_chats | legal.app | — |
+| legal_delete_queue | legal.app | — |
 | legal_files | legal.app | — |
 | legal_sessions | infra.access، legal.app | — |
 | legal_text_files | legal.app | — |
@@ -96,13 +97,13 @@
 | sp_links | bot.sp، corr.main، sup.panel | — |
 | sp_msgs | expert.finalcall، infra.core، sup.panel، support.cm | bot.sp، corr.main، engine.ai، support.ai، support.app، support.chat، support.fb |
 | sp_passes | corr.main، login.supplier، sup.panel | — |
-| sp_phones | corr.main، engine.ai، login.supplier، sup.panel، support.ai، support.fb | bot.sp، engine.tender، expert.finalcall، expert.picks، support.cm، support.sup، support.use |
+| sp_phones | corr.main، engine.ai، login.supplier، sup.panel، support.ai، support.fb | bot.sp، engine.tender، expert.finalcall، expert.picks، login.tender، support.cm، support.sup، support.use، tender.page |
 | sp_phones_x | sup.panel | — |
 | sp_sessions | corr.main، login.supplier، sup.panel | — |
 | sp_sms | corr.main، expert.finalcall، infra.core، login.supplier، notify.sms، sup.panel | engine.ai، support.ai، support.fb، support.use |
 | sp_suppliers | sup.panel | bot.sp، corr.main، engine.ai، engine.strategy، engine.tender، expert.detail، expert.finalcall، expert.picks، expert.terms، login.supplier، support.ai، support.app، support.chat، support.cm، support.cr، support.exp، support.fb، support.sup، support.td، support.use |
 | sp_tg | bot.sp، corr.main، infra.core، login.supplier، login.tender، sup.panel، tender.page | engine.ai، engine.tender، infra.auth |
-| sp_threads | corr.main، expert.finalcall، infra.core، sup.panel، support.cm | bot.sp، bot.team، engine.ai، engine.strategy، expert.ai، expert.detail، expert.picks، expert.terms، login.supplier، manager.desk، support.ai، support.app، support.chat، support.exp، support.fb، support.req، support.rules، support.use |
+| sp_threads | corr.main، expert.finalcall، infra.core، login.tender، sup.panel، support.cm، tender.page | bot.sp، bot.team، engine.ai، engine.strategy، expert.ai، expert.detail، expert.picks، expert.terms، login.supplier، manager.desk، support.ai، support.app، support.chat، support.exp، support.fb، support.req، support.rules، support.use |
 | sreg | support.cr | engine.strategy، expert.picks، expert.smart، support.sup |
 | sreg_alias | support.cr | support.sup |
 | sreg_edges | support.cr | engine.strategy، expert.picks |

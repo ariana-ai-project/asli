@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useCallback } from 'react';
+import { type CSSProperties, useState, useEffect, useRef, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   Menu,
@@ -867,7 +867,7 @@ export default function Home() {
               const lone = FEATURES.length % 2 === 1 && idx === FEATURES.length - 1;
               return (
                 <Reveal key={feature.id} delay={idx * 120} className={lone ? 'md:col-span-2 md:w-1/2 md:mx-auto lg:col-span-1 lg:w-auto lg:mx-0' : ''}>
-                  <div className="corner-frame h-full" style={{ ['--cf-color' as any]: 'rgba(94,211,255,0.4)' }}>
+                  <div className="corner-frame h-full" style={{ '--cf-color': 'rgba(94,211,255,0.4)' } as CSSProperties}>
                     <button
                       onClick={() => navigateWithTransition(feature.href)}
                       className="group relative flex flex-col h-full w-full text-right rounded-3xl overflow-hidden glass-panel-light shadow-xl transition-all duration-300 hover:-translate-y-1.5 hover:shadow-2xl"
@@ -990,7 +990,7 @@ export default function Home() {
       <section id="contact" className="relative py-24">
         <div className="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
           <Reveal>
-            <div className="corner-frame" style={{ ['--cf-color' as any]: 'rgba(125,211,252,0.5)' }}>
+            <div className="corner-frame" style={{ '--cf-color': 'rgba(125,211,252,0.5)' } as CSSProperties}>
               <div className="glass-panel rounded-3xl p-10 md:p-14 shadow-2xl relative overflow-hidden">
                 <div className="relative z-10">
                   <div className="w-16 h-16 mx-auto bg-white/10 rounded-2xl flex items-center justify-center mb-6 border border-white/20">

@@ -42,8 +42,8 @@ const GOLDEN = {
   maxItems: 75,
   parties: 30,
   closedOnly: 410,          // «بسته شده» — جدا از «متوقف شده» (IMP-05)
-  expertConflictAuto: 13,
-  expertConflictDecision: 1,
+  fileExpertConflictAuto: 13,
+  fileExpertConflictDecision: 1,
 };
 
 let cached = null;
@@ -86,11 +86,11 @@ test("تفکیک غیرفعال‌ها با closedRequests جمع می‌خور�
   assert.equal(stats.openRequests + stats.closedRequests, GOLDEN.requests);
 });
 
-test("IMP-04 — دو کارشناس متفاوت یعنی تعارضِ نیازمند تصمیم", { skip: !HAVE_FIXTURE }, async () => {
-  const out = await parsed();
-  const conflicted = out.requests.filter((r) => r.expertConflict);
-  assert.equal(conflicted.length, GOLDEN.expertConflictDecision);
-  assert.ok(conflicted[0].experts.length > 1, "درخواست متعارض باید بیش از یک کارشناس داشته باشد");
+test("IMP-04 — شمارش برای ارجاع فقط روی اقلام غیربسته انجام می‌شود", { skip: !HAVE_FIXTURE }, async () => {
+  const { requests, stats } = await parsed();
+  assert.equal(stats.expertConflictAuto, 2);
+  assert.equal(stats.expertConflictDecision, 0);
+  assert.equal(requests.filter(r => r.expertConflict).length, stats.expertConflictDecision);
 });
 
 test("IMP-07 — تعارض طرف مقابل شمرده می‌شود و بی‌صدا رد نمی‌شود", { skip: !HAVE_FIXTURE }, async () => {
@@ -158,4 +158,15 @@ test("اکسل بدون ستون‌های لازم با کد BAD_HEADER رد م�
   const bytes = s.XLSX.write(wb, { type: "array", bookType: "xlsx" });
   const f = { name: "bad.xlsx", size: bytes.byteLength, async arrayBuffer() { return bytes; } };
   await assert.rejects(() => s.TP.importExcel(f), (e) => e.code === "BAD_HEADER");
+});
+
+test("مقدار فارسی، عربی و اعشاری در فایل اکسل",async()=>{
+  const {TP,XLSX:x}=loadTP(), book=x.utils.book_new();
+  const data=[["شماره درخواست","تاریخ درخواست","طرف مقابل","عنوان قلم خریدنی","مقدار","واحد","وضعیت"],
+    ...["۱۲۳","١٢","۱٬۲۵۰","12.5","۳٫۵",345].map((v,i)=>[String(100+i),"1405/02/03","نمونه","آهن",v,"عدد","ثبت شده"])];
+  x.utils.book_append_sheet(book,x.utils.aoa_to_sheet(data),"اقلام");
+  const file=x.write(book,{type:"array",bookType:"xlsx"});
+  const p=await TP.importExcel({name:"sample.xlsx",arrayBuffer:async()=>file});
+  assert.equal(p.stats.badQty,0);
+  assert.deepEqual(Array.from(TP.importPayload(p).open,r=>r.items[0].qty),[123,12,1250,12.5,3.5,345]);
 });

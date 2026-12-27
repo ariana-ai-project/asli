@@ -765,3 +765,21 @@ details.doc-st p { margin: 4px 0 6px; font-size: .88rem; line-height: 1.85; colo
 .hx-compose > label { flex:1 1 280px; }
 .hx-compose textarea { width:100%; }
 .hx-compose [data-field] { max-width:12em; width:100%; background:#fff3ce; color:#302500; border-color:#c09438; }
+
+/* اقلام درخواست و انتخاب مستقل برای هر گیرنده */
+.rq-list {display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
+.rq-item {border:1px solid var(--tp-line);border-radius:14px;min-width:0}
+.rq-item.expanded {border-color:var(--tp-line-2)}
+.rq-switch {display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;width:100%;padding:12px 14px;font:inherit;color:var(--tp-fg);text-align:start;border:0;border-radius:13px;background:rgba(120,165,255,.06);cursor:pointer}
+.rq-switch:hover,.rq-switch[aria-expanded=true] {background:rgba(120,165,255,.16)}
+.rq-switch b {flex:1 1 12em;overflow-wrap:anywhere}
+.rq-arrow {font-size:1.2em}
+.rq-status {color:var(--tp-muted);font-size:.85em;margin-inline-start:auto}
+.rq-item.expanded > div {padding:clamp(6px,1vw,14px)}
+.rq-pick {min-width:0;margin:6px 0;padding:8px 12px;border:1px solid var(--tp-line-2);border-radius:12px;white-space:normal;text-align:start}
+.hx-compose > .rq-pick {flex:1 1 260px}
+.rq-pick legend {font-weight:700;padding-inline:5px}
+.rq-pick label {display:flex;gap:8px;align-items:center;cursor:pointer;padding:7px 0;overflow-wrap:anywhere}
+.rq-pick input[type=checkbox] {width:18px;height:18px;flex-shrink:0;margin:0}
+.rq-pick small {color:var(--tp-muted)}
+.rq-pick label + label {border-top:1px solid var(--tp-line)}

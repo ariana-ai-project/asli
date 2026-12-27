@@ -88,6 +88,8 @@ CREATE INDEX IF NOT EXISTS ix_sppass_phone ON sp_passes(phone_id, created_at);
    — پیام‌ها در دیتابیس می‌مانند و فقط از صفحهٔ همان طرف می‌روند — و شرایطِ فاکتورِ اعلامیِ تأمین‌کننده (و عکسش
    روی هر بسته در لحظهٔ ارسال). */
 export const SP_COLUMNS = [["sp_lines", "no", "INTEGER"], ["sp_bundles", "accept_json", "TEXT"], ["sp_links", "payload", "TEXT"],
+  ["sp_threads", "link_opened_at", "INTEGER"], ["sp_threads", "panel_seen_at", "INTEGER"],
+  ["sp_threads", "hidden_by", "INTEGER"], ["sp_threads", "hidden_msg", "INTEGER"],
   ["sp_threads", "e_clear", "INTEGER"], ["sp_threads", "s_clear", "INTEGER"], ["sp_threads", "terms_json", "TEXT"], ["sp_bundles", "terms_json", "TEXT"],
   /* (دور چهارم) پیامکِ واقعی: از کدام راه رفت (نامِ درگاه — textbee | ippanel — یا sim | hold)، وضعیت، شناسهٔ درگاه و خطا (sp-sms.js) */
   ["sp_sms", "via", "TEXT"], ["sp_sms", "status", "TEXT"], ["sp_sms", "ref", "TEXT"], ["sp_sms", "error", "TEXT"],
@@ -206,7 +208,7 @@ export async function passHash(pass, salt = randHex(8)) { return `${salt}:${awai
 async function passOk(stored, pass) { const salt = String(stored || "").split(":")[0]; return !!salt && (await passHash(pass, salt)) === stored; }
 
 export const siteOrigin = (env, fallback) => T(env && env.SITE_ORIGIN) || fallback || "https://arianaai.website";
-export const panelLink = (env, k) => `${siteOrigin(env)}${PANEL_PATH}#k=${k}`;
+export const panelLink = (env, k, threadId) => `${siteOrigin(env)}${PANEL_PATH}#k=${k}${threadId ? "&t=" + threadId : ""}`;
 export const corrLink = (env) => `${siteOrigin(env)}${CORR_PATH}`;
 export const botLink = (user, param) => (user ? `https://t.me/${user}${param ? `?start=${param}` : ""}` : null);
 
@@ -395,8 +397,8 @@ async function newPassword(env, phoneId) {
 }
 
 /** متن پیامک — همان که به‌جای پیامک (فعلاً خاموش) در گفت‌وگوی کارشناس نشان داده می‌شود */
-function smsBody(env, { intro, k, bot, pass }) {
-  return [T(intro), "", `🔗 پنل تأمین‌کننده: ${panelLink(env, k)}`, bot ? `📲 یا در تلگرام: ${botLink(bot, "s" + k)}` : null, `🔑 رمز ورود: ${pass}`]
+function smsBody(env, { intro, k, bot, pass, threadId }) {
+  return [T(intro), "", `🔗 پنل تأمین‌کننده: ${panelLink(env, k, threadId)}`, bot ? `📲 یا در تلگرام: ${botLink(bot, "s" + k)}` : null, `🔑 رمز ورود: ${pass}`]
     .filter((x) => x != null).join("\n");
 }
 const maskPass = (text, pass) => String(text).split(pass).join("••••••");
@@ -405,11 +407,11 @@ const maskPass = (text, pass) => String(text).split(pass).join("•••••�
  * پیامک کالا و جزئیات را نمی‌گوید، فقط «شرکت … درخواست خرید دارد» (درخواست مالک، ۸ آبان ۱۴۰۵)؛ متنِ فراخوان در گفت‌وگوی پنل است.
  * stmts رمز را می‌نویسند (با همان batchِ ثبتِ پیامک)؛ masked همان متن بی رمز برای sp_sms؛ pattern الگوی invite (worker/sms-patterns.js).
  */
-export async function smsWithLogin(env, phone) {
+export async function smsWithLogin(env, phone, threadId) {
   const { pass, stmts } = await newPassword(env, phone.id);
   const bot = await spBotUser(env);
-  const text = smsBody(env, { intro: buyIntro(env), k: phone.k, bot, pass });
-  return { text, masked: maskPass(text, pass), stmts, panel: panelLink(env, phone.k), bot: botLink(bot, "s" + phone.k),
+  const text = smsBody(env, { intro: buyIntro(env), k: phone.k, bot, pass, threadId });
+  return { text, masked: maskPass(text, pass), stmts, panel: panelLink(env, phone.k, threadId), bot: botLink(bot, "s" + phone.k),
     pattern: { key: "invite", params: { k: phone.k, code: pass } } };
 }
 
@@ -417,7 +419,7 @@ export async function reminderSms(env, th) {
   const phone = await env.DB.prepare("SELECT id,phone,label,k FROM sp_phones WHERE id=? AND supplier_id=?")
     .bind(th.phone_id, th.supplier_id).first();
   if (!phone) throw new HttpError("برای این استعلام شمارهٔ پیامک ثبت نشده است.", 422);
-  const sms = await smsWithLogin(env, phone);
+  const sms = await smsWithLogin(env, phone, th.id);
   const t = now();
   // The conditional write prevents concurrent clicks from sending duplicate messages.
   const row = await env.DB.prepare(`INSERT INTO sp_sms (phone_id,thread_id,expert_id,kind,body,at)
@@ -639,14 +641,16 @@ export async function editContact(env, by, b) {
  */
 export async function spSend(env, ex, b) {
   if (b.demo) throw new HttpError(DEMO_GONE, 410);
+  if (b.manual_sms && T(b.text).length > 3000) throw new HttpError("متن پیام حداکثر ۳۰۰۰ نویسه باشد.",422);
   const aid = int(b.assignment_id);
   const asg = aid ? await env.DB.prepare("SELECT a.id, a.request_id, a.expert_id, a.dispatched_at, r.party FROM assignments a JOIN requests r ON r.id=a.request_id WHERE a.id=?").bind(aid).first() : null;
   if (!asg || asg.expert_id !== ex.id) throw new HttpError("این درخواست متعلق به شما نیست.", 403);
-  const want = [...new Set((Array.isArray(b.item_ids) ? b.item_ids : []).map(int).filter(Boolean))].slice(0, 40);
+  const want = [...new Set((Array.isArray(b.item_ids) ? b.item_ids : []).map(int).filter(Boolean))];
+  if (want.length > 40) throw new HttpError("در هر ارسال حداکثر ۴۰ قلم انتخاب کنید.",422);
   if (!want.length) throw new HttpError("دست‌کم یک قلم را انتخاب کنید.");
   const its = ((await env.DB.prepare(`SELECT id, title, qty, unit, spec, code, norm_json, terms_json, state FROM items WHERE assignment_id=? AND id IN (${want.map(() => "?").join(",")}) ORDER BY line_no`)
     .bind(aid, ...want).all()).results || []).filter((i) => i.state === "open");
-  if (!its.length) throw new HttpError("این اقلام دیگر باز نیستند.", 409);
+  if (its.length !== want.length) throw new HttpError("همهٔ اقلام انتخابی باید باز و متعلق به این ارجاع باشند.", 409);
 
   let sup = int(b.supplier_id) ? await env.DB.prepare("SELECT * FROM sp_suppliers WHERE id=?").bind(int(b.supplier_id)).first() : null;
   /* شناسهٔ ردیفِ قدیمیِ «تأمین‌کنندهٔ فرضی» (از صفحه‌ای که هنوز تازه نشده) هم همان ۴۱۰ است */
@@ -704,10 +708,10 @@ export async function spSend(env, ex, b) {
   const { pass, stmts: passStmts } = await newPassword(env, ph.id);
   const silent = !!b.silent && oldRows.length > 0 && !fresh.length;
   stmts.push(...passStmts, silent ? env.DB.prepare("UPDATE sp_threads SET last_at=? WHERE id=?").bind(t, th.id)
-    : env.DB.prepare("UPDATE sp_threads SET phone_id=?, last_at=?, rev=rev+1 WHERE id=?").bind(ph.id, t, th.id));
+    : env.DB.prepare("UPDATE sp_threads SET phone_id=?, last_at=?, link_opened_at=NULL, panel_seen_at=NULL, hidden_by=NULL, rev=rev+1 WHERE id=?").bind(ph.id, t, th.id));
 
   const text = T(b.text).slice(0, 3000);
-  const evLines = (fresh.length ? fresh : targets).map((x) => {
+  const evLines = (b.manual_sms ? targets : fresh.length ? fresh : targets).map((x) => {
     const key = modelKey(x.item.id, x.model_id), o = oldById.get(key), p = pack[fresh.indexOf(x)];
     const lim = limitsTxt(limitsOf(x.item)) || null;
     if (p) return { no: nos.get(key), model_id: x.model_id, model_no: x.model_no, title: p.title, head: p.head, qty: p.qty, unit: p.unit, layers: p.layers, extra: [], lim };
@@ -718,7 +722,8 @@ export async function spSend(env, ex, b) {
   const freshHead = modelFresh.length
     ? `📦 این بسته ${faN(fresh.length)} خط و ${faN(modelFresh.length)} مدل از ${faN(new Set(modelFresh.map((x) => x.item.id)).size)} قلم دارد؛ برای هر مدل جداگانه «دارم/ندارم»، قیمت و شرایط بفرستید:`
     : `📦 استعلام ${faN(fresh.length)} قلم:`;
-  const evBody = `${fresh.length ? freshHead : "🔁 یادآوری استعلام:"}\n${evLines.map((l) => itemBlock(l, false)).join("\n")}`;
+  const invitationHead = b.manual_sms ? `📦 استعلام ${faN(its.length)} قلم:` : fresh.length ? freshHead : "🔁 یادآوری استعلام:";
+  const evBody = `${invitationHead}\n${evLines.map((l) => itemBlock(l, false)).join("\n")}`;
   const msgs = [];
   const mark = b.ai ? { ai: true } : null;
   if (!silent) {
@@ -730,7 +735,7 @@ export async function spSend(env, ex, b) {
   for (const [who, kind, body, meta] of msgs) stmts.push(msgStmt(env, th.id, who, kind, body, meta, t));
   const bot = await spBotUser(env);
   /* پیامک کالا را نمی‌گوید، فقط «شرکت … درخواست خرید دارد» و لینک و رمز (درخواست مالک، ۸ آبان ۱۴۰۵)؛ متنِ کارشناس اولین پیامِ گفت‌وگوست */
-  const smsTxt = smsBody(env, { intro: b.manual_sms ? text : buyIntro(env), k: ph.k, bot, pass });
+  const smsTxt = smsBody(env, { intro: b.manual_sms ? text + (its.some(i=>limitsOf(i)?.offpf?.lock) ? "\nارسال پیش‌فاکتور برای اقلام مشخص‌شده الزامی است." : "") : buyIntro(env), k: ph.k, bot, pass, threadId: th.id });
   const smsAt = stmts.length;
   stmts.push(env.DB.prepare("INSERT INTO sp_sms (phone_id,thread_id,expert_id,kind,body,at) VALUES (?,?,?,'rfq',?,?)").bind(ph.id, th.id, ex.id, maskPass(smsTxt, pass), t));
   const res = await env.DB.batch(stmts);
@@ -742,7 +747,7 @@ export async function spSend(env, ex, b) {
     supplier: { id: sup.id, name: sup.name }, phone: { id: ph.id, phone: ph.phone, label: ph.label, k: ph.k },
     /* pattern رمز را دارد: فقط برای فرستادن (sp-sms.js)، هرگز در پاسخِ پنل */
     sms: { id: res[smsAt].meta.last_row_id, to: ph.phone, label: ph.label, text: smsTxt, pattern: b.manual_sms ? null : { key: "invite", params: { k: ph.k, code: pass } } },
-    links: { panel: panelLink(env, ph.k), bot: botLink(bot, "s" + ph.k) }, msgs: out,
+    links: { panel: panelLink(env, ph.k, th.id), bot: botLink(bot, "s" + ph.k) }, msgs: out,
   };
 }
 
@@ -948,17 +953,26 @@ export async function supplierThreads(env, sup) {
  * میزِ مکاتبات کارشناس: درخواست‌های باز (و هر درخواستی که گفت‌وگو دارد)، و زیر هر کدام تأمین‌کنندگانش
  * با شمار پیام‌های نخوانده و بسته‌های منتظر تصمیم. گفت‌وگوی قدیمیِ «تأمین‌کنندهٔ فرضی» (demo=1) نه در فهرست است، نه در شمارها.
  */
+// حذف از فهرست شخصی تا پیام بعدی. سوابق، اقلام و دید سایر نقش‌ها حفظ می‌شوند.
+const VISIBLE_THREAD = "(t.hidden_by IS NULL OR t.hidden_by<>a.expert_id OR EXISTS (SELECT 1 FROM sp_msgs newmsg WHERE newmsg.thread_id=t.id AND newmsg.id>t.hidden_msg))";
+
+export async function hideThread(env, th, expertId) {
+  await env.DB.prepare(`UPDATE sp_threads SET hidden_by=?,hidden_msg=(SELECT COALESCE(MAX(id),0) FROM sp_msgs WHERE thread_id=?)
+    WHERE id=? AND EXISTS (SELECT 1 FROM assignments WHERE id=sp_threads.assignment_id AND expert_id=?)`)
+    .bind(expertId,th.id,th.id,expertId).run();
+  return {ok:true};
+}
 export async function expertThreads(env, ex) {
   /* گفت‌وگوهای کارشناس هوشمند: «locked» (بسته)، «ask» (پرسش از کارشناس — باز تا پاسخ) یا «open» (کارشناس «دستی» است) */
   const [th, asg, air, mode] = await Promise.all([
-    env.DB.prepare(`SELECT t.id, t.assignment_id, t.request_id, t.supplier_id, s.name AS supplier, p.phone, p.label AS phone_label, t.last_at, r.party,
+    env.DB.prepare(`SELECT t.id, t.assignment_id, t.request_id, t.supplier_id, s.name AS supplier, p.phone, p.label AS phone_label, t.last_at, r.party, t.link_opened_at, t.panel_seen_at,
         (SELECT COUNT(*) FROM sp_msgs m WHERE m.thread_id=t.id AND m.who='s' AND m.id>t.e_seen) AS unread,
         (SELECT COUNT(*) FROM sp_bundles b WHERE b.thread_id=t.id AND b.state IN ('pending','proforma')) AS waiting,
         (SELECT COUNT(*) FROM sp_lines l WHERE l.thread_id=t.id) AS lines,
         (SELECT m.who||'|'||m.kind||'|'||substr(replace(replace(m.body,char(10),' '),char(13),' '),1,120) FROM sp_msgs m WHERE m.thread_id=t.id ORDER BY m.id DESC LIMIT 1) AS last_msg
       FROM sp_threads t JOIN assignments a ON a.id=t.assignment_id AND (t.request_id IS NULL OR a.request_id=t.request_id) JOIN requests r ON r.id=a.request_id
       JOIN sp_suppliers s ON s.id=t.supplier_id AND s.demo=0 LEFT JOIN sp_phones p ON p.id=t.phone_id
-      WHERE a.expert_id=? ORDER BY t.last_at DESC LIMIT 300`).bind(ex.id).all(),
+      WHERE a.expert_id=? AND ${VISIBLE_THREAD} ORDER BY t.last_at DESC LIMIT 300`).bind(ex.id).all(),
     env.DB.prepare(`SELECT a.id, a.request_id, r.party, a.dispatched_at,
         (SELECT COUNT(*) FROM items i WHERE i.assignment_id=a.id AND i.state='open') AS open_items
       FROM assignments a JOIN requests r ON r.id=a.request_id
@@ -988,7 +1002,7 @@ export async function expertThreads(env, ex) {
     const A = aiOf(t.id);
     /* گفت‌وگوی بسته: نخوانده و منتظرِ تصمیمش به حسابِ کارشناس نمی‌آید */
     const shut = A.ai === "locked";
-    g.threads.push({ id: t.id, supplier_id: t.supplier_id, supplier: t.supplier, phone: t.phone, phone_label: t.phone_label, unread: shut ? 0 : t.unread,
+    g.threads.push({ id: t.id, link_opened_at: t.link_opened_at, panel_seen_at: t.panel_seen_at, supplier_id: t.supplier_id, supplier: t.supplier, phone: t.phone, phone_label: t.phone_label, unread: shut ? 0 : t.unread,
       waiting: shut ? 0 : t.waiting, lines: t.lines, last_at: t.last_at, ai: A.ai, ask: A.ask, props: A.props || 0,
       /* پیش‌نمایشِ آخرین پیام برای فهرستِ تلگرام‌مانندِ مکاتبات («که|نوع|متن»)؛ گفت‌وگوی بسته پیش‌نمایش ندارد */
       last_msg: t.last_msg || null });
@@ -1016,13 +1030,13 @@ export async function expertInbox(env, ex, since) {
     env.DB.prepare("SELECT COALESCE(MAX(id),0) AS id FROM sp_msgs").first(),
     env.DB.prepare(`SELECT COUNT(*) AS n FROM sp_msgs m JOIN sp_threads t ON t.id=m.thread_id JOIN assignments a ON a.id=t.assignment_id
         JOIN sp_suppliers sup ON sup.id=t.supplier_id AND sup.demo=0
-      WHERE a.expert_id=? AND m.who='s' AND m.id>t.e_seen AND m.id>COALESCE(t.e_clear,0) AND ${AI_SHUT_SQL}`).bind(ex.id).first(),
+      WHERE a.expert_id=? AND ${VISIBLE_THREAD} AND m.who='s' AND m.id>t.e_seen AND m.id>COALESCE(t.e_clear,0) AND ${AI_SHUT_SQL}`).bind(ex.id).first(),
     s ? env.DB.prepare(`SELECT m.id, m.thread_id, m.kind, m.body, m.at, t.assignment_id, t.request_id, sup.name AS supplier
         FROM sp_msgs m JOIN sp_threads t ON t.id=m.thread_id JOIN assignments a ON a.id=t.assignment_id JOIN sp_suppliers sup ON sup.id=t.supplier_id AND sup.demo=0
-        WHERE a.expert_id=? AND m.who='s' AND m.id>? AND m.id>t.e_seen AND m.id>COALESCE(t.e_clear,0) AND ${AI_SHUT_SQL} ORDER BY m.id DESC LIMIT 6`).bind(ex.id, s).all() : null,
+        WHERE a.expert_id=? AND ${VISIBLE_THREAD} AND m.who='s' AND m.id>? AND m.id>t.e_seen AND m.id>COALESCE(t.e_clear,0) AND ${AI_SHUT_SQL} ORDER BY m.id DESC LIMIT 6`).bind(ex.id, s).all() : null,
     /* «پرسش از کارشناس»های بی‌پاسخ — نشانِ 🚨 کنارِ «مکاتبات» و اعلانِ گوشهٔ پنل */
     env.DB.prepare(`SELECT x.thread_id, x.ask_json, t.assignment_id, t.request_id, sup.name AS supplier FROM ai_threads x JOIN sp_threads t ON t.id=x.thread_id
-        JOIN assignments a ON a.id=t.assignment_id JOIN sp_suppliers sup ON sup.id=t.supplier_id AND sup.demo=0 WHERE a.expert_id=? AND ${AI_ASK_SQL} ORDER BY x.updated_at DESC LIMIT 20`)
+        JOIN assignments a ON a.id=t.assignment_id JOIN sp_suppliers sup ON sup.id=t.supplier_id AND sup.demo=0 WHERE a.expert_id=? AND ${VISIBLE_THREAD} AND ${AI_ASK_SQL} ORDER BY x.updated_at DESC LIMIT 20`)
       .bind(ex.id).all().catch(() => ({ results: [] })),
     env.DB.prepare("SELECT mode, rev FROM ai_agents WHERE expert_id=?").bind(ex.id).first().catch(() => null),
   ]);
@@ -1383,6 +1397,9 @@ export async function submitLines(env, sup, thId, lineIds, pf) {
   if (bad.length) throw new HttpError(`این اقلام کامل نیستند: ${bad.map((l) => `${codeTxt(l.no)}«${l.title}»`).join("، ")}`, 422);
   const lim0 = await limitsOfLines(env, lines);
   const active = lines.filter((l) => !l.unavailable);
+  // فایل اولیه الزامی است، حتی وقتی ساخت خودکار پیش‌فاکتور روشن است.
+  if (active.some(l=>lim0.get(l.item_id)?.offpf?.lock) && !pf?.skey)
+    throw new HttpError("ارسال فایل پیش‌فاکتور برای اقلام انتخابی الزامی است.",422,{offpf:"need"});
   if (!active.length && pf) throw new HttpError("عدم تأمین را بدون پیش‌فاکتور اعلام کنید.", 422);
   const pBad = active.map((l) => [l, pricesMissing(payModes(lim0.get(l.item_id)), pricesEff(l, payModes(lim0.get(l.item_id))))]).filter(([, m]) => m.length);
   if (pBad.length) throw new HttpError(`قیمت‌های لازم کامل نیست: ${pBad.map(([l, m]) => `${codeTxt(l.no)}«${l.title}»: ${m.map((k) => PRICE_FA[k]).join("، ")}`).join("؛ ")}`, 422);

@@ -9,7 +9,7 @@
 
 | قابلیت | عنوان | مسیر | تست |
 |---|---|---|---|
-| [corr.main](../features/corr.main.md) | مکاتبات با تأمین‌کنندگان | 17 | 24 |
+| [corr.main](../features/corr.main.md) | مکاتبات با تأمین‌کنندگان | 18 | 24 |
 | [notify.sms](../features/notify.sms.md) | پیامک | 5 | 3 |
 
 ## گام 2 — ورود با رمز پیامکی یا از بات
@@ -29,8 +29,8 @@
 
 | قابلیت | عنوان | مسیر | تست |
 |---|---|---|---|
-| [sup.panel](../features/sup.panel.md) | پاسخ به استعلام | 25 | 26 |
-| [expert.terms](../features/expert.terms.md) | 📋 شرایط خرید هر قلم | 1 | 4 |
+| [sup.panel](../features/sup.panel.md) | پاسخ به استعلام | 26 | 26 |
+| [expert.terms](../features/expert.terms.md) | 📋 شرایط خرید هر قلم | 1 | 5 |
 
 ## گام 4 — تصمیم کارشناس روی بسته‌ها
 
@@ -39,7 +39,7 @@
 
 | قابلیت | عنوان | مسیر | تست |
 |---|---|---|---|
-| [corr.main](../features/corr.main.md) | مکاتبات با تأمین‌کنندگان | 17 | 24 |
+| [corr.main](../features/corr.main.md) | مکاتبات با تأمین‌کنندگان | 18 | 24 |
 | [expert.quotes](../features/expert.quotes.md) | استعلامات | 10 | 12 |
 
 ## جدول‌هایی که این جریان می‌نویسد

@@ -17,7 +17,7 @@
 - `frontend/tamin-poshtibani/ph-props.js` — bundlesOf، talk، bundleEv، anchors، target، fail، T، finBody، replaceBody، acts
 - `frontend/tamin-poshtibani/phone-frame.svg`
 
-## مسیرهای سرور (17)
+## مسیرهای سرور (18)
 | مسیر | پاسخ‌گو | ماژول‌هایی که صدا می‌زند | در تست |
 |---|---|---|---|
 | `GET /sp/x/inbox` | w/sp-api.js › spRoute | w/sp-core.js#expertInbox | ✓ |
@@ -35,12 +35,13 @@
 | `POST /sp/x/send` | w/sp-api.js › spRoute | w/sp-core.js#maskPhone، w/sp-core.js#spSend، w/sp-push.js#pushMsgs، w/sp-sms.js#deliverSms، w/sp-sms.js#smsNote | ✓ |
 | `POST /sp/x/tglink` | w/sp-api.js › spRoute | w/sp-core.js#expertLink | ✓ |
 | `POST /sp/x/thread/{}/handback` | w/sp-api.js › spRoute | w/ai-takeover.js#handbackThread، w/sp-core.js#threadFor | ✓ |
+| `POST /sp/x/thread/{}/hide` | w/sp-api.js › spRoute | w/sp-core.js#hideThread، w/sp-core.js#threadFor | ✓ |
 | `POST /sp/x/thread/{}/remind` | w/sp-api.js › spRoute | w/sp-core.js#maskPhone، w/sp-core.js#reminderSms، w/sp-core.js#threadFor، w/sp-sms.js#deliverSms، w/sp-sms.js#smsNote | — |
 | `POST /sp/x/thread/{}/takeover` | w/sp-api.js › spRoute | w/ai-takeover.js#takeoverThread، w/sp-core.js#threadFor | ✓ |
 
 ## فراخوان در پنل‌ها (27)
 - correspond.js › act → `POST /sp/x/bundle/{}/ai`، `POST /sp/x/bundle/{}/accept`، `POST /sp/x/bundle/{}/decide` (صفحه: correspond.html)
-- correspond.js › bind → `POST /sp/x/bundle/{}/accept` (صفحه: correspond.html)
+- correspond.js › bind → `POST /sp/x/thread/{}/hide`، `POST /sp/x/bundle/{}/accept` (صفحه: correspond.html)
 - correspond.js › connectTg → `POST /sp/x/tglink` (صفحه: correspond.html)
 - correspond.js › decide → `POST /sp/x/bundle/{}/decide` (صفحه: correspond.html)
 - correspond.js › dueTick → `POST /sp/x/prop/{}` (صفحه: correspond.html)
@@ -72,7 +73,7 @@
 ## جدول‌ها
 نوشتن: ai_log، ai_props، ai_rates، ai_runs، ai_threads، events، settings، sp_bundles، sp_contact_names، sp_lines، sp_links، sp_passes، sp_phones، sp_sessions، sp_sms، sp_tg، sp_threads
 خواندن: ai_agents، assignments، cr_facts، cr_turns، items، letters، proformas، quotes، requests، sp_msgs، sp_suppliers
-هم‌نویس‌های همین جدول‌ها: bot.sp، engine.ai، engine.structure، expert.ai، expert.finalcall، infra.core، login.supplier، notify.sms، sup.panel، support.ai، support.cm، support.fb
+هم‌نویس‌های همین جدول‌ها: bot.sp، engine.ai، engine.structure، expert.ai، expert.finalcall، infra.core، login.supplier، notify.sms، sup.panel، support.ai، support.fb
 
 ## تست‌ها (24)
 - ai-feedback.test.mjs

@@ -336,11 +336,17 @@
   app.addEventListener("input", (e) => {
     const t = e.target;
     if (t.id === "amt") {
-      const digits = D.latin(t.value).replace(/[^\d]/g, "");
+      const parsed = D.parseAmt(t.value);
+      const digits = Number.isSafeInteger(parsed) ? String(parsed) : "";
+      t.setCustomValidity(!digits && t.value ? "فقط مبلغ صحیح به ریال وارد کنید." : "");
+      if (!digits && t.value) { t.reportValidity(); if (t.id === "amt") { S.draft = t.value; syncAmt(t); } else app.querySelector("[data-proxywords]").textContent = "مبلغ را به ریال وارد کنید."; return; }
       t.value = digits ? Number(digits).toLocaleString("en-US") : "";
       S.draft = t.value; syncAmt(t);
     } else if (t.dataset.proxyin !== undefined) {
-      const digits = D.latin(t.value).replace(/[^\d]/g, "");
+      const parsed = D.parseAmt(t.value);
+      const digits = Number.isSafeInteger(parsed) ? String(parsed) : "";
+      t.setCustomValidity(!digits && t.value ? "فقط مبلغ صحیح به ریال وارد کنید." : "");
+      if (!digits && t.value) { t.reportValidity(); if (t.id === "amt") { S.draft = t.value; syncAmt(t); } else app.querySelector("[data-proxywords]").textContent = "مبلغ را به ریال وارد کنید."; return; }
       t.value = digits ? Number(digits).toLocaleString("en-US") : "";
       const w = app.querySelector("[data-proxywords]"), a = D.parseAmt(t.value);
       if (w) w.innerHTML = a > 0 ? `<b>${esc(D.words(a))} ریال</b>${a < S.v.tender.range.floor ? `<br><span class="err">کمتر از کف (${money(S.v.tender.range.floor)} ریال) پذیرفته نمی‌شود.</span>` : ""}` : "";

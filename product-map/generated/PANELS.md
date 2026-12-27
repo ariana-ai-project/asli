@@ -17,7 +17,7 @@
 - کارتابل من `list` → [expert.tray](features/expert.tray.md) — 2 مسیر، 10 تست | کد: expert.js › vList
 - صفحهٔ درخواست `detail` → [expert.detail](features/expert.detail.md) — 11 مسیر، 21 تست | کد: expert.js › vDetail
   - 🤖 نوار کارشناس هوشمند، 🚀 شروع و 👁 نظارت → [expert.ai](features/expert.ai.md) — 4 مسیر، 15 تست | کد: expert.js › vRateBar، expert.js › vAiBar، expert.js › vAiLocked، expert.js › vGuard، …
-  - 📋 شرایط خرید هر قلم → [expert.terms](features/expert.terms.md) — 1 مسیر، 4 تست | کد: expert.js › row
+  - 📋 شرایط خرید هر قلم → [expert.terms](features/expert.terms.md) — 1 مسیر، 5 تست | کد: expert.js › row
   - 📘 سند راهبرد → [engine.strategy](features/engine.strategy.md) — 0 مسیر، 12 تست
   - بررسی سوابق `history` → [expert.history](features/expert.history.md) — 6 مسیر، 10 تست | کد: expert.js › vNorm، expert.js › msgFor
     - 🎯 فهرست دعوت → [expert.picks](features/expert.picks.md) — 2 مسیر، 16 تست | کد: expert.js › vPicks، expert.js › paint، expert.js › smPickNote
@@ -37,10 +37,10 @@
 صفحه: `frontend/tamin-poshtibani/correspond.html` | کاربر: کارشناس خرید
 
 - ورود (همان ورود کارشناس) → [login.expert](features/login.expert.md) — 1 مسیر، 3 تست | کد: correspond.js › renderLogin
-- درخواست‌ها `req` → [corr.main](features/corr.main.md) — 17 مسیر، 24 تست | کد: correspond.js › render، correspond.js › askNote، correspond.js › capNote، correspond.js › negHtml، …
-- تأمین‌کنندگانِ یک درخواست `sup` → [corr.main](features/corr.main.md) — 17 مسیر، 24 تست | کد: correspond.js › render، correspond.js › askNote، correspond.js › capNote، correspond.js › negHtml، …
-- گفت‌وگو `chat` → [corr.main](features/corr.main.md) — 17 مسیر، 24 تست | کد: correspond.js › render، correspond.js › askNote، correspond.js › capNote، correspond.js › negHtml، …
-  - اقلام، پیش‌فاکتور و تأیید بسته `items` → [corr.main](features/corr.main.md) — 17 مسیر، 24 تست | کد: correspond.js › render، correspond.js › askNote، correspond.js › capNote، correspond.js › negHtml، …
+- درخواست‌ها `req` → [corr.main](features/corr.main.md) — 18 مسیر، 24 تست | کد: correspond.js › render، correspond.js › askNote، correspond.js › capNote، correspond.js › negHtml، …
+- تأمین‌کنندگانِ یک درخواست `sup` → [corr.main](features/corr.main.md) — 18 مسیر، 24 تست | کد: correspond.js › render، correspond.js › askNote، correspond.js › capNote، correspond.js › negHtml، …
+- گفت‌وگو `chat` → [corr.main](features/corr.main.md) — 18 مسیر، 24 تست | کد: correspond.js › render، correspond.js › askNote، correspond.js › capNote، correspond.js › negHtml، …
+  - اقلام، پیش‌فاکتور و تأیید بسته `items` → [corr.main](features/corr.main.md) — 18 مسیر، 24 تست | کد: correspond.js › render، correspond.js › askNote، correspond.js › capNote، correspond.js › negHtml، …
   - ✉️ قالب پیام → [expert.msgtpl](features/expert.msgtpl.md) — 4 مسیر، 2 تست
 
 ## پنل مدیر تدارکات (میز ارجاع) (p.manager)
@@ -90,7 +90,7 @@
 صفحه: `frontend/tamin-poshtibani/supplier.html` | کاربر: تأمین‌کننده (لینک پیامک یا بات)
 
 - ورود با رمز پیامکی → [login.supplier](features/login.supplier.md) — 4 مسیر، 4 تست | کد: supplier.js › renderLogin
-- پاسخ به استعلام: قیمت و شرایط هر قلم، گفت‌وگو → [sup.panel](features/sup.panel.md) — 25 مسیر، 26 تست | کد: supplier.js › renderAll
+- پاسخ به استعلام: قیمت و شرایط هر قلم، گفت‌وگو → [sup.panel](features/sup.panel.md) — 26 مسیر، 26 تست | کد: supplier.js › renderAll
 
 ## مناقصهٔ خرید (p.tender)
 

@@ -1419,3 +1419,10 @@ html.mo-vt-theme::view-transition-old(root), html.mo-vt-theme::view-transition-n
   .tp-rcard::after, button.tp-stat::after { display: none; }
   @view-transition { navigation: none; }
 }
+
+/* تلفن و شناسه در فرم‌ها و پنجره‌های راست‌به‌چپ */
+input:is([type=tel],[inputmode=tel],[inputmode=numeric],[inputmode=decimal]), .tp-modal .num,
+.tp-modal bdi[dir=ltr], .tp-modal [data-mph], [data-field="phone"], .tp-phone-number {
+  direction:ltr; unicode-bidi:isolate; font-variant-numeric:tabular-nums;
+}
+input:is([type=tel],[inputmode=tel]),input[data-field="phone"] {text-align:left;}

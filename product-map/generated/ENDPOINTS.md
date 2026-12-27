@@ -258,6 +258,7 @@
 | `POST /sp/login` | login.supplier | w/sp-api.js › spRoute |
 | `POST /sp/logout` | login.supplier | w/sp-api.js › spRoute |
 | `POST /sp/offpf/{}/decide` | sup.panel | w/sp-api.js › spRoute |
+| `POST /sp/open` | sup.panel | w/sp-api.js › spRoute |
 | `POST /sp/resend` | login.supplier | w/sp-api.js › spRoute |
 | `POST /sp/thread/{}/clear` | sup.panel | w/sp-api.js › spRoute |
 | `POST /sp/thread/{}/msg` | sup.panel | w/sp-api.js › spRoute |
@@ -277,6 +278,7 @@
 | `POST /sp/x/send` | corr.main | w/sp-api.js › spRoute |
 | `POST /sp/x/tglink` | corr.main | w/sp-api.js › spRoute |
 | `POST /sp/x/thread/{}/handback` | corr.main | w/sp-api.js › spRoute |
+| `POST /sp/x/thread/{}/hide` | corr.main | w/sp-api.js › spRoute |
 | `POST /sp/x/thread/{}/remind` | corr.main | w/sp-api.js › spRoute |
 | `POST /sp/x/thread/{}/takeover` | corr.main | w/sp-api.js › spRoute |
 | `POST /sreg/edges/{}/review` | support.cr | w/cr-api.js › crRoute |

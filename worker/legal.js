@@ -174,6 +174,7 @@ CREATE TABLE IF NOT EXISTS legal_chats (id TEXT PRIMARY KEY, ws TEXT NOT NULL, t
 CREATE INDEX IF NOT EXISTS ix_lchat_ws ON legal_chats(ws, updated_at);
 CREATE TABLE IF NOT EXISTS legal_turns (chat_id TEXT NOT NULL, seq INTEGER NOT NULL, q TEXT NOT NULL, files_json TEXT, a TEXT, state TEXT NOT NULL DEFAULT 'pending', stop TEXT, usage_json TEXT, tok INTEGER, q_at INTEGER NOT NULL, a_at INTEGER, PRIMARY KEY (chat_id, seq)) WITHOUT ROWID;
 CREATE TABLE IF NOT EXISTS legal_files (id TEXT PRIMARY KEY, ws TEXT NOT NULL, chat_id TEXT, purpose TEXT NOT NULL, file_id TEXT NOT NULL, name TEXT NOT NULL, mime TEXT NOT NULL, src TEXT, size INTEGER, tok INTEGER, created_at INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS legal_delete_queue (file_id TEXT PRIMARY KEY, due INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS legal_text_files (id TEXT PRIMARY KEY, content TEXT NOT NULL);
 CREATE INDEX IF NOT EXISTS ix_lfile_chat ON legal_files(chat_id);
 CREATE INDEX IF NOT EXISTS ix_lfile_age ON legal_files(purpose, created_at);
@@ -324,11 +325,31 @@ async function toAnthropic(env, body, size, mime) {
   return d.id;
 }
 
-async function removeRemote(env, fileId) {
-  if (fileId.startsWith("inline-")) return;
-  try {
-    await fetch(`${API(env)}/v1/files/${encodeURIComponent(fileId)}`, { method: "DELETE", headers: headers(env) });
-  } catch (e) { console.error("files delete", fileId, e && e.message); }
+// حذف محلی و سپردن شناسهٔ دوردست به صف در یک تراکنش انجام می‌شود.
+function discardFiles(env, where, args) {
+  const match = "SELECT file_id FROM legal_files WHERE " + where;
+  return [
+    env.DB.prepare("DELETE FROM legal_text_files WHERE id IN (" + match + ")").bind(...args),
+    env.DB.prepare("INSERT OR IGNORE INTO legal_delete_queue(file_id,due) SELECT file_id,0 FROM legal_files WHERE file_id NOT LIKE 'inline-%' AND (" + where + ")").bind(...args),
+    env.DB.prepare("DELETE FROM legal_files WHERE " + where).bind(...args),
+  ];
+}
+
+async function flushDeletes(env, limit = 20) {
+  if (!env.ANTHROPIC_API_KEY) return;
+  const rows = (await env.DB.prepare("SELECT file_id FROM legal_delete_queue WHERE due<=? ORDER BY due LIMIT ?").bind(now(),limit).all()).results || [];
+  for (const {file_id} of rows) {
+    let removed = false;
+    try {
+      const r = await fetch(API(env) + "/v1/files/" + encodeURIComponent(file_id), {
+        method: "DELETE", headers: headers(env), signal: AbortSignal.timeout(6000),
+      });
+      removed = r.ok || r.status === 404;
+      await r.body?.cancel();
+    } catch { /* قطع ارتباط، شناسه برای اجرای بعد می‌ماند */ }
+    if (removed) await env.DB.prepare("DELETE FROM legal_delete_queue WHERE file_id=?").bind(file_id).run();
+    else await env.DB.prepare("UPDATE legal_delete_queue SET due=? WHERE file_id=?").bind(now()+60000,file_id).run();
+  }
 }
 
 /**
@@ -394,11 +415,8 @@ async function deleteFile(env, ws, id) {
   if (!f) return json({ ok: true });
   /* فایلی که در گفت‌وگو فرستاده شده بخشی از آن گفت‌وگوست و با خودِ گفت‌وگو پاک می‌شود */
   if (f.chat_id) return json({ ok: true, kept: true });
-  await removeRemote(env, f.file_id);
-  await env.DB.batch([
-    env.DB.prepare("DELETE FROM legal_files WHERE id=?").bind(id),
-    env.DB.prepare("DELETE FROM legal_text_files WHERE id=?").bind(f.file_id),
-  ]);
+  await env.DB.batch(discardFiles(env, "id=? AND ws=? AND chat_id IS NULL", [id,ws]));
+  await flushDeletes(env,1);
   return json({ ok: true });
 }
 
@@ -407,11 +425,12 @@ export async function legalCleanup(env, limit = 20) {
   if (!env.DB) return { removed: 0 };
   await ensureLegalSchema(env);
   await legalAuthCleanup(env);
-  if (!env.ANTHROPIC_API_KEY) return { removed: 0 };
-  const rows = (await env.DB.prepare("SELECT id,file_id FROM legal_files WHERE created_at<? AND (purpose IN ('analyze','draft') OR chat_id IS NULL) LIMIT ?")
-    .bind(now() - FILE_TTL, limit).all()).results || [];
-  for (const r of rows) await removeRemote(env, r.file_id);
-  if (rows.length) await env.DB.prepare(`DELETE FROM legal_files WHERE id IN (${rows.map(() => "?").join(",")})`).bind(...rows.map((r) => r.id)).run();
+  const expired = "created_at<? AND (purpose IN ('analyze','draft') OR chat_id IS NULL)";
+  const cutoff = now()-FILE_TTL;
+  const rows = (await env.DB.prepare("SELECT id FROM legal_files WHERE "+expired+" LIMIT ?")
+    .bind(cutoff,limit).all()).results || [];
+  if (rows.length) await env.DB.batch(discardFiles(env, expired+" AND id IN ("+rows.map(()=>"?").join(",")+")", [cutoff,...rows.map(r=>r.id)]));
+  await flushDeletes(env,limit);
   /* ثبت فراخوان‌ها فقط برای سقف مصرف و گزارش هزینه است؛ سه ماه کافی است */
   await env.DB.prepare("DELETE FROM legal_calls WHERE at<?").bind(now() - 90 * 86400000).run();
   return { removed: rows.length };
@@ -638,17 +657,12 @@ async function renameChat(request, env, ws, id) {
 
 async function deleteChat(env, ws, id) {
   const c = await chatOf(env, ws, id);
-  const files = (await env.DB.prepare("SELECT id,file_id FROM legal_files WHERE chat_id=?").bind(c.id).all()).results || [];
-  /* هر حذف یک زیردرخواست است؛ باقیِ فایل‌ها (گفت‌وگوی خیلی بلند) بی‌صاحب می‌مانند و Cron پاکشان می‌کند */
-  const now_ = files.slice(0, 30);
-  for (const f of now_) await removeRemote(env, f.file_id);
-  const stmts = [
+  await env.DB.batch([
+    ...discardFiles(env, "chat_id=? AND ws=?", [c.id,ws]),
     env.DB.prepare("DELETE FROM legal_turns WHERE chat_id=?").bind(c.id),
-    env.DB.prepare("DELETE FROM legal_chats WHERE id=?").bind(c.id),
-  ];
-  if (now_.length) stmts.push(env.DB.prepare(`DELETE FROM legal_files WHERE id IN (${now_.map(() => "?").join(",")})`).bind(...now_.map((f) => f.id)));
-  if (files.length > now_.length) stmts.push(env.DB.prepare("UPDATE legal_files SET chat_id=NULL, created_at=0 WHERE chat_id=?").bind(c.id));
-  await env.DB.batch(stmts);
+    env.DB.prepare("DELETE FROM legal_chats WHERE id=? AND ws=?").bind(c.id,ws),
+  ]);
+  await flushDeletes(env,30);
   return json({ ok: true });
 }
 

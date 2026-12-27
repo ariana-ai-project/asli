@@ -34,7 +34,7 @@
 متغیرهای Worker (نام): AI_CUSTOM_PROVIDER، ANTHROPIC_API_BASE، ANTHROPIC_API_KEY، LEGAL_MODEL
 
 ## جدول‌ها
-نوشتن: counters، legal_auth_guard، legal_calls، legal_chats، legal_files، legal_sessions، legal_text_files، legal_turns، legal_users
+نوشتن: counters، legal_auth_guard، legal_calls، legal_chats، legal_delete_queue، legal_files، legal_sessions، legal_text_files، legal_turns، legal_users
 خواندن: —
 هم‌نویس‌های همین جدول‌ها: engine.structure، expert.comm، infra.access، infra.core، manager.import
 

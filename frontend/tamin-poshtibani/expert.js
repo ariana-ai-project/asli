@@ -493,8 +493,26 @@
     ] });
     return { menu, status: `<span class="st ${o ? "st-run" : "st-cls"}">${o ? "در جریان" : "بدون قلم باز"}</span><span class="dim" style="font-size:.84rem" title="تیکِ تأیید کمیسیون را پنل پشتیبانی می‌زند؛ «خاتمه» همان اقلام را می‌بندد">${k} از ${n} قلم تأیید کمیسیون${o < n ? ` · ${n - o} قلم بسته/متوقف` : ""}</span>${note}` };
   }
+  // فقط یک ویرایشگر در DOM است تا رویدادها و ذخیره به قلم درست وصل بمانند.
+  function researchList(its) {
+    return `<section class="rq-list" aria-label="اقلام درخواست">${its.map((x,i)=>{
+      const open = i===S.itemIdx && !S.itemFolded;
+      const hidden = aiResearch() && !itemFree(x);
+      const done = S.tab==="history" ? x.hist_done_at : x.smart_done_at;
+      return `<div class="rq-item ${open?"expanded":""}">
+        <button type="button" class="rq-switch" data-rq="${i}" aria-expanded="${open}" aria-controls="rq-${x.id}">
+          <span class="rq-arrow" aria-hidden="true">${open?"▾":"◂"}</span><b>${i+1}. ${esc(x.title)}</b>
+          <span>${x.qty==null?"":M(x.qty)} ${esc(x.unit||"")}</span>
+          ${x.code?`<bdi dir="ltr">${esc(x.code)}</bdi>`:""}
+          <span class="rq-status">${x.state!=="open"?esc(TP.STATES[x.state]?.label||x.state):termsDirty(x)||normDirty(x)?"ذخیره نشده":hidden?"کارشناس هوشمند":done?"✓ بررسی شد":normOk(x)?"ساختار تأیید شد":"تعیین ویژگی‌ها"}</span>
+        </button>
+        <div id="rq-${x.id}" ${open?"":"hidden"}>${!open?"":hidden?vAiLetter():S.tab==="history"?vHistory(x):vSmart(x)}</div>
+      </div>`;
+    }).join("")}</section>`;
+  }
   function vDetail() {
     const a = A(), r = S.d.request, its = items(), it = item();
+    const research = its.length>1 && ["history","smart"].includes(S.tab);
     const mine = a.expert_id === S.expert.id;
     const b = TP.budget(a.dispatched_at, a.days || 1), el = TP.wh(a.dispatched_at, S.now), pct = b ? Math.min(100, el / b * 100) : 0;
     const dl = TP.endN(a.dispatched_at, a.days || 1), dd = new Date(dl);
@@ -514,19 +532,19 @@
         <div class="tp-dhead-bars">${TP.ui.bar.deadline(pct, barLvl, "مهلت", `${a.days} روز · ${Math.round(pct)}٪ سپری شده`)}${TP.ui.bar.progress(segs, true)}</div>
         ${vAiBar()}${vRateBar()}
       </div>
-      <div class="tp-items" role="tablist" aria-label="اقلام">${its.map((x, i) => `<button type="button" class="tp-item ${i === S.itemIdx ? "on" : ""} ${x.state !== "open" ? "closed" : ""}" data-item="${i}" role="tab" aria-selected="${i === S.itemIdx ? "true" : "false"}" title="${esc(x.title)}">
+      ${research ? "" : `<div class="tp-items" role="tablist" aria-label="اقلام">${its.map((x, i) => `<button type="button" class="tp-item ${i === S.itemIdx ? "on" : ""} ${x.state !== "open" ? "closed" : ""}" data-item="${i}" role="tab" aria-selected="${i === S.itemIdx ? "true" : "false"}" title="${esc(x.title)}">
         <span class="t">${esc(x.title)}</span><span class="m num">${x.qty == null ? "" : M(x.qty)} ${esc(x.unit)}${x.code ? ` · ${esc(x.code)}` : ""} ${TP.ui.estTxt(x)}</span>
         <span class="chips">${x.state !== "open" ? `<span class="st ${TP.STATES[x.state].cls}">${TP.STATES[x.state].label}</span>` : x.commission_ok ? `<span class="chip ok" title="پشتیبانی کمیسیون این قلم را تأیید کرده؛ «خاتمه» آن را می‌بندد">✓ کمیسیون</span>`
           : `<span class="chip" title="تیکِ تأیید کمیسیون فقط در پنل پشتیبانی زده می‌شود">⏳ تأیید پشتیبانی</span>`}
         ${x.state === "open" ? (frozen(x) ? `<span class="chip info" title="ساختار منجمد شد و به کارشناس هوشمند سپرده شد">🔒 منجمد</span>` : normOk(x) ? `<span class="chip ok" title="ساختارِ قلم (نوع، لایه‌ها، نرخ‌ها و قفل‌ها) تأیید شده">🧩 ✓</span>`
-          : `<span class="chip warn" title="نرمال‌سازی اجباری است: ساختارِ این قلم هنوز تأیید نشده">🧩 تأیید نشده</span>`) : ""}${pillAi(x)}</span></button>`).join("")}</div>
+          : `<span class="chip warn" title="نرمال‌سازی اجباری است: ساختارِ این قلم هنوز تأیید نشده">🧩 تأیید نشده</span>`) : ""}${pillAi(x)}</span></button>`).join("")}</div>`}
       <div class="tabs">
         <button class="tab ${S.tab === "history" ? "on" : ""}" data-tab="history">${aiResearch() && !itemFree(it) ? "🔒 " : ["select", "started"].includes(iState(it)) || (iState(it) === "direct" && S.pickOpen[it.id]) ? "🎯 " : ""}بررسی سوابق</button>
         <button class="tab ${S.tab === "smart" ? "on" : ""}" data-tab="smart">${aiResearch() && !itemFree(it) ? "🔒 " : ""}جستجوی هوشمند</button>
         <button class="tab ${S.tab === "quotes" ? "on" : ""}" data-tab="quotes">استعلامات<span class="cnt">${qCount()}</span></button>
         <button class="tab ${S.tab === "comm" ? "on" : ""}" data-tab="comm">جدول کمیسیون</button>
         <button class="tab ${S.tab === "letter" ? "on" : ""}" data-tab="letter">${aiEnd() ? "🔒 " : ""}نامهٔ کمیسیون</button></div>
-      ${!it ? `<div class="empty">قلمی ندارد.</div>` : (aiResearch() && ["history", "smart"].includes(S.tab) && !itemFree(it)) || (aiEnd() && S.tab === "letter") ? vAiLetter() : S.tab === "history" ? vHistory(it) : S.tab === "smart" ? vSmart(it) : S.tab === "quotes" ? vQuotes() : S.tab === "letter" ? vLetter() : vComm()}
+      ${research ? researchList(its) : !it ? `<div class="empty">قلمی ندارد.</div>` : (aiResearch() && ["history", "smart"].includes(S.tab) && !itemFree(it)) || (aiEnd() && S.tab === "letter") ? vAiLetter() : S.tab === "history" ? vHistory(it) : S.tab === "smart" ? vSmart(it) : S.tab === "quotes" ? vQuotes() : S.tab === "letter" ? vLetter() : vComm()}
     </div></div>`;
   }
 
@@ -536,13 +554,13 @@
      می‌شود. در کارِ کارشناس هوشمند، بسته‌ای که در چارچوبِ همین‌ها باشد همان لحظه تأیید نهایی می‌شود. */
   const TERM_ENUM = { pay: PAYS, invoice: INVT, vat: VATS };
   const TERM_ONE = { place: PLACES, deal: DEALS };
-  const TERM_LAB = { pay: "شرایط تسویه", invoice: "نوع فاکتور", vat: "ارزش افزوده", dtime: "زمان تحویل", place: "محل تحویل", deal: "محل معامله", ship: "روش حمل", valid: "اعتبار پیش‌فاکتور", offpf: "پیش‌فاکتورِ رسمی" };
+  const TERM_LAB = { pay: "شرایط تسویه", invoice: "نوع فاکتور", vat: "ارزش افزوده", dtime: "زمان تحویل", place: "محل تحویل", deal: "محل معامله", ship: "روش حمل", valid: "اعتبار پیش‌فاکتور", offpf: "الزام ارسال پیش‌فاکتور" };
   /* ترتیبِ جدولِ کمیسیون: تسویه، تحویل (زمان و محل)، فاکتور، ارزش افزوده، محل معامله، حمل، اعتبار */
   const TERM_ORDER = ["pay", "dtime", "place", "invoice", "vat", "deal", "ship", "valid", "offpf"];
   /* 🔒 در فیلدهایی که تأمین‌کننده خودش می‌زند یعنی «بیرونش پذیرفته نیست»؛ در شرطِ شرکت (محل، معامله، حمل) یعنی «الزامی»، که پیش‌فاکتور با همان ساخته می‌شود */
   const TERM_LOCK_TIP = { pay: "🔒: تأمین‌کننده فقط همین گزینه‌ها را می‌تواند بزند", invoice: "🔒: تأمین‌کننده فقط همین گزینه‌ها را می‌تواند بزند", vat: "🔒: تأمین‌کننده فقط همین گزینه‌ها را می‌تواند بزند",
     dtime: "🔒: تحویلِ بیرون از بازه پذیرفته نیست", place: "🔒: الزامی — پیش‌فاکتور با همین محل ساخته می‌شود", deal: "🔒: الزامی", ship: "🔒: الزامی", valid: "🔒: اعتبارِ کمتر پذیرفته نیست",
-    offpf: "🔒: هنگامِ «📤 ارسال» الزامی است و هوشمند با پیشنهاد سنجیده می‌شود؛ 🔓: خواستهٔ شرکت (پیش از کمیسیون «📨 فراخوان» به‌هرحال می‌خواهدش)" };
+    offpf: "با انتخاب این گزینه، ارسال قیمت به پیوست فایل پیش‌فاکتور نیاز دارد." };
   const termsOfItem = (it) => { try { const x = it && it.terms_json ? JSON.parse(it.terms_json) : null; return x && Object.keys(x).length ? x : null; } catch (_) { return null; } };
   const termsDraftOf = (it) => S.termsEd[it.id] || (S.termsEd[it.id] = JSON.parse(JSON.stringify(termsOfItem(it) || {})));
   const termsFixed = (it) => !!(it.sp_lock || frozen(it));
@@ -555,7 +573,7 @@
     if (TERM_ONE[f]) return v.opt ? `${v.opt}${v.note ? ` — ${v.note}` : ""}` : "";
     if (f === "ship") return String(v.text || "").trim();
     if (f === "valid") return v.min ? `دست‌کم ${M(v.min)} روز` : "";
-    if (f === "offpf") return v.on ? "مهر و امضادار" : "";
+    if (f === "offpf") return v.fileOnly ? "پیوست فایل هنگام ارسال" : v.on ? "مهر و امضادار" : "";
     return "";
   }
   function termsSummary(L) {
@@ -571,7 +589,7 @@
       if (!termVal(f, v)) continue;
       const lock = !!v.lock;
       out.push([f, TERM_ENUM[f] ? { opts: v.opts, lock } : f === "dtime" ? { from: v.from || "", to: v.to || "", lock } : TERM_ONE[f] ? { opt: v.opt, note: String(v.note || "").trim(), lock }
-        : f === "ship" ? { text: String(v.text).trim(), lock } : f === "offpf" ? { on: true, lock } : { min: Number(lat(v.min)), lock }]);
+        : f === "ship" ? { text: String(v.text).trim(), lock } : f === "offpf" ? { on: true, lock, fileOnly: !!v.fileOnly } : { min: Number(lat(v.min)), lock }]);
     }
     return JSON.stringify(out);
   }
@@ -615,9 +633,9 @@
         cell = `<select class="tp-input" data-tm-one="${f}" style="min-width:140px"><option value="">— بی قید —</option>${TERM_ONE[f].map((o) => `<option ${x.opt === o ? "selected" : ""}>${esc(o)}</option>`).join("")}</select>
           ${f === "place" ? `<input class="tp-input" data-tm-note value="${esc(x.note || "")}" placeholder="نشانی یا توضیح (برای «سایر» لازم)" style="min-width:220px;flex:1">` : ""}`;
       } else if (f === "ship") cell = `<input class="tp-input" data-tm-ship value="${esc(x.text || "")}" placeholder="مثلاً حمل با فروشنده تا محل پروژه" style="min-width:260px;width:100%">`;
-      else if (f === "offpf") cell = `<label class="chkline"><input type="checkbox" data-tm-offpf ${x.on ? "checked" : ""}> مهر و امضای فروشنده لازم است</label>`;
+      else if (f === "offpf") cell = `<label class="chkline"><input type="checkbox" data-tm-offpf ${x.lock ? "checked" : ""}> تأمین‌کننده باید فایل پیش‌فاکتور را همراه پیشنهاد بفرستد</label>`;
       else cell = `دست‌کم <input class="tp-input num" data-tm-valid value="${esc(x.min == null ? "" : x.min)}" inputmode="numeric" placeholder="۷" style="width:70px"> روز`;
-      return `<tr><td class="rt"><b>${TERM_LAB[f]}</b></td><td class="rt"><div class="terms-cell">${cell}</div></td>${lockBtn(f)}</tr>`;
+      return `<tr><td class="rt"><b>${TERM_LAB[f]}</b></td><td class="rt"><div class="terms-cell">${cell}</div></td>${f === "offpf" ? "<td></td>" : lockBtn(f)}</tr>`;
     };
     return `<div class="terms-box">${head}
       <div class="tp-scroll"><table class="tp-table" style="width:auto;margin-top:8px"><tbody>${TERM_ORDER.map(row).join("")}</tbody></table></div>
@@ -2304,13 +2322,14 @@
   }
   /* همان پنجره برای هر نام — نتیجهٔ جستجو یا «🗂 تأمین‌کنندگان کشف‌شده» */
   async function msgFor(name) {
-    const s = { name };
-    await loadTemplates(item());
+    const s = {name,ids:[item().id],sending:false}, aid=A().id, source=item();
+    await loadTemplates(source);
+    if (A()?.id!==aid || item()?.id!==source.id) return;
     if (!S.templates.length) { for (const t of DEFAULT_TPL) await TP.api("/templates", { body: t }); await loadTemplates(item()); }
     const dlg = TP.modal(`پیام برای ${esc(s.name)}`, `<div class="tplbar">${S.templates.map((t, i) => `<button class="tplbtn ${i === 0 ? "on" : ""}" data-mt="${i}"><i>قالب ${i + 1}</i><b>${esc(t.title)}</b></button>`).join("")}</div>
-      <textarea class="tp-textarea" id="mtxt" style="min-height:170px"></textarea>
+      ${inquiryPicker(s.ids)}<textarea class="tp-textarea" maxlength="3000" id="mtxt" style="min-height:170px"></textarea>
       <div class="toolrow" style="align-items:end;flex-wrap:wrap;gap:8px;margin:8px 0 0">
-        <label class="tp-field"><b>شمارهٔ تأمین‌کننده</b><select class="tp-input" data-mph style="min-width:190px"><option value="">شمارهٔ تازه…</option></select></label>
+        <label class="tp-field"><b>شمارهٔ تأمین‌کننده</b><select class="tp-input" data-mph dir="ltr" style="min-width:190px"><option value="">شمارهٔ تازه…</option></select></label>
         <label class="tp-field" data-mnew><b>شمارهٔ تازه</b><input class="tp-input" data-mnum dir="ltr" inputmode="tel" placeholder="09…" style="width:150px"></label>
         <label class="tp-field" data-mnew><b>برچسب</b><input class="tp-input" data-mlab placeholder="همراه، فروش…" style="width:130px"></label></div>
       <div class="tp-acts"><button class="tp-btn primary" data-msend title="گفت‌وگوی تازه در «💬 مکاتبات» با همین متن، و پیامکِ ورود به پنل برای همین شماره">📨 ارسال پیام</button><button class="tp-btn" data-mcopy>کپی متن</button><button class="tp-btn" data-mlib title="قالب تازه بسازید یا قالب‌های خودتان را ویرایش کنید">📚 تعریف یا ویرایش قالب</button>${TP.ui.info("expert.history", "پیام به تأمین‌کننده")}<span class="dim" data-mmsg style="font-size:.85rem"></span></div>`, null, "بستن", "");
@@ -2326,23 +2345,27 @@
     mph.onchange = showNew;
     dlg.querySelector("[data-msend]").onclick = async (ev) => {
       const it = item(), text = dlg.querySelector("#mtxt").value.trim(), msg = dlg.querySelector("[data-mmsg]");
-      if (!it || !A()) return;
+      if (s.sending || !it || !A()) return;
       if (!text) { msg.textContent = "متن خالی است."; return; }
-      const body = { assignment_id: A().id, item_ids: [it.id], supplier_name: s.name, text };
+      const invalid = inquiryError(s.ids);
+      if (invalid || A().id!==aid) {msg.textContent=invalid || "درخواست تغییر کرده است.";return;}
+      const body = { assignment_id: aid, item_ids: s.ids, supplier_name: s.name, text, manual_sms:true };
       if (mph.value) body.phone_id = +mph.value; else { body.phone = dlg.querySelector("[data-mnum]").value.trim(); body.label = dlg.querySelector("[data-mlab]").value.trim(); }
       if (!body.phone_id && !body.phone) { msg.textContent = "شمارهٔ تأمین‌کننده را بنویسید."; return; }
-      ev.target.disabled = true; msg.textContent = "در حالِ ارسال…";
+      s.sending = ev.target.disabled = true; msg.textContent = "در حالِ ارسال…";
       try {
         const r = await TP.api("/sp/x/send", { body });
         dlg.remove();
-        TP.modal("📨 پیام رفت", `<p>گفت‌وگو با «${esc(s.name)}» در «💬 مکاتبات» باز شد و همین متن اولین پیامِ آن است.</p><p class="dim">${esc((r.sms && r.sms.note) || "")}</p>`,
+        TP.modal(r.sms?.sent ? "📨 پیامک ارسال شد" : "پیام ثبت شد، ارسال پیامک تأیید نشد", `<p>متن و اقلام انتخابی در مکاتبات با «${esc(s.name)}» ثبت شد.</p><p class="dim">${esc((r.sms && r.sms.note) || "")}</p>`,
           () => { try { sessionStorage.setItem("sp.th.e", String(r.thread_id)); sessionStorage.setItem("sp.aid", String(A().id)); } catch (_) { /* حالت خصوصی */ } location.href = "correspond"; }, "💬 رفتن به گفت‌وگو", "بستن");
-      } catch (e) { ev.target.disabled = false; msg.textContent = e.message; }
+      } catch (e) { s.sending = ev.target.disabled = false; msg.textContent = e.message; }
     };
     dlg.querySelector("[data-mlib]").onclick = () => { dlg.remove(); pickTemplate(); };
     const paint = (i) => {
       dlg.querySelectorAll("[data-mt]").forEach((x) => x.classList.toggle("on", +x.dataset.mt === i));
-      dlg.querySelector("#mtxt").value = fillTpl(S.templates[i].body, s.name);
+      s.template=S.templates[i].body; s.dirty=false;
+      dlg.querySelector("#mtxt").value = s.text = fillTpl(s.template, s.name,s.ids);
+      bindInquiry(dlg,s,()=>s.template,()=>{dlg.querySelector("[data-msend]").disabled=s.sending||!!inquiryError(s.ids)||s.text.length>3000;});
     };
     dlg.querySelectorAll("[data-mt]").forEach((x) => x.onclick = () => paint(+x.dataset.mt));
     dlg.querySelector("[data-mcopy]").onclick = async () => {
@@ -2621,7 +2644,9 @@
 
     /* کشف‌شده‌ها بالا؛ نتایجِ جستجوی وب زیرش؛ ستونِ قیدها فقط وقتی جستجو باز است */
     const web = `<h4 class="dc-webh">نتایج جستجوی وب</h4>${main}`;
-    return `<div class="pad">${head}${smPickNote(it)}<div class="two"><div class="main">${dcBlock(it)}${web}</div>${shut ? "" : side}</div></div>`;
+    const structure = items().length>1 && it.state==="open"
+      ? (normOk(it) && (!S.normOn || it.sp_lock || frozen(it) || S.normMin[it.id]) ? vStructSum(it,false) : vNorm(it)) + vTerms(it) : "";
+    return `<div class="pad">${head}${structure}${smPickNote(it)}<div class="two"><div class="main">${dcBlock(it)}${web}</div>${shut ? "" : side}</div></div>`;
   }
 
   /* ---------- تب استعلامات (واقعی) ---------- */
@@ -3349,9 +3374,49 @@
     catch (_) { S.templates = []; }
   }
   /** همان پرکردنِ «✉️ پیام اول» و بات (msg-fill.mjs، هر سیزده جای‌خالی) — زمینهٔ قلم از سرور، وگرنه خودِ قلم */
-  function fillTpl(body, supplier) {
+  const inquiryChoices = () => items().filter(x=>x.state==="open" && (!aiResearch() || itemFree(x)));
+  function inquiryPicker(ids) {
+    const choices = inquiryChoices();
+    if (items().length<2) return "";
+    return `<fieldset class="rq-pick"><legend>اقلام استعلام برای این تأمین‌کننده</legend>
+      ${choices.map(x=>`<label><input type="checkbox" data-inquiry-id="${x.id}" ${ids.includes(x.id)?"checked":""}>
+      <span>${esc(x.title)} · ${x.qty==null?"":M(x.qty)} ${esc(x.unit||"")} ${x.code?`<bdi dir="ltr">${esc(x.code)}</bdi>`:""}</span>
+      ${termsDirty(x)||normDirty(x)?'<small>ذخیره نشده</small>':termsOfItem(x)?.offpf?.lock?" · پیش‌فاکتور الزامی":""}</label>`).join("")}
+      <small data-rq-note></small></fieldset>`;
+  }
+  function inquiryError(ids) {
+    if (!ids.length) return "دست‌کم یک قلم را انتخاب کنید.";
+    if (ids.length>40) return "حداکثر ۴۰ قلم در هر ارسال.";
+    const selected = inquiryChoices().filter(x=>ids.includes(x.id));
+    if (selected.length!==ids.length) return "انتخاب اقلام را دوباره بررسی کنید.";
+    const dirty = selected.find(x=>termsDirty(x)||normDirty(x));
+    return dirty ? `ویژگی‌ها و شرایط «${dirty.title}» را پیش از ارسال ذخیره کنید.` : "";
+  }
+  function bindInquiry(root, state, template, update) {
+    const area = root.querySelector("textarea"), boxes = [...root.querySelectorAll("[data-inquiry-id]")];
+    const note = root.querySelector("[data-rq-note]");
+    const report = () => {
+      if (note) note.textContent = inquiryError(state.ids) || (state.text.length > 3000 ? "متن پیام باید حداکثر ۳۰۰۰ نویسه باشد." : state.dirty ? "متن دستی حفظ شد. نام و تعداد اقلام را پیش از ارسال بررسی کنید." : "");
+      update();
+    };
+    for (const b of boxes) b.onchange = () => {
+      state.ids = boxes.filter(c=>c.checked).map(c=>Number(c.dataset.inquiryId));
+      if (!state.dirty) area.value = state.text = state.ids.length ? fillTpl(template(),state.name,state.ids) : "";
+      report();
+    };
+    area.oninput = () => {state.text=area.value;state.dirty=true;report();};
+    report();
+  }
+  function fillTpl(body, supplier, ids) {
     const it = item() || {};
     const ctx = S.tplCtx[it.id] || { company: COMPANY, expertName: (S.expert && (S.expert.label || S.expert.name)) || "", items: [{ title: it.title, qty: it.qty, unit: it.unit, spec: it.spec, due: it.need_date }] };
+    if (TP.msg && ids) {
+      const selected = items().filter(x=>ids.includes(x.id));
+      const rows = selected.map(x=>S.tplCtx[x.id]?.items?.[0] ||
+        {title:x.title,qty:x.qty,unit:x.unit,spec:x.spec,due:x.need_date});
+      const base = S.tplCtx[selected[0]?.id] || {company:COMPANY,expertName:S.expert.label||S.expert.name};
+      return TP.msg.fillMsg(body,{...base,supplier,items:rows});
+    }
     if (TP.msg) return TP.msg.fillMsg(body, { ...ctx, supplier });
     return String(body || "").replace(/\{عنوان قلم\}/g, it.title || "").replace(/\{مقدار\}/g, it.qty == null ? "" : M(it.qty)).replace(/\{واحد\}/g, it.unit || "")
       .replace(/\{مشخصات فنی\}/g, it.spec || "—").replace(/\{تامین‌کننده\}/g, supplier || "").replace(/\{نام کارشناس\}/g, S.expert.name);
@@ -3366,11 +3431,17 @@
     const it = item(), aid = A().id, scope = S.expert.id + ":" + aid + ":" + it.id;
     if (!historyMessages.has(scope)) historyMessages.set(scope, { rows: new Map(), template: DEFAULT_TPL[0].body });
     const state = historyMessages.get(scope);
-    const ready = r => r.on && r.phone && r.text.trim() && !r.edit && !r.sent && !r.busy;
-    const update = () => { send.disabled = state.sending || ![...state.rows.values()].some(ready); };
+    const ready = r => r.on && r.phone && r.text.trim() && r.text.length<=3000 && !inquiryError(r.ids) && !r.edit && !r.sent && !r.busy;
+    const visible = new Set(Array.from(Q("[data-hx-recipient]"),box=>box.dataset.hxRecipient));
+    const selected = () => [...state.rows].filter(([key,r])=>visible.has(key)&&r.on&&!r.sent).map(([,r])=>r);
+    const update = () => {
+      const rows=selected();
+      send.disabled = state.sending || !rows.length || !rows.every(ready);
+      send.textContent=state.sending?"در حال ارسال…":rows.length?`ارسال پیام به ${M(rows.length)} تأمین‌کننده`:"ارسال پیام";
+    };
     G("[data-hx-template]").onclick = () => tplLibUI(it, { select(t) {
       state.template = t.body;
-      for (const r of state.rows.values()) if (!r.dirty && !r.sent) r.text = fillTpl(t.body, r.name);
+      for (const r of state.rows.values()) if (!r.dirty && !r.sent) r.text = fillTpl(t.body, r.name,r.ids);
       render();
     } });
     Q("[data-hx-recipient]").forEach(box => {
@@ -3378,13 +3449,17 @@
       if (!supplier) return;
       let r = state.rows.get(key);
       if (!r) {
-        r = { name: supplier.name, text: fillTpl(state.template, supplier.name), phones: [], on: false };
+        r = { ids:[it.id], name: supplier.name, text: fillTpl(state.template, supplier.name,[it.id]), phones: [], on: false };
         state.rows.set(key,r);
       }
       box.checked = r.on;
       box.disabled = !!(r.busy || state.sending);
       box.onchange = async () => {
         r.on = box.checked;
+        if (!r.on && r.sent) {
+          r.sent = false; r.note = ""; r.dirty = false;
+          r.ids = [it.id]; r.text = fillTpl(state.template,r.name,r.ids);
+        }
         if (r.on && !r.loaded) {
           try {
             const d = await TP.api("/sp/x/phones?name=" + encodeURIComponent(r.name));
@@ -3401,10 +3476,10 @@
       const phones = r.phones.length ? r.phones : (r.edit ? [r.edit] : []);
       td.innerHTML = `<div class="hx-compose"><table class="tp-table"><thead><tr><th></th><th>نام صاحب شماره</th><th>سمت</th><th>شماره تلفن</th></tr></thead><tbody>${phones.map(p=>{
         const editing = r.edit?.id === p.id;
-        return `<tr><td><input type="radio" name="hx-${esc(key)}" data-phone="${p.id}" ${r.phone===p.id?"checked":""}><button class="tp-btn xs" aria-label="${editing?"ذخیره":"ویرایش"}" data-edit="${p.id}">${editing?"✓":"✎"}</button></td>${["holder","label","phone"].map(k=>`<td>${editing?`<input class="tp-input" data-field="${k}" value="${esc(r.edit[k]||"")}">`:esc(p[k]||"—")}</td>`).join("")}</tr>`;
-      }).join("")}</tbody></table><label>متن پیام<textarea class="tp-textarea" maxlength="3000">${esc(r.text)}</textarea></label></div><span role="status">${esc(r.note||"")}</span>`;
+        return `<tr><td><input type="radio" name="hx-${esc(key)}" data-phone="${p.id}" ${r.phone===p.id?"checked":""}><button class="tp-btn xs" aria-label="${editing?"ذخیره":"ویرایش"}" data-edit="${p.id}">${editing?"✓":"✎"}</button></td>${["holder","label","phone"].map(k=>`<td ${k==="phone"?'dir="ltr"':""}>${editing?`<input class="tp-input" ${k==="phone"?'dir="ltr" inputmode="tel"':""} data-field="${k}" value="${esc(r.edit[k]||"")}">`:esc(p[k]||"—")}</td>`).join("")}</tr>`;
+      }).join("")}</tbody></table>${inquiryPicker(r.ids)}<label>متن پیام<textarea class="tp-textarea" maxlength="3000">${esc(r.text)}</textarea></label></div><span role="status">${esc(r.note||"")}</span>`;
       td.querySelectorAll("input,button,textarea").forEach(el => {el.disabled = !!(r.busy || r.sent || state.sending);});
-      td.querySelector("textarea").oninput = e => {r.text=e.target.value; r.dirty=true; update();};
+      bindInquiry(td,r,()=>state.template,update);
       td.querySelectorAll("[data-phone]").forEach(el=>el.onchange=()=>{r.phone=+el.dataset.phone;update();});
       td.querySelectorAll("[data-field]").forEach(el=>el.oninput=()=>{r.edit[el.dataset.field]=el.value;});
       td.querySelectorAll("[data-edit]").forEach(el=>el.onclick=async()=>{
@@ -3422,13 +3497,14 @@
     });
     send.onclick=async()=>{
       if(state.sending)return;
-      const rows=[...state.rows.values()].filter(ready);
+      const rows=selected();
+      if(!rows.length || !rows.every(ready))return;
       state.sending=true;render();
       try {
         for(const r of rows){
           try{
-            const d=await TP.api("/sp/x/send",{body:{assignment_id:aid,item_ids:[it.id],supplier_name:r.name,phone_id:r.phone,text:r.text,manual_sms:true}});
-            r.sent=d.sms.sent;r.note=d.sms.note;
+            const d=await TP.api("/sp/x/send",{body:{assignment_id:aid,item_ids:r.ids,supplier_name:r.name,phone_id:r.phone,text:r.text,manual_sms:true}});
+            r.sent=d.sms.sent;r.note=d.sms.note + (r.sent ? " برای ارسال تازه، انتخاب را بردارید و دوباره تیک بزنید." : "");
           }catch(e){r.note=e.message;}
         }
       }finally{state.sending=false;render();}
@@ -3476,7 +3552,7 @@
       aiStale(false);
       /* بازخوانی خودکار نباید کاری را که کارشناس وسطش است (تب، قلم) به هم بزند */
       if (!keepTab) S.fromTeam = S.screen === "list" && S.tab === "team";
-      S.d = d; S.d.loadedAt = Date.now(); S.settings = S.d.settings; S.now = Date.now(); if (!keepTab) { S.itemIdx = 0; S.tab = d.ai && d.ai.owned && d.ai.owned.run_id && !d.ai.owned.handover && d.ai.owned.flow !== 2 ? "quotes" : "history"; } S.picks = {}; if (S.itemIdx >= S.d.items.length) S.itemIdx = 0; S.screen = "detail";
+      S.d = d; S.d.loadedAt = Date.now(); S.settings = S.d.settings; S.now = Date.now(); if (!keepTab) { S.itemFolded = false; S.itemIdx = 0; S.tab = d.ai && d.ai.owned && d.ai.owned.run_id && !d.ai.owned.handover && d.ai.owned.flow !== 2 ? "quotes" : "history"; } S.picks = {}; if (S.itemIdx >= S.d.items.length) S.itemIdx = 0; S.screen = "detail";
       /* نامه را بات تلگرام هم جلو می‌برد، پس ↻ باید وضعیتش را از نو بگیرد؛
          تب نامه خودش تنبلانه دوباره می‌خواند. */
       S.letter = null;
@@ -3579,8 +3655,15 @@
     const cq = G("[data-clr]"); if (cq) cq.onclick = () => { S.q = { id: "", date: "", party: "", item: "" }; render(); };
     const ts = G("[data-tsort]"); if (ts) ts.onclick = () => { S.traySort = !S.traySort; try { localStorage.setItem("tp.traySort", S.traySort ? "1" : "0"); } catch (_) { /* حالت خصوصی */ } render(); };
     const bk = G("[data-back]"); if (bk) bk.onclick = () => { if (S.lt.on) recStop(true); S.screen = "list"; TP.ui.resetOnce("exp.tray"); TP.ui.resetOnce("exp.team"); S.d = null; S.letter = null; if (S.fromTeam) { S.tab = "team"; S.fromTeam = false; loadTeam(true); } loadTray(); };
-    Q("[data-item]").forEach((x) => x.onclick = () => { S.itemIdx = +x.dataset.item; render(); });
-    Q("[data-tab]").forEach((x) => x.onclick = () => { if (S.lt.on && x.dataset.tab !== "letter") recStop(true); S.tab = x.dataset.tab; render(); });
+    Q("[data-rq]").forEach(b=>b.onclick=()=>{
+      const i = Number(b.dataset.rq);
+      S.itemFolded = i === S.itemIdx && !S.itemFolded;
+      S.itemIdx=i; S.prof=null;
+      render();
+      G(`[data-rq="${i}"]`)?.scrollIntoView({block:"nearest"});
+    });
+    Q("[data-item]").forEach((x) => x.onclick = () => { S.itemFolded=false; S.itemIdx = +x.dataset.item; render(); });
+    Q("[data-tab]").forEach((x) => x.onclick = () => { if (S.lt.on && x.dataset.tab !== "letter") recStop(true); S.itemFolded=false; S.tab = x.dataset.tab; render(); });
     Q("[data-eact]").forEach((b) => b.onclick = () => doExpertAct(b.dataset.eact));
     const tp = G("[data-tpl]"); if (tp) tp.onclick = pickTemplate;
     /* سوابق */
@@ -3696,7 +3779,7 @@
     const tmn = G("[data-tm-note]"); if (tmn) tmn.oninput = () => { const D = termsDraftOf(item()); D.place = { ...(D.place || {}), note: tmn.value }; };
     const tmsh = G("[data-tm-ship]"); if (tmsh) tmsh.oninput = () => { const D = termsDraftOf(item()); D.ship = { ...(D.ship || {}), text: tmsh.value }; };
     const tmv = G("[data-tm-valid]"); if (tmv) tmv.oninput = () => { const D = termsDraftOf(item()); D.valid = { ...(D.valid || {}), min: tmv.value.trim() }; };
-    const tmo2 = G("[data-tm-offpf]"); if (tmo2) tmo2.onchange = () => { const D = termsDraftOf(item()); D.offpf = { ...(D.offpf || {}), on: tmo2.checked }; };
+    const tmo2 = G("[data-tm-offpf]"); if (tmo2) tmo2.onchange = () => { const D = termsDraftOf(item()); if (tmo2.checked) D.offpf = {on:true, lock:true, fileOnly:true}; else delete D.offpf; render(); };
     Q("[data-tm-dt]").forEach((x) => x.onclick = () => TP.openDatePicker(x, (v) => {
       const it = item(), D = termsDraftOf(it);
       D.dtime = { ...(D.dtime || {}), [x.dataset.tmDt]: String(v || "").split("،")[0].trim() }; render();
@@ -3711,7 +3794,7 @@
     const ncl = G("[data-norm-clear]"); if (ncl) ncl.onclick = clearNormUI;
     const nrv = G("[data-norm-revert]"); if (nrv) nrv.onclick = revertEditUI;
     /* کادر باز است و این قلم هنوز ساختاری ندارد → خودکار از دیتابیس خوانده می‌شود (بی مدل؛ Task.txt: «به شکل خودکار») */
-    if (S.screen === "detail" && S.tab === "history" && (S.normOn || S.hmode === "pick" || aiPending() || !normOk(item())) && item() && item().state === "open" && !S.norm[item().id]) runNormalize(false);
+    if (S.screen === "detail" && !S.itemFolded && (S.tab === "history" || (S.tab==="smart" && items().length>1 && G(".normbox"))) && (S.normOn || S.hmode === "pick" || aiPending() || !normOk(item())) && item() && item().state === "open" && !S.norm[item().id]) runNormalize(false);
     const chb = G("[data-chart]"); if (chb) chb.onclick = () => { if (!chb.disabled) openChart(item()); };
     bindHistoryMessages(G, Q);
     Q("[data-hsort]").forEach((el) => el.onclick = () => { S.hsort = el.dataset.hsort; render(); });

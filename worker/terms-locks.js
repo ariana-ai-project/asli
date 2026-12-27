@@ -79,7 +79,9 @@ export function cleanLimits(raw) {
     out.valid = { min: n, lock: x.valid.lock === true };
   }
   /* «پیش‌فاکتورِ رسمی» (مهر و امضادارِ خودِ فروشنده): 🔒 یعنی هنگامِ «📤 ارسال» الزامی است و مدل آن را با پیشنهاد می‌سنجد (worker/final-call.js)؛ 🔓 خواستهٔ شرکت */
-  if (x.offpf && typeof x.offpf === "object" && x.offpf.on) out.offpf = { on: true, lock: x.offpf.lock === true };
+  if (x.offpf && typeof x.offpf === "object" && x.offpf.on) out.offpf = x.offpf.fileOnly === true
+    ? { on: true, lock: true, fileOnly: true }
+    : { on: true, lock: x.offpf.lock === true };
   return Object.keys(out).length ? out : null;
 }
 
@@ -197,7 +199,7 @@ export function fieldTxt(f, v) {
   if (ONE_FIELDS.includes(f)) return v.opt ? `${v.opt}${v.note ? ` (${v.note})` : ""}` : "";
   if (f === "ship") return T(v.text);
   if (f === "valid") return v.min ? `دست‌کم ${faN(v.min)} روز` : "";
-  if (f === "offpf") return v.on ? "مهر و امضادار" : "";
+  if (f === "offpf") return v.fileOnly ? "ارسال فایل الزامی" : v.on ? "مهر و امضادار" : "";
   return "";
 }
 
@@ -211,6 +213,7 @@ export function limitsTxt(L) {
   if (L.deal) parts.push(`${LIMIT_FA.deal} ${L.deal.lock ? "🔒" : "🔓"} «${L.deal.opt}»`);
   if (L.ship) parts.push(`${LIMIT_FA.ship} ${L.ship.lock ? "🔒" : "🔓"} «${L.ship.text}»`);
   if (L.valid) parts.push(`${LIMIT_FA.valid} ${L.valid.lock ? "🔒" : "🔓"} دست‌کم ${faN(L.valid.min)} روز`);
-  if (L.offpf) parts.push(`${LIMIT_FA.offpf} ${L.offpf.lock ? "🔒 الزامی هنگامِ ارسال" : "🔓 خواستهٔ شرکت"}`);
+  if (L.offpf?.fileOnly) parts.push("ارسال فایل پیش‌فاکتور همراه پیشنهاد الزامی است");
+  else if (L.offpf) parts.push(`${LIMIT_FA.offpf} ${L.offpf.lock ? "🔒 الزامی هنگامِ ارسال" : "🔓 خواستهٔ شرکت"}`);
   return parts.join(" · ");
 }

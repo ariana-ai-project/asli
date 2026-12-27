@@ -63,6 +63,8 @@ export function deliverPass(env, r) {
 
 /** متنِ کوتاهِ وضعیتِ پیامک برای کارشناس — بی رمز */
 export function smsNote(d, masked) {
+  // پیام‌های متنی در پنجره‌های راست‌به‌چپ هم ترتیب دو نیمهٔ شماره را حفظ کنند.
+  masked = `\u2066${masked}\u2069`;
   if (d.sent) return `📱 پیامک برای ${masked} فرستاده شد.`;
   if (d.via === "hold") return `📱 پیامک برای ${masked} نرفت (حالت آزمایشی؛ فقط ثبت شد).`;
   return d.error ? `⚠️ پیامکِ واقعی برای ${masked} نرفت: ${d.error}` : `📱 پیامک فعلاً خاموش است (شبیه‌سازی).`;

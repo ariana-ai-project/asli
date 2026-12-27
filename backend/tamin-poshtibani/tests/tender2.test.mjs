@@ -315,3 +315,20 @@ test("جستجوی هوشمند مناقصه: همان مدل، کلید و ور
   await (await import("../../../worker/tender.js")).tenderDiscoverTick(env);
   assert.equal(get("SELECT state FROM tender_jobs WHERE tender_id=? ORDER BY id DESC LIMIT 1", id).state, "error");
 });
+
+test("کف دقیق ریالی، محرمانگی و اجرای یک‌بارهٔ پیشنهاد پیش از شروع", {skip:SKIP}, async()=>{
+  const {id,code,H}=await fresh({sealed_s:0},{start_in_min:10});
+  const p=await call("POST","/tender/"+code+"/proxy",{min:900000},H.A);
+  assert.equal(p.status,200);
+  const admin=await call("GET","/support/tenders/"+id,null,SUP);
+  assert.ok(admin.data.invites.some(i=>i.proxy_active));
+  assert.ok(admin.data.invites.every(i=>!("proxy_min" in i)));
+  run("UPDATE tenders SET start_at=? WHERE id=?", Date.now()-60000,id);
+  await tenderTick(env); await tenderTick(env);
+  assert.equal(get("SELECT COUNT(*) AS n FROM tender_bids WHERE tender_id=?",id).n,1);
+  assert.equal(get("SELECT best_amount FROM tenders WHERE id=?",id).best_amount,1000000);
+  const f=await fresh({start_price:100000000,floor_pct:45,show_prices:true});
+  const bid=amount=>call("POST","/tender/"+f.code+"/bid",{amount},f.H.A);
+  assert.equal((await bid(54999999)).status,409);
+  assert.equal((await bid(55000000)).status,200);
+});

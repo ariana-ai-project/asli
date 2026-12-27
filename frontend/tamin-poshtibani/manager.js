@@ -1564,6 +1564,11 @@
         const parsed = await TP.importExcel(f, (t) => busy.set(esc(t)));
         const st = parsed.stats;
         const payload = TP.importPayload(parsed);
+        if (st.badQty) {
+          const invalid = payload.open.filter(r => r.items.some(i => (i.state === "open" || i.state === "hold") && i.qty == null));
+          if (invalid.length) throw new Error("مقدار قلم باز در این درخواست‌ها خالی یا نامعتبر است " +
+            invalid.slice(0,8).map(r=>r.id).join("، ") + (invalid.length>8 ? " و " + M(invalid.length-8) + " درخواست دیگر" : "") + ". هیچ ردیفی ارسال نشد.");
+        }
         busy.set(`ارسال ${payload.open.length} درخواست باز به سامانه…`);
         const { import_id } = await TP.api("/import/begin", { body: { filename: f.name, stats: st } });
         const chunks = TP.chunkRequests(payload.open, 600); let k = 0, newR = 0;

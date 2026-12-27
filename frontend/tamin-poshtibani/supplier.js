@@ -37,7 +37,8 @@
   }
 
   /* ---------- پارامترهای ورود: لینک پیامک یا مینی‌اپ تلگرام ---------- */
-  const hp = new URLSearchParams(location.hash.slice(1));
+  const initialHash = location.hash.slice(1);
+  const hp = new URLSearchParams(initialHash);
   const store = {
     get(k) { try { return localStorage.getItem(k) || ""; } catch (_) { return ""; } },
     set(k, v) { try { if (v) localStorage.setItem(k, v); else localStorage.removeItem(k); } catch (_) { /* حالت خصوصی */ } },
@@ -49,7 +50,11 @@
   const inTg = !!tgData;
   const previousKey = store.get("sp.k");
   const key = hp.get("k") || previousKey;
-  const linkThread = new URLSearchParams(location.search).get("t") || "";
+  const linkThread = hp.get("t") || new URLSearchParams(location.search).get("t") || "";
+  if (!inTg && hp.has("k")) {
+    fetch(API + "/sp/open", {method:"POST",headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({k:key,thread_id:linkThread}),keepalive:true}).catch(()=>{});
+  }
   const entryLink = JSON.stringify([key, linkThread]);
   if (hp.get("k")) store.set("sp.k", hp.get("k"));
   if (inTg) {
@@ -160,7 +165,7 @@
     if (e.key === "sp.session" && S.session && S.session !== e.newValue) endIdleSession("برای ادامه دوباره با رمز وارد شوید.", false);
   });
   window.addEventListener("hashchange", () => {
-    if (!inTg && new URLSearchParams(location.hash.slice(1)).get("k") !== hp.get("k")) location.reload();
+    if (!inTg && location.hash.slice(1) !== initialHash) location.reload();
   });
 
   async function api(path, opt) {
@@ -218,14 +223,14 @@
   const askLogout = () => modal("خروج", "<p>بعد از خروج، برای ورود دوباره باید «ارسال رمز به پیامک» را بزنید.</p>", logout, "خروج", "انصراف");
 
   /* ---------- ورود ---------- */
-  /* کارتِ ورود با شش خانهٔ رمزِ پیامک (ui.js) روی «مه ساحلی» */
-  function renderLogin(msg, ok) {
+  /* کارتِ ورود با چهار خانهٔ رمزِ پیامک (ui.js) روی «مه ساحلی» */
+  function renderLogin(msg, ok, legacy = false) {
     S.me = null;
     app.className = ""; lockPhone(false);
     UI.mountBg("fog");
     app.innerHTML = key
-      ? UI.login({ title: "ورود به پنل تأمین‌کنندگان", sub: "رمز ورود پیامک را بنویسید", len: 4, max: 6, error: msg, ok, company: S.company, system: "پاسخ به استعلام خرید",
-        alt: `<button class="tp-btn" type="button" id="rs">📱 رمز ندارم — ارسال رمز به پیامک</button>`, foot: `<button type="button" data-help="login.supplier">راهنما</button>` })
+      ? UI.login({ title: "ورود به پنل تأمین‌کنندگان", sub: "رمز ورود پیامک را بنویسید", len: legacy ? 6 : 4, max: legacy ? 6 : 4, error: msg, ok, company: S.company, system: "پاسخ به استعلام خرید",
+        alt: `<button type="button" class="tp-btn sm" id="pin-mode">${legacy ? "رمز چهاررقمی دارم" : "رمز شش‌رقمی دارم"}</button><button class="tp-btn" type="button" id="rs">📱 رمز ندارم — ارسال رمز به پیامک</button>`, foot: `<button type="button" data-help="login.supplier">راهنما</button>` })
       : `<div class="tp-auth"><div class="tp-auth-card"><div class="tp-auth-head"><div class="tp-auth-brand"><img src="../assets/logo-new.jpg" alt=""><div><b>${esc(S.company)}</b><span>پنل تأمین‌کنندگان</span></div></div>${UI.themeBtn()}</div>
           <h1>لینک ورود ناقص است</h1><p class="tp-auth-sub">لینک را از آخرین پیامک باز کنید.</p></div></div>`;
     UI.help.set("login.supplier");
@@ -236,8 +241,9 @@
       store.set("sp.sessionLink", entryLink); store.set("sp.session", d.session); store.set("sp.k", key);
       boot();
     } });
+    $("#pin-mode").onclick = () => renderLogin("",false,!legacy);
     $("#rs").onclick = async () => {
-      try { const d = await api("/sp/resend", { json: { k: key } }); L.setErr(d.sent ? `رمز ورود به ${d.to} پیامک شد.` : (d.note || "پیامک فرستاده نشد."), d.sent); }
+      try { const d = await api("/sp/resend", { json: { k: key } }); L.setErr(d.sent ? `رمز ورود به \u2066${d.to}\u2069 پیامک شد.` : (d.note || "پیامک فرستاده نشد."), d.sent); }
       catch (e) { L.setErr(e.message); }
     };
   }
@@ -268,7 +274,7 @@
       if (Array.isArray(d.term_required) && d.term_required.length) TERM_REQUIRED = d.term_required;
       S.pfRead = d.pf_read === true;
       if (!S.threads.length) { app.className = ""; lockPhone(false); app.innerHTML = `${top()}<div class="sp-center"><div class="sp-box"><h2>فعلاً استعلامی نیست</h2><p class="lead">وقتی کارشناس خرید استعلامی بفرستد، همین‌جا دیده می‌شود.</p></div></div>`; return; }
-      const want = parseInt(hp.get("t") || store.sget("sp.th"), 10);
+      const want = parseInt(linkThread || store.sget("sp.th"), 10);
       await openThread(S.threads.some((t) => t.id === want) ? want : S.threads[0].id, true);
       startPoll();
     } catch (e) {
@@ -294,7 +300,9 @@
   }
   /** خواندنِ دوبارهٔ استعلام؛ quiet: فقط داده (کارِ بات خودش کارت می‌گذارد و یک بار رسم می‌کند) */
   async function loadThread(quiet) {
-    const d = await api(`/sp/thread/${S.th}`);
+    const tid = S.th;
+    const d = await api(`/sp/thread/${tid}`);
+    if (tid !== S.th) return;
     S.d = d; S.rev = d.thread.rev; S.lastMsg = d.msgs.length ? d.msgs[d.msgs.length - 1].id : 0;
     if (typeof d.pf_read === "boolean") S.pfRead = d.pf_read;
     for (const l of d.lines) if (!S.dirty.has(l.id)) { S.extra[l.id] = l.extra.slice(); S.lineTerms[l.id] = l.terms ? { ...l.terms } : null; }
@@ -791,6 +799,10 @@
   }
   async function submitBot(ids, pf, cardId) {
     /* «پیش‌فاکتورِ رسمی 🔒»: همان مسیرِ پنل — سند، سنجش و بعد ارسال */
+    if (requiresFile(ids) && !offpfLocked(ids)) {
+      if (pf) S.pfFile=pf;
+      return submitDialog(ids);
+    }
     if (offpfLocked(ids)) return offpfUpload("submit", ids, async (id) => {
       try {
         const r = await api(`/sp/thread/${S.th}/submit`, { json: { line_ids: ids, offpf_id: id } });
@@ -930,10 +942,30 @@
       ${f.can_upload ? `<div>تا <b>${when(f.deadline_at)}</b> (${left}) پیش‌فاکتورِ رسمیِ مهر و امضادار با دست‌کم ${fa(f.min_valid_h)} ساعت اعتبار بفرستید.</div>` : `<div>${st}</div>`}
       ${low}${last}${f.can_upload ? `<div><button class="tp-btn primary" data-fc-up>🧾 بارگذاریِ پیش‌فاکتورِ رسمی</button></div>` : ""}</div>`;
   }
-  const offpfLocked = (ids) => S.d.lines.some((l) => ids.includes(l.id) && !l.unavailable && l.limits && l.limits.offpf && l.limits.offpf.lock);
+  const requiresFile = (ids) => ids.some(id => {
+    const l = lineOf(id);
+    return l && !l.unavailable && l.limits?.offpf?.lock;
+  });
+  const requiredBadge = l => l.limits?.offpf?.lock && !l.unavailable
+    ? '<span class="sp-pf-required">پیش‌فاکتور الزامی</span>' : "";
+  function requestInvoice(ids) {
+    const thread = S.th;
+    return modal("پیوست پیش‌فاکتور الزامی است",`<p>فایل PDF یا عکس پیش‌فاکتور را برای این اقلام انتخاب کنید.</p>
+      ${ids.filter(id=>requiresFile([id])).map(id=>`<p>${esc(tag(lineOf(id)))}</p>`).join("")}`,
+      () => pickFile(".pdf,image/*", file=>{
+        if (S.th !== thread) return;
+        if (!file.size) return say("فایل خالی است.");
+        S.pfFile = file;
+        renderAll();
+        submitDialog(ids);
+      }), "انتخاب فایل", "برگشت");
+  }
+  const offpfLocked = (ids) => S.d.lines.some((l) => ids.includes(l.id) && !l.unavailable && l.limits && l.limits.offpf && l.limits.offpf.lock && !l.limits.offpf.fileOnly);
   /** فایل‌گیر در همان کلیک؛ بعد سنجشِ هوشمند و حکم. done(id): بعد از ثبت (برای «📤 ارسال») */
   function offpfUpload(stage, ids, done) {
-    pickFile(".pdf,image/*", async (f) => {
+    const thread = S.th;
+    const upload = async (f) => {
+      if (thread !== S.th) return;
       const w = say("مدل پیش‌فاکتورِ رسمی را با پیشنهادِ شما می‌سنجد — چند لحظه…", "⏳ در حال بررسی");
       let r;
       try {
@@ -941,8 +973,10 @@
           { method: "POST", body: f, headers: { "Content-Type": f.type || "application/octet-stream" } });
       } catch (e) { w.remove(); return say(e.message); }
       w.remove();
-      offpfVerdict(r, stage, done);
-    });
+      if (thread === S.th) offpfVerdict(r, stage, done);
+    };
+    if (stage === "submit" && S.pfFile) return upload(S.pfFile);
+    pickFile(".pdf,image/*", upload);
   }
   function offpfVerdict(r, stage, done) {
     const li = (xs) => `<ul class="sp-fcul">${(xs || []).map((x) => `<li>${esc(x.msg)}</li>`).join("")}</ul>`;
@@ -967,15 +1001,17 @@
 
   function pdfBar(mobile = false) {
     if (!S.d.lines.some((l) => EDITABLE.includes(l.state))) return "";
+    const required = S.d.lines.filter(l=>EDITABLE.includes(l.state) && requiresFile([l.id]));
     return `<div class="sp-row sp-pdf-bar">
-      <button class="tp-btn primary" data-read-pdf ${S.d.draft_read_used || draftReadsPending.has(S.th) ? "disabled" : ""}>${S.d.draft_read_used ? "خوانش انجام شده" : "بارگذاری پیش‌فاکتور"}</button>
+      ${required.length ? `<div class="sp-pf-notice"><b>ارسال پیش‌فاکتور الزامی است</b> · ${required.map(l=>esc(tag(l,45))).join("، ")}<br>فایل را برای خوانش هوشمند بارگذاری کنید یا فرم را دستی تکمیل و فایل را هنگام ارسال پیوست کنید.</div>` : ""}
+      <button class="tp-btn primary" data-read-pdf ${S.d.draft_read_used || draftReadsPending.has(S.th) ? "disabled" : ""}>${S.d.draft_read_used ? "خوانش انجام شده" : "بارگذاری و خوانش پیش‌فاکتور"}</button>
       ${mobile ? '<button class="tp-btn" data-manual-form>فرم اقلام</button>' : '<span class="sp-muted">ورود اطلاعات با تأیید شما</span>'}
     </div>`;
   }
   function bindPdf(root) {
     $$("[data-manual-form]", root).forEach((b) => { b.onclick = () => openFormSheet(); });
     $$("[data-read-pdf]", root).forEach((b) => {
-      b.onclick = () => pickFile("", (file) => {
+      b.onclick = () => pickFile(".pdf,image/*", (file) => {
         if (!file.size || file.size > 10 * 1048576) return say("یک فایل تا ۱۰ مگابایت انتخاب کنید.");
         modal("خوانش پیش‌فاکتور", `<p><b>${esc(file.name)}</b></p><p>فایل و مشخصات اقلام برای خوانش خودکار ارسال می‌شوند. هر تأمین‌کننده برای این استعلام یک بار می‌تواند از این امکان استفاده کند. در مرحلهٔ بعد، فیلدهای پیشنهادی را بررسی و انتخاب کنید.</p>`,
           () => readDraftFile(file), "ارسال برای خوانش", "انصراف");
@@ -1012,6 +1048,7 @@
     }
   }
   function reviewPdf(file, suggestions) {
+    const thread = S.th;
     const entries = [];
     const cards = suggestions.map((item) => {
       const l = lineOf(item.line_id);
@@ -1038,15 +1075,17 @@
     }).join("");
     if (!entries.length) return say("اطلاعات قابل تطبیقی برای اقلام این استعلام پیدا نشد. فرم را دستی تکمیل کنید.");
     const unmatched = S.d.lines.filter((l) => EDITABLE.includes(l.state) && !l.unavailable && !suggestions.some((s) => s.line_id === l.id));
+    const required = suggestions.some(x=>requiresFile([x.line_id]));
     const d = modal("بررسی اطلاعات پیش‌فاکتور", `<p>پیشنهادهای قابل اعمال از ابتدا تیک دارند. تیک مواردی را که نمی‌خواهید بردارید. پس از تأیید می‌توانید پیش‌نویس را ویرایش کنید.</p>
       ${cards}${unmatched.length ? `<p>بدون تطابق قطعی: ${unmatched.map((l) => esc(tag(l, 70))).join("، ")}</p>` : ""}
-      <label><input type="checkbox" data-attach-source> فایل اصلی هم هنگام ارسال برای کارشناس پیوست شود</label>`,
+      <label><input type="checkbox" data-attach-source checked ${required ? "disabled" : ""}> فایل اصلی همراه اطلاعات برای کارشناس ارسال شود ${required ? "(الزامی)" : ""}</label>`,
       null, "تأیید و ورود به پیش‌نویس", "انصراف");
     d.classList.add("sp-pdf-review");
     const yes = $("[data-y]", d), selected = () => $$("[data-pdf-field]:checked", d);
-    d.onchange = () => { yes.disabled = !selected().length; };
+    d.onchange = () => { yes.disabled = !selected().length && !$("[data-attach-source]",d).checked; };
     d.onchange();
     yes.onclick = async () => {
+      if (S.th !== thread) { d.remove(); return; }
       const changes = new Map();
       for (const input of selected()) {
         const { item, field, mode } = entries[+input.dataset.pdfField];
@@ -1070,10 +1109,22 @@
         } catch (e) { errors.push(`${tag(lineOf(id), 60)} — ${e.message}`); }
       }
       d.remove();
-      if (attach && saved.length) S.pfFile = file;
+      if (S.th !== thread) return;
+      S.pfFile = attach ? file : null;
+      // فقط مقدارهایی که تأیید شده‌اند ذخیره می‌شوند. ارسال همیشه یک تأیید جدا دارد.
+      if (attach && saved.length && !errors.length) {
+        for (const id of saved) {
+          try { await api(`/sp/line/${id}/ready`, {json:{on:true}}); }
+          catch(e) { errors.push(e.message); }
+        }
+      }
+      if (S.th !== thread) return;
       S.tab = "spec";
       try {
         await loadThread();
+        if (S.th !== thread) return;
+        if (attach && saved.length && !errors.length && !pending().length && saved.every(id=>lineOf(id)?.state==="ready"))
+          return submitDialog(saved);
         if (!phoneMode) openFormSheet(saved[0]);
         if (saved.length) jumpTo(`[data-line="${saved[0]}"]`);
       } catch (e) { errors.push(e.message); }
@@ -1269,7 +1320,7 @@
         <header><h3>${code(l)}${esc(l.title)}${l.model_no ? ` — مدل ${fa(l.model_no)}` : ""}</h3>
           <span>${qty(l.req_qty)} ${esc(l.req_unit || "")}</span></header>
         <div class="sp-muted">${esc(l.layers.map((x) => `${x.k}: ${x.v}`).join(" · "))}</div>
-        ${availabilityBox(l)}
+        ${requiredBadge(l)}${availabilityBox(l)}
         ${l.unavailable ? `<div class="sp-muted">عدم تأمین · ${esc(l.state_fa)}</div>` : ""}
         ${l.state === "final" && S.d.revise ? `<button class="tp-btn sm" data-revise="${l.id}">اصلاح پاسخ</button>` : ""}
       </article>`;
@@ -1327,12 +1378,13 @@
     const ready = S.d.lines.filter((l) => l.state === "ready");
     const blocked = pending();
     return `<div class="sp-sendbox">
+      <div class="sp-pf-required" data-pf-required hidden>ارسال فایل پیش‌فاکتور همراه این پیشنهاد الزامی است.</div>
       <div class="sp-row"><b>ارسال برای کارشناس</b><span class="sp-muted" data-pick-count>${fa(ready.length)} پاسخ آماده</span>${UI.info("sup.panel", "راهنما")}</div>
       ${blocked.length ? `<div class="sp-muted">برای ارسال، اقلام زیر را تکمیل و «آمادهٔ ارسال» کنید یا تیک قیمت را بردارید.
         ${blocked.map((l) => `<div>${code(l)}${esc(l.title)} — ${esc(missOf(l).join("، ") || "منتظر تأیید شما")}</div>`).join("")}</div>` : ""}
       <div class="sp-row" style="margin-top:8px">
         <label class="tp-btn sm sp-pfplus">پیوست فایل اصلی<input type="file" data-pf-pick accept=".pdf,image/*" hidden></label>
-        ${S.pfFile ? `<span class="sp-pfname">${esc(S.pfFile.name)} <button class="tp-btn xs" data-pf-clear title="برداشتن">✕</button></span>` : '<span class="sp-muted">اختیاری</span>'}
+        ${S.pfFile ? `<span class="sp-pfname">${esc(S.pfFile.name)} <button class="tp-btn xs" data-pf-clear title="برداشتن">✕</button></span>` : '<span class="sp-muted" data-pf-hint></span>'}
         <span class="sp-grow"></span><button class="tp-btn" data-preview="${where}">پیش‌نمایش پیش‌فاکتور</button>
         <button class="tp-btn primary" data-send-box="${where}">ارسال…</button>
       </div></div>`;
@@ -1373,7 +1425,7 @@
     const sum = ready.reduce((s, l) => s + (l.unavailable ? 0 : Math.round(l.total || 0)), 0);
     let h = `<div class="sp-card"><header><h3>اقلام آمادهٔ ارسال</h3></header>`;
     h += ready.length ? `<div class="sp-scroll"><table class="sp-table"><thead><tr><th></th><th>قلم</th><th>مقدار</th><th>واحد</th><th>قیمت واحد (ریال)</th><th>قیمت کل (ریال)</th></tr></thead><tbody>
-      ${ready.map((l) => `<tr><td><input type="checkbox" data-pick="${l.id}" ${S.excluded.has(l.id) ? "" : "checked"}></td><td class="t">${code(l)}${esc(l.s_title || l.title)}</td>${l.unavailable ? '<td colspan="4">ندارم</td>' : `<td>${qty(l.qty)}</td><td>${esc(l.unit || "")}</td><td>${money(l.price)}</td><td>${money(l.total)}</td>`}</tr>`).join("")}
+      ${ready.map((l) => `<tr><td><input type="checkbox" data-pick="${l.id}" ${S.excluded.has(l.id) ? "" : "checked"}></td><td class="t">${code(l)}${esc(l.s_title || l.title)} ${requiredBadge(l)}</td>${l.unavailable ? '<td colspan="4">ندارم</td>' : `<td>${qty(l.qty)}</td><td>${esc(l.unit || "")}</td><td>${money(l.price)}</td><td>${money(l.total)}</td>`}</tr>`).join("")}
       </tbody><tfoot><tr><td></td><td class="t">جمع</td><td colspan="3"></td><td data-selected-sum>${money(sum)}</td></tr></tfoot></table></div>
       <div class="sp-muted" style="margin-top:6px">🧾 شرایط فاکتور: ${esc(termsLine(S.termsDraft)) || "—"}</div>`
       : `<p class="sp-muted">هنوز قلمی «آمادهٔ ارسال» نیست. ${UI.info("sup.panel", "راهنما")}</p>`;
@@ -1542,6 +1594,9 @@
       const count = S.d.lines.filter((l) => l.state === "ready").length;
       Q("[data-pick-count]").forEach((c) => { c.textContent = count === selected.length ? `${fa(count)} پاسخ آماده`
         : `${fa(selected.length)} از ${fa(count)} پاسخ آماده انتخاب شده · تغییر در «ارسال‌ها و پیش‌فاکتور»`; });
+      const required = requiresFile(selected.map(l=>l.id));
+      Q("[data-pf-required]").forEach(el=>{el.hidden=!required;});
+      Q("[data-pf-hint]").forEach(el=>{el.textContent=required ? "PDF یا عکس پیش‌فاکتور" : "اختیاری";});
       const blocked = pending().length > 0 || !selected.length;
       Q("[data-send-box], [data-send-ready]").forEach((b) => {
         b.disabled = blocked;
@@ -1577,6 +1632,8 @@
       }, "اعلام عدم تأمین", "انصراف");
     }
     /* خوانش هوشمند خاموش: اول پیش‌نمایشِ همان پیش‌فاکتوری که سامانه می‌سازد، «📤 ارسال» در همان پنجره */
+    if (offpfLocked(ids)) return doSubmit(ids);
+    if (requiresFile(ids) && !S.pfFile) return requestInvoice(ids);
     if (!S.pfRead) return previewDialog(ids, true);
     const ls = S.d.lines.filter((l) => ids.includes(l.id));
     const pf = S.pfFile;
@@ -1636,6 +1693,7 @@
   async function doSubmit(ids, offpfId) {
     /* «پیش‌فاکتورِ رسمی 🔒»: اول سند (فایل‌گیر در همان کلیک)، سنجش و حکم، بعد ارسال با همان سند */
     if (!offpfId && offpfLocked(ids)) return offpfUpload("submit", ids, (id) => doSubmit(ids, id));
+    if (!offpfId && requiresFile(ids) && !S.pfFile) return requestInvoice(ids);
     if (offpfId) {
       try {
         const r = await api(`/sp/thread/${S.th}/submit`, { json: { line_ids: ids, offpf_id: offpfId } });
@@ -1747,14 +1805,16 @@
     onPhoneMode();
     S.busy = true;
     try {
-      const r = await api(`/sp/poll?t=${S.th}&since=${S.lastMsg}`);
+      const tid = S.th;
+      const r = await api(`/sp/poll?t=${tid}&since=${S.lastMsg}`);
+      if (tid !== S.th || !S.d) return;
       addMsgs(r.msgs);
       const typing = document.activeElement && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName);
       if (r.rev !== S.rev && !S.dirty.size && !S.termsDirty && !typing && !S.flow) await loadThread();
       if (++tick % 5 === 0 && S.threads.length > 1) { const d = await api("/sp/me"); S.threads = d.threads || S.threads; }
       const ck = $(".ph-clock"); if (ck) ck.textContent = PH.clock();
     } catch (e) { if (e.status === 401 && !inTg) { stopPoll(); renderLogin("نشست شما تمام شده است؛ دوباره وارد شوید."); } }
-    S.busy = false;
+    finally { S.busy = false; }
   }
   window.addEventListener("beforeunload", (e) => { if (S.dirty.size || S.termsDirty) { e.preventDefault(); e.returnValue = ""; } });
 

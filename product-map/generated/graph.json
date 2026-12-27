@@ -277,6 +277,7 @@
     "POST /sp/x/send",
     "POST /sp/x/tglink",
     "POST /sp/x/thread/{}/handback",
+    "POST /sp/x/thread/{}/hide",
     "POST /sp/x/thread/{}/remind",
     "POST /sp/x/thread/{}/takeover"
    ],
@@ -1505,6 +1506,7 @@
     "backend/tamin-poshtibani/tests/final-call.test.mjs",
     "backend/tamin-poshtibani/tests/multiprice.test.mjs",
     "backend/tamin-poshtibani/tests/phase4b3.test.mjs",
+    "backend/tamin-poshtibani/tests/supplier.test.mjs",
     "backend/tamin-poshtibani/tests/terms-company.test.mjs"
    ],
    "tables": {
@@ -1909,6 +1911,7 @@
      "legal_auth_guard",
      "legal_calls",
      "legal_chats",
+     "legal_delete_queue",
      "legal_files",
      "legal_sessions",
      "legal_text_files",
@@ -1920,6 +1923,7 @@
      "legal_auth_guard",
      "legal_calls",
      "legal_chats",
+     "legal_delete_queue",
      "legal_files",
      "legal_sessions",
      "legal_text_files",
@@ -2117,13 +2121,16 @@
     "w": [
      "events",
      "sp_tg",
+     "sp_threads",
      "tender_invites",
      "tender_sessions"
     ],
     "r": [
      "experts",
      "sp_lines",
+     "sp_phones",
      "sp_tg",
+     "sp_threads",
      "tender_bids",
      "tender_invites",
      "tender_sessions"
@@ -2701,6 +2708,7 @@
     "POST /sp/line/{}/ready",
     "POST /sp/line/{}/revise",
     "POST /sp/offpf/{}/decide",
+    "POST /sp/open",
     "POST /sp/thread/{}/clear",
     "POST /sp/thread/{}/msg",
     "POST /sp/thread/{}/offpf",
@@ -3830,13 +3838,16 @@
     "w": [
      "events",
      "sp_tg",
+     "sp_threads",
      "tender_invites",
      "tender_sessions"
     ],
     "r": [
      "experts",
      "sp_lines",
+     "sp_phones",
      "sp_tg",
+     "sp_threads",
      "tender_bids",
      "tender_invites",
      "tender_sessions"
@@ -7271,7 +7282,9 @@
    ],
    "tables": {
     "r": [],
-    "w": []
+    "w": [
+     "sp_threads"
+    ]
    }
   },
   {
@@ -9792,6 +9805,24 @@
    }
   },
   {
+   "key": "POST /sp/open",
+   "file": "worker/sp-api.js",
+   "fn": "spRoute",
+   "features": [
+    "sup.panel"
+   ],
+   "uses": [],
+   "tables": {
+    "r": [
+     "sp_phones",
+     "sp_threads"
+    ],
+    "w": [
+     "sp_threads"
+    ]
+   }
+  },
+  {
    "key": "POST /sp/resend",
    "file": "worker/sp-api.js",
    "fn": "spRoute",
@@ -10114,6 +10145,22 @@
    ],
    "uses": [
     "worker/ai-takeover.js#handbackThread",
+    "worker/sp-core.js#threadFor"
+   ],
+   "tables": {
+    "r": [],
+    "w": []
+   }
+  },
+  {
+   "key": "POST /sp/x/thread/{}/hide",
+   "file": "worker/sp-api.js",
+   "fn": "spRoute",
+   "features": [
+    "corr.main"
+   ],
+   "uses": [
+    "worker/sp-core.js#hideThread",
     "worker/sp-core.js#threadFor"
    ],
    "tables": {
@@ -11638,6 +11685,13 @@
    "path": "/sp/x/bundle/{}/accept",
    "routes": [
     "POST /sp/x/bundle/{}/accept"
+   ]
+  },
+  {
+   "from": "frontend/tamin-poshtibani/correspond.js#bind",
+   "path": "/sp/x/thread/{}/hide",
+   "routes": [
+    "POST /sp/x/thread/{}/hide"
    ]
   },
   {
@@ -13222,13 +13276,6 @@
    ]
   },
   {
-   "from": "frontend/tamin-poshtibani/supplier.js#offpfUpload",
-   "path": "/sp/thread/{}/offpf",
-   "routes": [
-    "POST /sp/thread/{}/offpf"
-   ]
-  },
-  {
    "from": "frontend/tamin-poshtibani/supplier.js#pfBot",
    "path": "/sp/bundle/{}/proforma",
    "routes": [
@@ -13296,6 +13343,13 @@
    "path": "/sp/line/{}",
    "routes": [
     "PUT /sp/line/{}"
+   ]
+  },
+  {
+   "from": "frontend/tamin-poshtibani/supplier.js#reviewPdf",
+   "path": "/sp/line/{}/ready",
+   "routes": [
+    "POST /sp/line/{}/ready"
    ]
   },
   {
@@ -13373,6 +13427,13 @@
    "path": "/sp/line/{}/ready",
    "routes": [
     "POST /sp/line/{}/ready"
+   ]
+  },
+  {
+   "from": "frontend/tamin-poshtibani/supplier.js#upload",
+   "path": "/sp/thread/{}/offpf",
+   "routes": [
+    "POST /sp/thread/{}/offpf"
    ]
   },
   {
@@ -15359,6 +15420,7 @@
     "expert.account",
     "expert.detail",
     "expert.quotes",
+    "expert.terms",
     "expert.tray",
     "login.supplier",
     "login.support",
@@ -15378,6 +15440,7 @@
     "worker/sp-bot.js",
     "worker/sp-core.js",
     "worker/sp-voicemode.js",
+    "worker/terms-locks.js",
     "worker/voice-core.js"
    ]
   },

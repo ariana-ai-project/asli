@@ -30,7 +30,7 @@ import { raiseAlarm } from "./alarms.js";
 import { telegram } from "./telegram.js";
 import { usdTable } from "./usd.js";
 import { runDiscovery, MARKETS, MAX_MARKETS, MODEL as DISCOVERY_MODEL } from "./discovery.js";
-import { TENDER_DEFAULTS, tenderState, bidRange, checkBid, extendOnBid, bestOf, ranksOf, mineOf, rankDrops, proxyRun, numWords } from "./tender-core.js";
+import { floorOf, TENDER_DEFAULTS, tenderState, bidRange, checkBid, extendOnBid, bestOf, ranksOf, mineOf, rankDrops, proxyRun, numWords } from "./tender-core.js";
 
 export const TENDER_DDL = `
 CREATE TABLE IF NOT EXISTS tenders (id INTEGER PRIMARY KEY, code TEXT NOT NULL UNIQUE, title TEXT NOT NULL, item_code TEXT, item_title TEXT, spec TEXT, terms TEXT, qty REAL NOT NULL, unit TEXT NOT NULL, start_price INTEGER NOT NULL, step_pct REAL NOT NULL DEFAULT 0.5, step_min INTEGER NOT NULL DEFAULT 0, floor_pct REAL NOT NULL DEFAULT 30, jump_pct REAL NOT NULL DEFAULT 10, ext_window_s INTEGER NOT NULL DEFAULT 180, ext_s INTEGER NOT NULL DEFAULT 180, ext_max INTEGER NOT NULL DEFAULT 0, ext_count INTEGER NOT NULL DEFAULT 0, show_names INTEGER NOT NULL DEFAULT 0, duration_s INTEGER NOT NULL DEFAULT 1800, start_at INTEGER, end_at INTEGER, state TEXT NOT NULL DEFAULT 'draft', best_amount INTEGER, best_alias INTEGER, best_bid_id INTEGER, winner_alias INTEGER, ended_at INTEGER, cancel_reason TEXT, rev INTEGER NOT NULL DEFAULT 0, created_by TEXT, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL);
@@ -302,6 +302,13 @@ export async function tenderTick(env, ctx) {
       RETURNING id, title, qty, unit, start_at, end_at, sealed_end_at`).bind(n, n, n).all().catch(() => ({ results: [] }))).results || [];
   for (const t of started) supPush(env, ctx, t, `🟢 مناقصهٔ «${t.title}» شروع شد`,
     `${faN(t.qty)} ${t.unit} · ${t.sealed_end_at && t.sealed_end_at > n ? `دور سربسته تا ${faN(Math.round((t.sealed_end_at - n) / 60e3))} دقیقه، ` : ""}${faN(minsLeft(t))} دقیقه تا پایان`);
+  // پیشنهاد ثبت شده پیش از شروع، حتی اگر هیچ‌کس صفحه را باز نکند.
+  // شرط rev در commitBids و best_amount مانع ثبت تکراری در اجرای همزمان می‌شوند.
+  const pending = await env.DB.prepare(`SELECT t.* FROM tenders t WHERE t.state='scheduled' AND t.proxy_on=1
+    AND t.start_at<=? AND t.end_at>? AND t.sealed_end_at IS NULL AND t.best_amount IS NULL
+    AND EXISTS (SELECT 1 FROM tender_invites i WHERE i.tender_id=t.id AND i.on_list=1 AND i.proxy_min IS NOT NULL)
+    ORDER BY t.end_at LIMIT 10`).bind(n,n).all();
+  for (const t of pending.results || []) await runProxies(env,t,ctx,new Set());
   const due = (await env.DB.prepare("SELECT * FROM tenders WHERE state='scheduled' AND (end_at<=? OR (sealed_end_at IS NOT NULL AND sealed_done=0 AND sealed_end_at<=?)) LIMIT 20").bind(n, n).all()
     .catch(() => ({ results: [] }))).results || [];
   let done = 0;
@@ -538,7 +545,7 @@ export async function tenderDetail(env, id, ctx, fp) {
     lots: lots.map((l) => ({ id: l.id, code: l.code, title: l.title, lot_no: l.lot_no, state: tenderState(l, n), best_amount: l.best_amount })),
     invites: inv.map((i) => ({ alias: i.alias, label: aliasLabel(i.alias), name: i.name, phone: i.phone, source: i.source, info: parse(i.info, null), on: !!i.on_list,
       sms_at: i.sms_at, sms_state: i.sms_state, sms_err: i.sms_err, seen_at: i.seen_at, locked: !!(i.lock_until && i.lock_until > n),
-      proxy_min: i.proxy_min, accepted_at: i.accepted_at, notify_off: !!i.notify_off, outbid_n: i.outbid_n || 0,
+      proxy_active: i.proxy_min != null, accepted_at: i.accepted_at, notify_off: !!i.notify_off, outbid_n: i.outbid_n || 0,
       rank: ranks.get(i.alias) ? ranks.get(i.alias).rank : null, best: ranks.get(i.alias) ? ranks.get(i.alias).amount : null, last_at: lastBy.get(i.alias) ? lastBy.get(i.alias).at : null })),
     bids: bids.map((b) => ({ id: b.id, alias: b.alias, name: names.get(b.alias) || aliasLabel(b.alias), amount: b.amount, at: b.at, state: b.state, orig_amount: b.orig_amount,
       fix_reason: b.fix_reason, fix_at: b.fix_at, ext: !!b.ext, auto: !!b.auto, sealed: !!b.sealed })),
@@ -998,8 +1005,8 @@ export async function tenderCsv(env, id) {
   const fmt = (ms) => (ms ? new Date(ms).toLocaleString("fa-IR-u-ca-persian", { timeZone: "Asia/Tehran", hour12: false }) : "");
   const rows = [["مناقصه", t.title], ["مقدار", `${t.qty} ${t.unit}`], ["قیمت شروع (ریال)", t.start_price], ["کمترین قیمت (ریال)", t.best_amount ?? ""],
     ["شروع", fmt(t.start_at)], ["پایان", fmt(t.ended_at || t.end_at)], ["تمدید", t.ext_count], [],
-    ["رتبه", "تأمین‌کننده", "شماره", "بهترین پیشنهاد (ریال)", "جمع کل (ریال)", "پیشنهاد خودکار تا", "آخرین پیشنهاد"],
-    ...d.invites.filter((i) => i.rank).sort((a, b) => a.rank - b.rank).map((i) => [i.rank, i.name, i.phone || "", i.best, Math.round(i.best * t.qty), i.proxy_min || "", fmt(i.last_at)]), [],
+    ["رتبه", "تأمین‌کننده", "شماره", "بهترین پیشنهاد (ریال)", "جمع کل (ریال)", "پیشنهاد خودکار", "آخرین پیشنهاد"],
+    ...d.invites.filter((i) => i.rank).sort((a, b) => a.rank - b.rank).map((i) => [i.rank, i.name, i.phone || "", i.best, Math.round(i.best * t.qty), i.proxy_active ? "فعال" : "خاموش", fmt(i.last_at)]), [],
     ["زمان", "تأمین‌کننده", "مبلغ (ریال)", "وضعیت", "خودکار", "تمدید", "علت اصلاح"],
     ...d.bids.map((b) => [fmt(b.at), b.name, b.amount, b.state === "void" ? "باطل" : b.state === "fixed" ? `اصلاح از ${b.orig_amount}` : "", b.auto ? "بله" : "", b.ext ? "بله" : "", b.fix_reason || ""])];
   const csv = "﻿" + rows.map((r) => r.map(q).join(",")).join("\r\n");
@@ -1227,7 +1234,7 @@ export async function tenderProxy(env, request, code, b, ctx) {
   let min = null;
   if (b && b.min != null && T(b.min) !== "") {
     min = amountOf(b.min);
-    const floor = Math.ceil(t.start_price * (1 - t.floor_pct / 100));
+    const floor = floorOf(t);
     if (!(min > 0)) throw new HttpError("کف قیمت را به ریال بنویسید.");
     if (min > t.start_price) throw new HttpError("کف از قیمت شروع بیشتر است.");
     if (min < floor) throw new HttpError(`کمتر از ${faN(floor)} ریال (کف این مناقصه) پذیرفته نمی‌شود.`);

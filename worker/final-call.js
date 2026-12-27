@@ -786,7 +786,7 @@ async function applyToLines(env, o, asks, lineMap) {
 export async function offpfRequired(env, lines) {
   if (!lines || !lines.length) return false;
   const lim = await C.limitsOfLines(env, lines);
-  return lines.some((l) => { const L = lim.get(l.item_id); return !!(L && L.offpf && L.offpf.lock); });
+  return lines.some((l) => { const L = lim.get(l.item_id); return !!(L?.offpf?.lock && !L.offpf.fileOnly); });
 }
 /** «۱۴۰۵/۰۷/۲۸ — ۱۴:۳۰» برای پیام‌های بات */
 export const fcWhen = when;
@@ -795,6 +795,8 @@ export async function submitOffpf(env, th, lines, offpfId) {
   const o = offpfId ? await env.DB.prepare("SELECT * FROM offpf WHERE id=? AND thread_id=? AND stage='submit'").bind(int(offpfId), th.id).first() : null;
   if (!o) throw new HttpError("این استعلام «پیش‌فاکتورِ رسمی 🔒» می‌خواهد: اول پیش‌فاکتورِ مهر و امضادارِ خودتان را بفرستید تا سنجیده شود.", 422, { offpf: "need" });
   if (o.state !== "ok") throw new HttpError(o.state === "blocked" ? "پیش‌فاکتورِ رسمیِ فرستاده‌شده پذیرفته نشد؛ پیش‌فاکتورِ دیگری بفرستید." : "اول دربارهٔ تفاوت‌های پیش‌فاکتورِ رسمی تصمیم بگیرید («جایگزین شود؟»).", 422, { offpf: o.state });
+  const covered = new Set((parse(o.verdict_json,{})?.lines || []).map(l=>l.id));
+  if (lines.some(l=>!covered.has(l.id))) throw new HttpError("پیش‌فاکتور برای این اقلام بررسی نشده است.",422);
   return o;
 }
 /** بعد از ساختنِ بسته: پیش‌فاکتورِ رسمیِ ارسال، «applied» با شمارهٔ بسته — اعتبارش برای فراخوانِ بعدی هم شمرده می‌شود */

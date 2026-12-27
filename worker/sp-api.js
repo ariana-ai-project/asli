@@ -109,6 +109,9 @@ async function storeBody(env, request, url, aid, prefix) {
   if (!request.body) throw new HttpError("فایلی نرسید.");
   const filename = T(url.searchParams.get("filename")).slice(0, 120) || "file";
   const mime = request.headers.get("content-type") || "application/octet-stream";
+  if (prefix === "sp-pf" && (request.headers.get("content-length")==="0" ||
+      !(/^(application\/pdf|image\/[^;]+)/i.test(mime) || (mime==="application/octet-stream" && /\.(pdf|jpg|jpeg|png|webp)$/i.test(filename)))))
+    throw new HttpError("پیش‌فاکتور را به‌صورت PDF یا تصویر بفرستید.",422);
   const skey = storageKey(aid, `${prefix}-${filename}`);
   try {
     await store.put(skey, request.body, { contentType: mime, size: size || undefined });
@@ -143,6 +146,17 @@ export async function spRoute(request, env, ctx, path, m, url, deps) {
     }
     return json({ bot, botUrl: C.botLink(bot), company: C.COMPANY(env), labels: C.FILE_LABELS, telegram: !!env.TG_SP_BOT_TOKEN });
   }
+  // ثبت باز شدن صفحه با کلید همان شماره. ورود موفق جدا ثبت می‌شود.
+  if (path === "/sp/open" && m === "POST") {
+    const b = await readJson(request);
+    const tid = int(b.thread_id);
+    // بعضی الگوهای پیامک فقط کلید شماره را دارند. لینک مشترک را به چند درخواست نسبت نده.
+    if (T(b.k) && (tid || !b.thread_id)) await env.DB.prepare(`UPDATE sp_threads SET link_opened_at=?
+      WHERE link_opened_at IS NULL AND phone_id=(SELECT id FROM sp_phones WHERE k=?)
+        AND id=COALESCE(?,(SELECT MIN(id) FROM sp_threads WHERE phone_id=(SELECT id FROM sp_phones WHERE k=?) HAVING COUNT(*)=1))`)
+      .bind(Date.now(),T(b.k),tid || null,T(b.k)).run();
+    return json({ok:true});
+  }
   if (path === "/sp/login" && m === "POST") {
     const b = await readJson(request);
     const s = await C.login(env, b.k, b.password);
@@ -167,6 +181,9 @@ export async function spRoute(request, env, ctx, path, m, url, deps) {
     const th = await C.threadFor(env, mm[1], who, { read: true });
     /* «📨 فراخوانِ پیش‌فاکتورِ رسمی» (worker/final-call.js): شمارهٔ پیشنهاد، مهلت، وضعیت و آخرین پیش‌فاکتورِ رسمی */
     const full = await C.threadFull(env, th, who.side);
+    if (who.side === "s" && !th.panel_seen_at) await env.DB.prepare("UPDATE sp_threads SET panel_seen_at=? WHERE id=? AND panel_seen_at IS NULL")
+      .bind(Date.now(),th.id).run();
+    if (who.side === "e") Object.assign(full.thread,{panel_seen_at:th.panel_seen_at,link_opened_at:th.link_opened_at});
     full.final_call = await callForThread(env, th, who.side).catch((e) => { console.error("final call thread", e && e.message); return null; });
     /* «🧭 مذاکرهٔ کارشناس هوشمند» (worker/neg-view.js): دور، حرکت، پیشنهادها، هدف و حد و سندِ راهبرد — فقط سمتِ کارشناس و فقط
        گفت‌وگوی کارشناس هوشمند؛ تأمین‌کننده (پنل و بات) هرگز این کلید را نمی‌گیرد */
@@ -365,6 +382,10 @@ export async function spRoute(request, env, ctx, path, m, url, deps) {
 
   /* --- کارشناس --- */
   const ex = who.expert;
+  if ((mm = /^\/sp\/x\/thread\/(\d+)\/hide$/.exec(path)) && m === "POST") {
+    const th = await C.threadFor(env,mm[1],who,{read:true});
+    return json(await C.hideThread(env, th, ex.id));
+  }
   if ((mm = /^\/sp\/x\/thread\/(\d+)\/remind$/.exec(path)) && m === "POST") {
     const th = await C.threadFor(env, mm[1], who);
     const sms = await C.reminderSms(env, th);

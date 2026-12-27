@@ -54,8 +54,13 @@ export function stepOf(t, best) {
 }
 
 /** کف مطلق (ریال) */
-export const floorOf = (t) => Math.ceil(Number(t.start_price) * (1 - Number(t.floor_pct ?? TENDER_DEFAULTS.floor_pct) / 100));
-const jumpMin = (t, ref) => Math.ceil(ref * (1 - Number(t.jump_pct ?? TENDER_DEFAULTS.jump_pct) / 100));
+// درصد را پیش از ضرب از ۱۰۰ کم کن تا ارقام مرزی با خطای اعشاری رد نشوند.
+const remaining = (price, pct) => {
+  const scale = 100000000n, reduction = BigInt(Math.round(Number(pct) * 1e6));
+  return Number((BigInt(int(price)) * (scale - reduction) + scale - 1n) / scale);
+};
+export const floorOf = (t) => remaining(t.start_price, t.floor_pct ?? TENDER_DEFAULTS.floor_pct);
+const jumpMin = (t, ref) => remaining(ref, t.jump_pct ?? TENDER_DEFAULTS.jump_pct);
 const pricesShown = (t) => Number(t.show_prices ?? 1) !== 0;
 
 /**

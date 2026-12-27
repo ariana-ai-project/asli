@@ -289,7 +289,8 @@ test("پیش‌نویس: برچسب قراردادهای مرجع و پیش‌ن
   const c = b.messages[0].content;
   assert.equal(c[0].text, "قرارداد مرجع شماره 1 (فایل: مرجع اول.pdf):");
   assert.equal(c[1].title, "قرارداد مرجع شماره 1 — مرجع اول.pdf");
-  assert.equal(c[3].title, "قرارداد مرجع شماره 2 — مرجع دوم.txt");
+  assert.equal(c[3].type, "text");
+  assert.equal(c[3].text, "سند پیوست: قرارداد مرجع شماره 2 — مرجع دوم.txt\n\nماده ۱");
   assert.equal(c[4].text, "قرارداد پیش‌نویس در حال بررسی (فایل: پیش‌نویس.pdf):");
   assert.deepEqual(c[5].cache_control, { type: "ephemeral" });
   assert.match(c[6].text, /تمرکز بر فسخ/);
@@ -561,4 +562,27 @@ test("تاریخ امروز شمسی به وقت تهران", () => {
   /* ۲۱:۰۰ UTC روز ۲۶ سپتامبر = ۰۰:۳۰ بامداد یکشنبه ۵ مهر ۱۴۰۵ در تهران */
   const line = L.todayLine(Date.UTC(2026, 8, 26, 21, 0));
   assert.equal(line, "تاریخ امروز: یکشنبه ۵ مهر ۱۴۰۵ (2026-09-27)");
+});
+
+test("حذف متن پیوست گفت‌وگو، انقضا و تلاش مجدد برای سرویس قطع",async()=>{
+  await freshEnv();
+  const text = new TextEncoder().encode("آزمایش");
+  const count = async table => (await env.DB.prepare("SELECT COUNT(*) AS n FROM "+table).first()).n;
+  const f = (await upload("sample.txt","text/plain",text)).data;
+  const pdf = (await upload("sample.pdf","application/pdf",new Uint8Array([1]))).data;
+  const a = await turn("new","test",[f.id,pdf.id]);
+  const orig = globalThis.fetch;
+  try {
+    globalThis.fetch = async (u,o) => o?.method==="DELETE" ? new Response("",{status:503}) : orig(u,o);
+    assert.equal((await call(req("DELETE","/chats/"+a.id))).status,200);
+    assert.equal(await count("legal_text_files"),0);
+    assert.equal(await count("legal_delete_queue"),1);
+  } finally { globalThis.fetch=orig; }
+  await upload("expired.txt","text/plain",text,"draft");
+  await env.DB.prepare("UPDATE legal_files SET created_at=0").run();
+  await env.DB.prepare("UPDATE legal_delete_queue SET due=0").run();
+  await L.legalCleanup(env);
+  assert.equal(await count("legal_text_files"),0);
+  assert.equal(await count("legal_delete_queue"),0);
+  assert.deepEqual(M.deleted,["file_1"]);
 });

@@ -121,3 +121,18 @@ test("وضعیت مختلط همچنان گزارش می‌شود", async () => 
   ]);
   assert.equal(stats.statusMixed, 1, "مدیر باید بداند اقلام این درخواست یکدست نیستند");
 });
+
+test("IMP-04 — تعارض دو کارشناس روی اقلام باز نیازمند تصمیم مدیر است", async () => {
+  const {requests,stats} = await parse([
+    row("R1","شیر فلکه","ثبت شده","کارشناس اول"),
+    row("R1","الکترود","ثبت شده","کارشناس دوم"),
+    row("R2","شیر فلکه","ثبت شده","کارشناس اول"),
+    row("R2","الکترود","بسته شده","کارشناس دوم"),
+  ]);
+  assert.equal(stats.fileExpertConflictDecision, 2);
+  assert.equal(stats.expertConflictDecision, 1);
+  const conflicts = requests.filter(r => r.expertConflict);
+  assert.equal(conflicts.length, 1);
+  assert.equal(conflicts[0].id, "R1");
+  assert.equal(conflicts[0].experts.length, 2);
+});

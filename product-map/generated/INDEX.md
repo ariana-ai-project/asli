@@ -3,7 +3,7 @@
 > خودکار است؛ دستی ویرایش نکنید. منبع: `product-map/taxonomy.mjs` + کد. بازسازی: `node scripts/map/build.mjs`.
 > اثرِ یک تغییر: `node scripts/map/impact.mjs <فایل|فایل#تابع|مسیر|جدول|قابلیت>` یا `--changed`. راهنمای کامل: `product-map/README.md`.
 
-آمار: 78 قابلیت در 13 بخش | 167 فایل | 367 مسیر (277 در تست صدا زده می‌شوند) | 379 فراخوان پنل | 125 جدول | 91 تست
+آمار: 78 قابلیت در 13 بخش | 167 فایل | 369 مسیر (279 در تست صدا زده می‌شوند) | 381 فراخوان پنل | 126 جدول | 91 تست
 
 نقشه‌های دیگر: [PANELS.md](PANELS.md) پنل ← تب ← قابلیت | [BOTS.md](BOTS.md) دستور و دکمهٔ بات‌ها، Cron | کارتِ هر جریان: workflows/<شناسه>.md
 
@@ -73,7 +73,7 @@
 | [expert.quotes](features/expert.quotes.md) | استعلامات | w/extract.js، w/proforma.js، w/quote-rules.js، w/quote-src.js | 10 (4) | 12 |
 | [expert.smart](features/expert.smart.md) | جستجوی هوشمند | w/discovered.js، w/discovery.js | 2 | 3 |
 | [expert.team](features/expert.team.md) | تیم کارشناسی | w/team.js | 3 (2) | 2 |
-| [expert.terms](features/expert.terms.md) | 📋 شرایط خرید هر قلم | w/terms-locks.js | 1 | 4 |
+| [expert.terms](features/expert.terms.md) | 📋 شرایط خرید هر قلم | w/terms-locks.js | 1 | 5 |
 | [expert.tray](features/expert.tray.md) | کارتابل من | — | 2 (1) | 10 |
 
 ### پنل مدیر (manager)
@@ -94,13 +94,13 @@
 
 | شناسه | عنوان | فایل‌های صاحب | مسیر (بی‌تست) | تست |
 |---|---|---|---|---|
-| [corr.main](features/corr.main.md) | مکاتبات با تأمین‌کنندگان | correspond.html، correspond.js، ph-chat.js، ph-props.js (+1) | 17 (1) | 24 |
+| [corr.main](features/corr.main.md) | مکاتبات با تأمین‌کنندگان | correspond.html، correspond.js، ph-chat.js، ph-props.js (+1) | 18 (1) | 24 |
 
 ### پنل تأمین‌کننده (sup)
 
 | شناسه | عنوان | فایل‌های صاحب | مسیر (بی‌تست) | تست |
 |---|---|---|---|---|
-| [sup.panel](features/sup.panel.md) | پاسخ به استعلام | sp.css، sup.css، supplier.html، supplier.js (+4) | 25 (5) | 26 |
+| [sup.panel](features/sup.panel.md) | پاسخ به استعلام | sp.css، sup.css، supplier.html، supplier.js (+4) | 26 (5) | 26 |
 
 ### پنل پشتیبانی (support)
 

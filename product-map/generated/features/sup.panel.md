@@ -11,13 +11,13 @@
 - `frontend/tamin-poshtibani/sp.css`
 - `frontend/tamin-poshtibani/sup.css`
 - `frontend/tamin-poshtibani/supplier.html`
-- `frontend/tamin-poshtibani/supplier.js` — $، $$، latin، toNum، code، tag، pad، when، lockOf، layerTxt، extraOf، jToday، g، lockPhone، onPhoneMode، authHeaders، idleKey، endIdleSession، …
+- `frontend/tamin-poshtibani/supplier.js` — $، $$، latin، toNum، code، tag، pad، when، fetch، lockOf، layerTxt، extraOf، jToday، g، lockPhone، onPhoneMode، authHeaders، idleKey، …
 - `worker/sp-ai.js` — AI_VERSION، acceptable، aiUsable، bundlePrompt، headKey، judge، lineKey، numOf، resolve، runAiCheck
 - `worker/sp-api.js` — spRoute، verifyInitData
 - `worker/sp-core.js` — BUNDLE_FA، COMPANY، CORR_PATH، DEMO_GONE، DOCX_MIME، FILE_LABELS، LINE_EDITABLE، LINE_FA، LOCK_MSG، PANEL_PATH، RESERVED_PHONE، SP_COLUMNS، SP_DDL، TERM_ENUMS، TERM_FA، TERM_FIELDS، TERM_REQUIRED، acceptRows، …
 - `worker/sp-sms.js` — deliverPass، deliverSms، smsNote
 
-## مسیرهای سرور (25)
+## مسیرهای سرور (26)
 | مسیر | پاسخ‌گو | ماژول‌هایی که صدا می‌زند | در تست |
 |---|---|---|---|
 | `DELETE /sp/file/{}` | w/sp-api.js › spRoute | w/sp-core.js#delFile، w/storage.js#storage | — |
@@ -35,6 +35,7 @@
 | `POST /sp/line/{}/ready` | w/sp-api.js › spRoute | w/sp-core.js#lineReady | ✓ |
 | `POST /sp/line/{}/revise` | w/sp-api.js › spRoute | w/sp-core.js#lineRevise، w/sp-core.js#threadRow، w/sp-push.js#pushMsgs | ✓ |
 | `POST /sp/offpf/{}/decide` | w/sp-api.js › spRoute | w/final-call.js#offpfDecide | ✓ |
+| `POST /sp/open` | w/sp-api.js › spRoute | — | ✓ |
 | `POST /sp/thread/{}/clear` | w/sp-api.js › spRoute | w/sp-core.js#clearMsgs، w/sp-core.js#threadFor | ✓ |
 | `POST /sp/thread/{}/msg` | w/sp-api.js › spRoute | w/ai-agent.js#aiKick، w/sp-core.js#postMsg، w/sp-core.js#threadFor، w/sp-push.js#pushMsgs | ✓ |
 | `POST /sp/thread/{}/offpf` | w/sp-api.js › spRoute | w/final-call.js#offpfIngest، w/sp-core.js#threadFor، w/storage.js#storage | ✓ |
@@ -62,12 +63,11 @@
 - supplier.js › flowInput → `PUT /sp/line/{}`، `POST|PUT /sp/thread/{}/terms` (صفحه: supplier.html)
 - supplier.js › go → `POST /sp/offpf/{}/decide` (صفحه: supplier.html)
 - supplier.js › loadThread → `GET /sp/thread/{}` (صفحه: supplier.html)
-- supplier.js › offpfUpload → `POST /sp/thread/{}/offpf` (صفحه: supplier.html)
 - supplier.js › pfBot → `POST /sp/bundle/{}/proforma` (صفحه: supplier.html)
 - supplier.js › poll → `GET /sp/poll`، `GET /sp/me` (صفحه: supplier.html)
 - supplier.js › previewDialog → `POST /sp/thread/{}/preview` (صفحه: supplier.html)
 - supplier.js › readDraftFile → `POST /sp/thread/{}/read-pdf` (صفحه: supplier.html)
-- supplier.js › reviewPdf → `PUT /sp/line/{}` (صفحه: supplier.html)
+- supplier.js › reviewPdf → `PUT /sp/line/{}`، `POST /sp/line/{}/ready` (صفحه: supplier.html)
 - supplier.js › reviseLine → `POST /sp/line/{}/revise` (صفحه: supplier.html)
 - supplier.js › saveLine → `PUT /sp/line/{}` (صفحه: supplier.html)
 - supplier.js › saveTerms → `POST|PUT /sp/thread/{}/terms` (صفحه: supplier.html)
@@ -76,6 +76,7 @@
 - supplier.js › submitDialog → `POST /sp/thread/{}/submit`، `POST /sp/thread/{}/submit-pf` (صفحه: supplier.html)
 - supplier.js › supplierModelDialog → `POST /sp/line/{}/model` (صفحه: supplier.html)
 - supplier.js › upd → `POST /sp/line/{}/ready`، `DELETE /sp/file/{}` (صفحه: supplier.html)
+- supplier.js › upload → `POST /sp/thread/{}/offpf` (صفحه: supplier.html)
 - supplier.js › uploadAttach → `POST /sp/line/{}/file` (صفحه: supplier.html)
 - supplier.js › uploadFile → `POST /sp/line/{}/file` (صفحه: supplier.html)
 - supplier.js › uploadPf → `POST /sp/bundle/{}/proforma` (صفحه: supplier.html)

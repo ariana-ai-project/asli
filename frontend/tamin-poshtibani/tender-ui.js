@@ -11,7 +11,7 @@
   /** ۱۲٬۳۴۵٬۰۰۰ */
   const money = (n) => (n == null || !isFinite(n) ? "—" : fa(Math.round(Number(n)).toLocaleString("en-US")).replace(/,/g, "٬"));
   /** ورودی مبلغ با هر رقم و جداکننده → عدد صحیح یا NaN */
-  const parseAmt = (s) => { const t = latin(s).replace(/[,٬،\s]/g, "").replace(/ریال|تومان/g, ""); return /^\d+$/.test(t) ? Number(t) : NaN; };
+  const parseAmt = (s) => { const t = latin(s).replace(/[,٬،\s]/g, "").replace(/ریال$/, ""); return /^\d+$/.test(t) ? Number(t) : NaN; };
   /** نمایش کوتاه: «۲٫۶۵ میلیون» */
   function short(n) {
     const a = Math.abs(Number(n) || 0);
@@ -131,5 +131,6 @@
   /** رنگ ثابت نشان هر شمارهٔ ناشناس */
   const avColor = (n) => ["#4f8cff", "#a78bfa", "#22c55e", "#f59e0b", "#ef4444", "#06b6d4", "#ec4899", "#84cc16", "#f97316", "#14b8a6"][Math.abs(Number(n) || 0) % 10];
 
-  window.TDUI = { fa, esc, latin, money, parseAmt, short, words, clock, hms, when, ST, stChip, ring, tickRing, chart, market, dollar, calc, avColor };
+  window.TDUI = {
+    floorPrice: (a, pct) => Number((BigInt(Math.round(a)) * (100000000n - BigInt(Math.round(pct * 1e6))) + 99999999n) / 100000000n), fa, esc, latin, money, parseAmt, short, words, clock, hms, when, ST, stChip, ring, tickRing, chart, market, dollar, calc, avColor };
 })();

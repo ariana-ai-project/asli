@@ -68,7 +68,7 @@
   TP.hit = (v, q) => !TP.fold(q) || TP.fold(v).includes(TP.fold(q));
 
   /* مقدار راهکاران: «2,000» یا «12.5» → عدد */
-  TP.num = (v) => { const s = String(v == null ? "" : v).replace(/,/g, "").trim(); if (!s) return null; const n = Number(s); return isNaN(n) ? null : n; };
+  TP.num = (v) => { const s = TP.fold(v).replace(/[,٬]/g, "").replace(/٫/g, "."); if (!s) return null; const n = Number(s); return Number.isFinite(n) ? n : null; };
 
   /* ---------- تقویم شمسی ↔ میلادی ----------
      تقسیم با کوتاه‌سازی به سمت صفر (نه Math.floor) — با floor نتیجه برای ماه‌های ۹ تا ۱۲ اشتباه می‌شود. */

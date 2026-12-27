@@ -121,6 +121,7 @@
          closedRequests = مجموع این سه (یعنی هر درخواستی که هیچ قلم باز/معلق ندارد). */
       closedOnly: 0, stoppedOnly: 0, mixedInactive: 0,
       expertConflictAuto: 0, expertConflictDecision: 0, statusMixed: 0,
+      fileExpertConflictAuto: 0, fileExpertConflictDecision: 0,
       closedItemsSkipped: 0, partlyClosed: 0, liveItemRows: 0,
       partyConflicts: 0, dateConflicts: 0, badQty: 0,
       unknownStatuses: {}, statusCounts: {}, dateMin: null, dateMax: null,
@@ -165,6 +166,10 @@
       parties.add(get("party"));
     }
 
+    const expertConflict = (rows) => {
+      const names = new Set(rows.map(i => TP.nrm(i.srcExpert)).filter(Boolean));
+      return { decision: names.size > 1, auto: names.size === 1 && rows.some(i => !T(i.srcExpert)) };
+    };
     const requests = [];
     for (const req of byId.values()) {
       if (req._parties.size > 1) stats.partyConflicts++;
@@ -183,14 +188,16 @@
       const n = req.items.length;
       stats.itemRows += n; if (n > stats.maxItems) stats.maxItems = n; if (n > 1) stats.multiItem++;
 
-      /* کارشناس در سطح درخواست */
-      const live = req.items.filter((i) => i.state !== "closed");
-      const names = [...new Set(live.map((i) => TP.nrm(i.srcExpert)).filter(Boolean))];
-      const blanks = live.some((i) => !T(i.srcExpert));
-      req.experts = [...new Set(live.map((i) => T(i.srcExpert)).filter(Boolean))];
-      req.expertConflict = names.length > 1;
-      if (req.expertConflict) stats.expertConflictDecision++;
-      else if (names.length === 1 && blanks) stats.expertConflictAuto++;
+      // آمار کل فایل برای IMP-08 است. کارشناس قلم بسته در تصمیم ارجاع دخالت ندارد.
+      const live = req.items.filter(i => i.state !== "closed");
+      const current = expertConflict(live);
+      const file = closed ? expertConflict(req.items) : current;
+      if (file.decision) stats.fileExpertConflictDecision++;
+      if (file.auto) stats.fileExpertConflictAuto++;
+      req.experts = [...new Set(live.map(i => T(i.srcExpert)).filter(Boolean))];
+      req.expertConflict = current.decision;
+      if (current.decision) stats.expertConflictDecision++;
+      if (current.auto) stats.expertConflictAuto++;
 
       /* وضعیت در سطح درخواست */
       const states = new Set(req.items.map((i) => i.state));
