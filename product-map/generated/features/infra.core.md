@@ -8,6 +8,7 @@
 - `server/assets.mjs`
 - `server/import-d1.mjs`
 - `server/index.mjs`
+- `server/remove-confirmed-trial.mjs`
 - `server/sp-telegram.mjs`
 - `server/sqlite-d1.mjs`
 - `server/verify-db.mjs`
