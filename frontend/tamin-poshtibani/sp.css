@@ -60,8 +60,10 @@
 .sp-file-field.tp-btn { position: relative; overflow: hidden; cursor: pointer; }
 .sp-file-field.tp-btn input[type="file"] {
   position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; padding: 0;
-  opacity: .01; cursor: pointer; z-index: 1;
+  min-width: 100%; min-inline-size: 100%; opacity: .01; cursor: pointer; z-index: 1;
 }
+.rfq-methods .sp-file-window { grid-column: 1/-1; justify-self: center; }
+.tp-modal .sp-file-window { display: flex; margin: 12px auto 0; }
 .sp-file-field input::file-selector-button { cursor: pointer; }
 .sp-file-field:focus-within { outline: 2px solid currentColor; outline-offset: 3px; }
 .sp-file-field:has(input:disabled) { opacity: .55; cursor: wait; }

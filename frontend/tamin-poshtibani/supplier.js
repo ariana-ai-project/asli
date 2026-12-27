@@ -22,6 +22,32 @@
   const $ = (s, r) => (r || document).querySelector(s);
   const $$ = (s, r) => [...(r || document).querySelectorAll(s)];
   const { esc, fa, money, qty } = PH;
+  // In an embedded WebView a file chooser may be blocked. The separate picker
+  // has no supplier credentials in its URL, and only talks to its same-origin opener.
+  if (new URLSearchParams(location.search).get("invoicePicker") === "1") {
+    const opener = window.opener;
+    app.innerHTML = `<main class="sp-center"><div class="sp-box"><h2>انتخاب پیش‌فاکتور</h2>
+      <p role="status">برای بازگشت فایل به مینی‌اپ، یک PDF یا تصویر انتخاب کنید. ارسال نهایی در مینی‌اپ انجام می‌شود.</p>
+      <input class="tp-input" type="file" aria-label="انتخاب پیش‌فاکتور" accept=".pdf,image/*" disabled></div></main>`;
+    const field = $("input", app), info = $("[role=status]", app);
+    const failed = () => { info.textContent = "ارتباط با مینی‌اپ برقرار نشد. به تلگرام برگردید و فایل را مستقیم انتخاب کنید."; };
+    if (!opener) { failed(); return; }
+    const timer = setTimeout(failed, 7000);
+    window.addEventListener("message", e => {
+      if (e.origin !== location.origin || e.source !== opener) return;
+      if (e.data === "invoice:ready") { clearTimeout(timer); field.disabled = false; }
+      if (e.data === "invoice:received") { info.textContent = "فایل انتخاب شد. برای ادامه به تلگرام برگردید."; window.close(); }
+    });
+    field.onchange = () => {
+      const file = field.files?.[0];
+      if (!file) return;
+      if (!file.size || file.size > 20 * 1048576) { info.textContent = "فایل خالی یا بزرگ‌تر از ۲۰ مگابایت است."; return; }
+      opener.postMessage({ type: "invoice:file", file }, location.origin);
+      info.textContent = "برای بررسی فایل به تلگرام برگردید.";
+    };
+    opener.postMessage("invoice:open", location.origin);
+    return;
+  }
   const FA = "۰۱۲۳۴۵۶۷۸۹";
   const latin = (s) => String(s == null ? "" : s).replace(/[۰-۹]/g, (d) => FA.indexOf(d)).replace(/[٠-٩]/g, (d) => "٠١٢٣٤٥٦٧٨٩".indexOf(d));
   const toNum = (v) => { const s = latin(v).replace(/[,٬،\s]/g, "").replace(/٫/g, "."); if (!s) return null; const n = Number(s); return isFinite(n) && n >= 0 ? n : NaN; };
@@ -715,6 +741,29 @@
   function fileField(attr, caption, cls, label, accept = ".pdf,image/*") {
     return `<label class="tp-btn sp-file-field ${cls}">${caption}<input type="file" ${attr} aria-label="${esc(label)}" accept="${esc(accept)}"></label>`;
   }
+  let stopPicker;
+  function popupPicker(input, take) {
+    stopPicker?.();
+    const child = window.open(location.pathname + "?invoicePicker=1", "_blank");
+    if (!child) return say("پنجره جدا باز نشد. از دکمه اصلی انتخاب فایل استفاده کنید.");
+    function receive(event) {
+      if (event.source !== child || event.origin !== location.origin) return;
+      if (event.data === "invoice:open") child.postMessage("invoice:ready", location.origin);
+      if (event.data?.type !== "invoice:file" || !(event.data.file instanceof File)) return;
+      child.postMessage("invoice:received", location.origin);
+      stop();
+      if (input.isConnected) take(event.data.file);
+      else say("فرم تغییر کرده است. فایل را دوباره انتخاب کنید.");
+    }
+    function stop() {
+      clearTimeout(timer);
+      window.removeEventListener("message", receive);
+      stopPicker = null;
+    }
+    const timer = setTimeout(stop, 180000);
+    stopPicker = stop;
+    window.addEventListener("message", receive);
+  }
   function bindFile(input, onFile, limit = 20) {
     const thread = S.th;
     const take = file => {
@@ -724,6 +773,16 @@
         return say("فقط فایل PDF یا عکس انتخاب کنید.");
       onFile(file);
     };
+    if (window.parent !== window && input.accept === ".pdf,image/*") {
+      const label = input.parentElement;
+      const button = label.nextElementSibling?.hasAttribute("data-file-window") ? label.nextElementSibling : document.createElement("button");
+      button.type = "button";
+      button.className = "tp-btn xs sp-file-window";
+      button.dataset.fileWindow = "";
+      button.textContent = "انتخاب فایل در پنجره جدا";
+      button.onclick = () => { if (!input.disabled) popupPicker(input, take); };
+      if (!button.isConnected) label.after(button);
+    }
     input.onchange = () => {
       const file = input.files?.[0];
       input.value = "";

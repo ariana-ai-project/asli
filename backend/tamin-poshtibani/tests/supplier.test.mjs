@@ -1692,9 +1692,11 @@ test("supplier file control handles cancel, repeat, invalid files, drop and a ch
   const part = (from, to) => script.slice(script.indexOf(from), script.indexOf(to, script.indexOf(from)));
   const S = { th: 1, d: { draft_read_used: false } };
   const notices = [], chosen = [];
-  const { bindFile, uploadButton } = Function("S", "say", "fa", "esc", "draftReadsPending", "rfqIcon",
+  const top = {};
+  top.parent = top;
+  const { bindFile, uploadButton } = Function("S", "say", "fa", "esc", "draftReadsPending", "rfqIcon", "window",
     part("function fileField(", "function pickFile(") + part("function uploadButton(", "function bindPdf(") +
-    "return {bindFile, uploadButton};")(S, msg => notices.push(msg), String, String, new Set(), () => "");
+    "return {bindFile, uploadButton};")(S, msg => notices.push(msg), String, String, new Set(), () => "", top);
   assert.match(uploadButton(), /<input type="file" data-read-pdf/);
   S.d.draft_read_used = true;
   assert.match(uploadButton(), /<input type="file" data-attach-only/);
