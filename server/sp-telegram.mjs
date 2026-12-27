@@ -1,4 +1,5 @@
 import { setTimeout as sleep } from "node:timers/promises";
+import { withSecureConfig } from "../worker/secure-config.js";
 import { ensureSchema } from "../worker/api.js";
 import { receiveSpUpdate } from "../worker/sp-bot.js";
 import { spApi } from "../worker/sp-push.js";
@@ -6,22 +7,16 @@ import { spApi } from "../worker/sp-push.js";
 // On the VPS Telegram cannot POST to :1413. Only the single server process
 // owns getUpdates. Workers and conventional HTTPS deployments keep webhooks.
 export function startSupplierPolling(env, ctx) {
-  const token = env.TG_SP_BOT_TOKEN;
   const mode = env.TG_SP_MODE;
-  if (!token || mode === "webhook" || env.spPolling) return;
+  if (mode === "webhook" || env.spPolling) return;
   if (mode !== "polling" && env.SITE_ORIGIN !== "https://assistant.ariana-co.com:1413") return;
   const status = env.spPolling = { state: "connecting" };
-  if ([env.TG_BOT_TOKEN, env.TG_TEAM_BOT_TOKEN, env.TG_VB_BOT_TOKEN].includes(token)) {
-    status.state = "shared_token";
-    return;
-  }
   const controller = new AbortController();
   const { signal } = controller;
-  const api = spApi(env);
-  const call = (method, body) => api.call(method, body, AbortSignal.any([signal, AbortSignal.timeout(30000)]));
+  let current;
+  const call = (method, body) => spApi(current).call(method, body, AbortSignal.any([signal, AbortSignal.timeout(30000)]));
 
   async function connect() {
-    await ensureSchema(env);
     const me = await call("getMe");
     const expected = env.TG_SP_BOT_USERNAME?.trim().replace(/^@/, "");
     if (!me?.is_bot || !me.username || (expected && me.username.toLowerCase() !== expected.toLowerCase())) {
@@ -46,6 +41,23 @@ export function startSupplierPolling(env, ctx) {
     let cursor, failures = 0;
     while (!signal.aborted) {
       try {
+        await ensureSchema(env);
+        const config = await withSecureConfig(env);
+        const token = config.TG_SP_BOT_TOKEN;
+        if (!token || [config.TG_BOT_TOKEN, config.TG_TEAM_BOT_TOKEN, config.TG_VB_BOT_TOKEN].includes(token)) {
+          status.state = !token ? "unconfigured" : "shared_token";
+          status.username = null;
+          cursor = null;
+          await sleep(15000, null, { signal }).catch(() => {});
+          continue;
+        }
+        if (token !== current?.TG_SP_BOT_TOKEN) {
+          status.username = null;
+          status.lastOk = null;
+          status.state = "connecting";
+          cursor = null;
+        }
+        current = config;
         cursor ||= await connect();
         const updates = await call("getUpdates", {
           offset: cursor.offset, limit: 20, timeout: status.lastOk ? 15 : 0,
@@ -57,7 +69,7 @@ export function startSupplierPolling(env, ctx) {
         for (const update of updates) {
           if (signal.aborted) return;
           if (!Number.isSafeInteger(update.update_id) || update.update_id < cursor.offset) continue;
-          await receiveSpUpdate(env, update, ctx);
+          await receiveSpUpdate(current, update, ctx);
           cursor.offset = update.update_id + 1;
           await env.DB.prepare("INSERT INTO settings (key,value,updated_at) VALUES ('spPollCursor',?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value,updated_at=excluded.updated_at")
             .bind(JSON.stringify(cursor), Date.now()).run();

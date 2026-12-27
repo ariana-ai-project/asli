@@ -1,7 +1,7 @@
 /**
  * جدول مقایسه استعلام بها (فرم TSA-PS-FO-02) — عیناً مثل فایل نمونهٔ مدیر
  *
- * چیدمان از روی «نمونه کمیسیون.xlsx» برداشته شده: همان ستون‌ها و ردیف‌ها، همان
+ * چیدمان از روی برگهٔ نخست «Commission Table.xlsx» برداشته شده: همان ستون‌ها و ردیف‌ها، همان
  * عرض و ارتفاع، قلم B Nazanin (۷۲ و ۴۸)، کادرهای نازک و ضخیمِ هر خانه، سلول‌های
  * ادغام‌شده، بلوک‌های خاکستری/سفیدِ یک‌درمیانِ تأمین‌کنندگان، لوگو، و چاپ A4 افقی
  * در یک صفحه. برگه چپ‌به‌راست است: ردیف و شرح اقلام سمت راست، و تأمین‌کنندهٔ اول
@@ -10,10 +10,9 @@
  * یک مدل (Sheet) هر دو خروجی را می‌سازد: فایل xlsx برای دانلود و تلگرام، و HTML
  * برای پیش‌نمایش و چاپ پنل — پس آنچه دیده و چاپ می‌شود همان فایل است.
  *
- * فرم هشت بلوک تأمین‌کننده و دوازده ردیف قلم دارد؛ اگر بیشتر لازم شد، بلوک و ردیف
+ * فرم هشت بلوک تأمین‌کننده و ده ردیف قلم دارد؛ اگر بیشتر لازم شد، بلوک و ردیف
  * با همان قالب اضافه می‌شود و چاپ همچنان در یک صفحه جا می‌گیرد (fitToPage).
- * «شماره بازنگری، تاریخ تنظیم سند» شناسنامهٔ خودِ فرم‌اند و ثابت می‌مانند؛ عددِ آخرِ
- * «کد» (TSA-PS-FO-n) شمارهٔ ترتیبی جدول‌های کمیسیونِ ساخته‌شده است (تصمیم مدیر).
+ * کد ثابت فرم از شمارهٔ ترتیبی جدولِ صادرشده جداست.
  */
 import { Sheet, buildXlsx, sheetHtml, cellRef } from "./xlsx.js";
 import { COMMISSION_LOGO_PNG, COMMISSION_LOGO_URL } from "./logo.js";
@@ -38,11 +37,10 @@ const NUM = 3;                /* #,##0 */
 const box = (left, right, top, bottom) => ({ left, right, top, bottom });
 
 /* عرض ستون‌های فایل نمونه (A..AC) و ارتفاع ردیف‌هایش */
-const TW = [0, 19, 29.5546875, 34, 35.6640625, 45.5546875, 56.6640625, 35.6640625, 48.5546875, 49.109375, 35.6640625, 35.6640625, 54,
-  35.6640625, 51.109375, 54.44140625, 35.6640625, 88.6640625, 75.44140625, 35.6640625, 82.88671875, 56.109375, 37.44140625, 88.109375,
-  76.77734375, 52.33203125, 42, 35.6640625, 82.6640625, 26.44140625];
-const HEAD_H = [0, 173.4, 100.2, 173.4, 120, 226.95, 213.6].map((h) => h * SCALE);
-const ROW_H = 173.4 * SCALE, FIRST_ITEM_H = 212.25 * SCALE, DTIME_H = 248.25 * SCALE;
+const TW = [0, 44.57, 49, 54, 44.57, 49, 53.43, 44.57, 49, 53.43, 44.57, 49, 53.43,
+  44.57, 49, 53.43, 44.57, 49, 53.43, 44.57, 49, 56.71, 44.57, 57.86, 61.71, 33.14, 25.71, 35.71, 82.71, 26.43];
+const HEAD_H = [0, 173.45, 100.15, 173.45, 120, 226.9, 147].map(h => h * SCALE);
+const ROW_H = 173.45 * SCALE, FIRST_ITEM_H = 212.25 * SCALE;
 const W = (w) => +(w * SCALE).toFixed(4);
 
 /**
@@ -104,7 +102,7 @@ export function commissionSheet(d) {
   const request = d.request || {};
   const vatRate = typeof d.vatRate === "number" ? d.vatRate : VAT_RATE;
   const nB = Math.max(8, groups.length);
-  const nI = Math.max(12, items.length);
+  const nI = Math.max(10, items.length);
   const X = 3 * nB;                                   /* آخرین ستونِ بلوک‌ها */
   const cU = X + 1, cQ = X + 2, cD1 = X + 3, cD2 = X + 4, cR = X + 5;
   const r0 = 7, rN = 6 + nI, rS = rN + 1;               /* ردیف اقلام، و ردیف «جمع کل» */
@@ -118,21 +116,22 @@ export function commissionSheet(d) {
   for (let k = 0; k < nB; k++) blockCols(k).forEach((c, i) => sh.width(c, W(blockW(k)[i])));
   [cU, cQ, cD1, cD2, cR].forEach((c, i) => sh.width(c, W(TW[25 + i])));
   /* عددهای بزرگ ریالی نباید «####» شوند: اگر لازم شد ستون مبلغ پهن‌تر می‌شود (رقمِ ۷۲ پوینت ≈ ۷٫۶ واحد عرض) */
-  const widen = (c, n) => { const need = W(String(money(n).toLocaleString("en-US")).length * 7.6 + 6); if (need > (sh.widths.get(c) || 0)) sh.width(c, need); };
+  const widen = (c, n) => { const need = W(String(money(n).toLocaleString("en-US")).length * 5 + 6); if (need > (sh.widths.get(c) || 0)) sh.width(c, need); };
 
   for (let r = 1; r <= 6; r++) sh.height(r, HEAD_H[r]);
   for (let r = r0; r <= rN; r++) sh.height(r, r === r0 ? FIRST_ITEM_H : ROW_H);
-  for (let r = rS; r <= rS + 13; r++) sh.height(r, r === rS + 5 ? DTIME_H : ROW_H);
+  for (let r = rS; r < rS + 9; r++) sh.height(r, 157.9 * SCALE);
+  [173.45, 109.9, 173.45, 173.45, 173.45, 173.45, 168].forEach((h, i) => sh.height(rS + 9 + i, h * SCALE));
 
   /* ---- سربرگ ---- */
   const H = (h, v, wrap = true) => ({ font: F72, h, v: v || "center", wrap });
-  sh.merge(1, 1, 1, X - 6, `کد: ${formCode(d)}                         شماره بازنگری:                                      تاریخ تنظیم سند :1405/02/07`, { ...H("center"), border: box(M, t, M, M) });
+  sh.merge(1, 1, 1, X - 6, `کد: TSA-PS-FO-02                         شماره بازنگری:                                      تاریخ تنظیم سند :1405/10/01`, { ...H("center"), border: box(M, t, M, M) });
   sh.merge(1, X - 5, 1, X + 3, "مقایسه استعلام بها", { ...H("center"), border: box(M, t, M, M) });
   sh.merge(1, cD2, 3, cR, null, { ...H("center"), border: box(M, M, M, M) });
   sh.image({ png: COMMISSION_LOGO_PNG, src: COMMISSION_LOGO_URL, cell: { r: 1, c: cD2 },
     from: { col: cD2 - 1, colOff: Math.round(551180 * SCALE), row: 0, rowOff: Math.round(127000 * SCALE) }, to: { col: cR - 1, colOff: Math.round(39255 * SCALE), row: 1, rowOff: Math.round(589346 * SCALE) } });
 
-  const deal = (v) => groups.some((g) => g.deal === v);
+  const deal = v => groups.some(g => Object.values(g.rows).some(q => q.deal === v));
   const dealType = request.head_deal_type || "خرید", reqType = request.head_req_type || "عادی";
   sh.merge(2, 1, 2, X - 12, `محل معامله :${chk(deal("کارگاه"))} کارگاه :                           ${chk(deal("دفتر مرکزی"))} دفتر مرکزی`, { ...H("center"), border: box(M, t, M, M) });
   sh.merge(2, X - 11, 2, X - 5, `نوع معامله:   ${chk(dealType === "خرید")} خرید   ${chk(dealType === "فروش")} فروش`, { ...H("center"), border: box(M, t, M, M) });
@@ -145,7 +144,7 @@ export function commissionSheet(d) {
   sh.merge(3, X - 5, 3, X + 3, `محل پروژه: ${fa(request.head_site == null ? (request.party || "") : request.head_site)}`, { ...H("right", "center", false), border: box(M, M, M, M) });
 
   sh.merge(4, 1, 4, X, "فروشنده / ارائه دهنده خدمات , خریدار / دریافت کننده خدمات", { ...H("center"), border: box(M, M, M, M) });
-  sh.merge(4, cU, 4, cR, null, { ...H("center"), border: box(M, M, M, null) });
+  sh.merge(4, cU, 4, cR, `شماره جدول: ${formCode(d)}`, { ...H("center"), border: box(M, M, M, null) });
 
   /* ---- سرستون‌ها ---- */
   sh.merge(5, cU, 6, cU, "واحد", { font: F72n, wrap: true, border: box(M, t, M, t) });
@@ -163,67 +162,97 @@ export function commissionSheet(d) {
   /* ---- اقلام ---- */
   const sums = groups.map(() => 0);
   const taxable = groups.map(() => 0);
+  const discounts = groups.map(() => 0);
+  const taxableDiscount = groups.map(() => 0);
   for (let n = 0; n < nI; n++) {
     const r = r0 + n, it = items[n];
     sh.put(r, cU, it ? fa(it.unit || "") : null, { font: F48b, wrap: true, border: box(M, t, t, t) });
     sh.put(r, cQ, it && it.qty != null ? Number(it.qty) : null, { font: F48b, wrap: true, numFmt: NUM, border: box(t, t, t, t) });
     sh.merge(r, cD1, r, cD2, it ? fa(it.title) : null, { font: F48b, wrap: true, border: box(t, t, t, t) });
-    sh.put(r, cR, it ? n + 1 : null, { font: F72n, wrap: true, border: box(t, M, t, t) });
+    sh.put(r, cR, n + 1, { font: F72n, wrap: true, border: box(t, M, t, t) });
     for (let k = 0; k < nB; k++) {
       const [c1, c2, c3] = blockCols(k), fill = fillOf(k), g = groups[k];
       const q = g && it ? g.rows[it.id] : null;
-      const total = q ? money((+q.price || 0) * (+q.qty || 0)) : null;
+      const quantity = Number(q?.qty ?? it?.qty);
+      const total = q ? money(Number(q.price) * quantity) : null;
       if (q) { sums[k] += total; widen(c2, total); widen(c3, q.price); }
-      if (q?.vat === "دارد") taxable[k] += total;
+      if (q) discounts[k] += q.discount || 0;
+      if (q?.vat === "دارد") {
+        taxable[k] += total;
+        taxableDiscount[k] += q.discount || 0;
+      }
       const status = q && g.vat === "مختلط" ? `ارزش افزوده ${q.vat || "نامشخص"}\n` : "";
-      sh.put(r, c1, q ? status + fa(q.spec || "") : null, { font: F48b, fill, wrap: true, border: box(M, t, t, t) });
-      /* فرمولِ فرم «قیمت واحد × تعداد» است؛ اگر مقدارِ پیش‌فاکتور با مقدار درخواست فرق دارد، عددِ درست بی فرمول می‌نشیند */
-      const sameQty = q && it && Number(q.qty) === Number(it.qty);
-      sh.put(r, c2, total, { font: F72, fill, wrap: true, numFmt: NUM, border: box(t, t, t, t) }, sameQty ? `ROUND(${cellRef(r, c3)}*${cellRef(r, cQ)},0)` : undefined);
-      sh.put(r, c3, q ? Number(q.price) : null, { font: F72, fill, wrap: true, numFmt: NUM, border: box(t, k === 0 ? null : M, t, t) });
+      const different = q && quantity !== Number(it.qty);
+      const spec = [q?.discount ? `تخفیف ${q.discount.toLocaleString("en-US")} ریال` : "", different ? `${quantity} ${q.unit || it.unit || ""}` : "", q?.spec].filter(Boolean).join("\n");
+      sh.put(r, c1, q ? status + fa(spec) : null, { font: F48b, fill, wrap: true, border: box(M, t, t, t) });
+      const qtyRef = different && Number.isFinite(quantity) ? quantity : cellRef(r, cQ);
+      sh.put(r, c2, total, { font: F48b, fill, wrap: true, numFmt: NUM, border: box(t, t, t, t) },
+        q ? `ROUND(${cellRef(r, c3)}*${qtyRef},0)` : undefined);
+      sh.put(r, c3, q ? Number(q.price) : null, { font: F48b, fill, wrap: true, numFmt: NUM, border: box(t, k === 0 ? null : M, t, t) });
     }
   }
 
   /* ---- جمع‌ها و شرایط ---- */
-  const LABELS = ["جمع کل بدون ارزش افزوده(ریال):", "ارزش افزوده:", "جمع کل با ارزش افزوده(ریال):", "مدت اعتبار پیش فاکتور:", "شرایط تسویه :", "زمان تحویل:", "تاییدیه فنی:"];
+  const LABELS = ["جمع کل بدون ارزش افزوده(ریال):", "تخفیف:", "ارزش افزوده:", "جمع کل با ارزش افزوده(ریال):",
+    "مدت اعتبار پیش فاکتور:", "شرایط تسویه :", "زمان تحویل:", "محل تحویل:", "تاییدیه فنی:"];
+  // When terms differ, print the item numbers instead of silently using the first quote.
+  function terms(g, value) {
+    const byValue = new Map();
+    items.forEach((it, i) => {
+      const q = g.rows[it.id];
+      if (!q) return;
+      const v = String(value(q) ?? "").trim();
+      if (!byValue.has(v)) byValue.set(v, []);
+      byValue.get(v).push(i + 1);
+    });
+    if (byValue.size <= 1) return [...byValue.keys()][0] || "";
+    return [...byValue].map(([v, ids]) => `ردیف ${ids.join("، ")}: ${v || "—"}`).join("\n");
+  }
   LABELS.forEach((lab, i) => {
     const r = rS + i;
-    sh.merge(r, cU, r, cR, lab, { font: F72, wrap: true, border: box(M, t, t, i === 6 ? M : t) });
+    sh.merge(r, cU, r, cR, lab, { font: F72, wrap: true, border: box(M, t, t, i === 8 ? M : t) });
     for (let k = 0; k < nB; k++) {
       const [c1, c2, c3] = blockCols(k), fill = fillOf(k), g = groups[k];
-      const st = { font: F72, fill, wrap: i >= 3, numFmt: i <= 2 ? NUM : 0, border: box(M, k === 0 ? null : M, M, t) };
-      const sumRef = cellRef(rS, c1), vatRef = cellRef(rS + 1, c1);
-      if (!g) { sh.merge(r, c1, r, c3, null, st); continue; }
-      const vat = Math.round(taxable[k] * vatRate);
-      if (i === 0) sh.merge(r, c1, r, c3, sums[k], st, `SUM(${cellRef(r0, c2)}:${cellRef(rN, c2)})`);
-      else if (i === 1) {
+      const st = { font: F72, fill, wrap: i >= 4, numFmt: i <= 3 ? NUM : 0, border: box(M, k === 0 ? null : M, M, t) };
+      const sum = cellRef(rS, c1), discount = cellRef(rS + 1, c1), tax = cellRef(rS + 2, c1);
+      const put = (v, f) => sh.merge(r, c1, r, c3, v, st, f);
+      if (!g || i === 8) { put(null); continue; }
+      if (i === 1) { put(discounts[k] || null); continue; }
+      const vat = Math.round((taxable[k] - taxableDiscount[k]) * vatRate);
+      if (i === 0) put(sums[k], `SUM(${cellRef(r0, c2)}:${cellRef(rN, c2)})`);
+      else if (i === 2) {
+        // Preserve the actual split for mixed VAT. A later change of the Excel
+        // discount keeps that split (or uses gross weights if originally blank).
+        const taxablePart = discounts[k] ? `${discount}*${taxableDiscount[k]}/${discounts[k]}` : null;
+        const taxableSum = `SUMIF(${cellRef(r0, c1)}:${cellRef(rN, c1)},"ارزش افزوده دارد*",${cellRef(r0, c2)}:${cellRef(rN, c2)})`;
         const base = g.vat === "مختلط"
-          ? `SUMIF(${cellRef(r0, c1)}:${cellRef(rN, c1)},"ارزش افزوده دارد*",${cellRef(r0, c2)}:${cellRef(rN, c2)})`
-          : g.vat === "دارد" ? sumRef : null;
-        sh.merge(r, c1, r, c3, vat, st, base ? `ROUND(${base}*${vatRate},0)` : undefined);
+          ? (taxablePart ? `(${taxableSum}-${taxablePart})` : `IF(${sum}=0,0,${taxableSum}*(${sum}-${discount})/${sum})`)
+          : g.vat === "دارد" ? `(${sum}-${discount})` : null;
+        put(vat, base ? `ROUND(${base}*${vatRate},0)` : undefined);
+      } else if (i === 3) put(sums[k] - discounts[k] + vat, `${sum}+${tax}-${discount}`);
+      else {
+        const txt = fa(i === 4 ? terms(g, q => q.valid_days ? `${q.valid_days} روز` : "")
+          : i === 5 ? terms(g, q => payWithCredit({ rows: [q], pay: q.pay }))
+          : i === 6 ? terms(g, q => q.dtime)
+          : terms(g, q => q.place === "سایر" ? q.place_other || q.place : q.place));
+        if (txt.length > 26 || txt.includes("\n")) {
+          st.font = F48b;
+          const rows = txt.split("\n").reduce((n, s) => n + Math.max(1, Math.ceil(s.length / 32)), 0);
+          sh.height(r, Math.max(sh.heights.get(r), Math.min(405, rows * 34)));
+        }
+        put(txt);
       }
-      else if (i === 2) sh.merge(r, c1, r, c3, sums[k] + vat, st, `${sumRef}+${vatRef}`);
-      else if (i === 3) sh.merge(r, c1, r, c3, g.valid ? `${g.valid} روز` : "", st);
-      else if (i === 4) sh.merge(r, c1, r, c3, fa(g.payTxt || g.pay || ""), st);
-      else if (i === 5) sh.merge(r, c1, r, c3, fa(g.dtime || ""), st);
-      else sh.merge(r, c1, r, c3, "", st);
     }
   });
 
-  /* ---- نظرها و امضاها ---- */
-  const RT = (h = "right") => ({ font: F72, h, v: "top", wrap: true });
-  const legend = groups.some((g) => g.offpf) ? `نامِ سبز با ✓ = پیش‌فاکتورِ رسمی با دست‌کم ${faNum(d.offpfHours || 24)} ساعت اعتبار هنگامِ ورود به کمیسیون` : "";
-  const notes = fa([String(d.notes == null ? "" : d.notes).trim(), legend].filter(Boolean).join("\n"));
-  sh.merge(rS + 7, 1, rS + 7, X - 9, "نظر کارگاه :", { ...RT(), border: box(M, M, M, M) });
-  sh.merge(rS + 7, X - 8, rS + 8, cR, `توضیحات تدارکات و پشتیبانی : \n${notes}`, { ...RT(), border: box(M, M, M, M) });
-  sh.merge(rS + 8, 1, rS + 10, X - 17, "نظر واحد فنی:", { ...RT(), border: box(M, t, M, t) });
-  sh.merge(rS + 8, X - 16, rS + 10, X - 9, "نظر واحد حقوقی:", { ...RT(), border: box(M, t, M, t) });
-  sh.merge(rS + 9, X - 8, rS + 10, X - 3, "امضا مدیر پشتیبانی:", { ...RT(), border: box(M, t, M, t) });
-  sh.merge(rS + 9, X - 2, rS + 10, cR, `امضا کارشناس خرید: ${fa(d.expert || "")}`, { ...RT(), border: box(M, t, M, t) });
-  sh.merge(rS + 11, 1, rS + 12, X - 15, "عضو کمیسیون", { ...RT("center"), border: box(M, M, M, M) });
-  sh.merge(rS + 11, X - 14, rS + 12, X - 5, "عضو کمیسیون", { ...RT("center"), border: box(M, M, M, M) });
-  sh.merge(rS + 11, X - 4, rS + 12, cR, "عضو کمیسیون", { ...RT("center"), border: box(M, M, M, M) });
-  sh.merge(rS + 13, 1, rS + 13, cR, "نظر و امضا مدیر عامل:", { ...RT(), border: box(t, t, null, t) });
+  const RT = { font: F72, h: "right", v: "top", wrap: true, border: box(M, M, M, M) };
+  const legend = groups.some(g => g.offpf) ? `✓ پیش‌فاکتور رسمی معتبر برای حداقل ${faNum(d.offpfHours || 24)} ساعت` : "";
+  const notes = fa([String(d.notes ?? "").trim(), legend].filter(Boolean).join("\n"));
+  const footer = rS + 9, end = footer + 6;
+  sh.merge(footer, 1, end, 3, "نظر کارگاه :", RT);
+  sh.merge(footer, 4, end, X - 9, "امضا واحد کمیسیون:", RT);
+  sh.merge(footer, X - 8, end, X - 3, "امضا مدیر پشتیبانی :" + (notes ? `\n\nتوضیحات تدارکات و پشتیبانی\n${notes}` : ""), { ...RT, font: notes ? F48b : F72 });
+  sh.merge(footer, X - 2, end, cR, `امضا کارشناس خرید: ${fa(d.expert || "")}\n\n\n\n\n${d.date || ""}`, RT);
   return sh;
 }
 

@@ -27,10 +27,10 @@
   /* فیلدهای استعلام: [کلید, عنوان, عرض, نوع, اختیاری؟]
      اجباری: واحد، مقدار، قیمت واحد، زمان تحویل، شرایط تسویه، نوع فاکتور (پیش‌فرض غیررسمی؛ با خواندن پیش‌فاکتور، رسمی).
      اختیاری: مشخصات فنی، اعتبار، روش حمل، محل معامله، محل تحویل — خالی بودنشان مانع ثبت موقت نیست. */
-  const QF = [["spec", "جنس / مشخصات فنی", 170, "", true], ["unit", "واحد", 70], ["qty", "مقدار", 80, "num"], ["price", "قیمت واحد خالص (ریال)", 130, "num"],
+  const QF = [["spec", "جنس / مشخصات فنی", 170, "", true], ["unit", "واحد", 70], ["qty", "مقدار", 80, "num"], ["price", "قیمت واحد خالص (ریال)", 130, "num"], ["discount", "تخفیف ردیف (ریال)", 122, "num", true],
               ["dtime", "زمان تحویل", 116, "date"], ["valid_days", "اعتبار پیش‌فاکتور (روز)", 100, "num", true], ["ship", "روش حمل", 130, "", true]];
   const OPTL = ' <span class="dim" style="font-weight:400;font-size:.75rem">(اختیاری)</span>';
-  const LBL = { spec: "جنس / مشخصات فنی", unit: "واحد", qty: "مقدار", price: "قیمت واحد", dtime: "زمان تحویل", valid_days: "اعتبار پیش‌فاکتور", ship: "روش حمل",
+  const LBL = { discount: "تخفیف کل ردیف (ریال)", spec: "جنس / مشخصات فنی", unit: "واحد", qty: "مقدار", price: "قیمت واحد", dtime: "زمان تحویل", valid_days: "اعتبار پیش‌فاکتور", ship: "روش حمل",
     place: "محل تحویل", place_other: "محل تحویل (سایر)", pay: "شرایط تسویه", vat: "ارزش افزوده", deal: "محل معامله", invoice: "نوع فاکتور" };
 
   /* ---------- وضعیت ---------- */
@@ -1241,7 +1241,7 @@
         ${p.panel ? `<span class="chip ok">☑️ پنل</span>` : `<button class="tp-btn xs primary" data-pph-tick="${esc(p.phone)}">☑️ تیکِ پنل بزن</button>`}</div>`).join("")}</div>` : `<div class="dim">هنوز شماره‌ای برای این تأمین‌کننده ثبت نشده.</div>`}
       <div class="toolrow" style="align-items:end;flex-wrap:wrap;gap:8px;margin-top:10px">
         <label class="tp-field"><b>شمارهٔ تازه (چندتا: با «،» یا فاصله)</b><input class="tp-input" id="pph-num" dir="ltr" inputmode="tel" value="${esc((e.found || []).slice(0, 4).join("، "))}" placeholder="09…، 09…" style="width:260px;max-width:100%"></label>
-        <label class="tp-field"><b>برچسب</b><input class="tp-input" id="pph-lab" value="${e.src === "smart" ? "جستجوی هوشمند" : ""}" placeholder="همراه، فروش…" style="width:150px"></label>
+        <label class="tp-field"><b>برچسب (اختیاری)</b><input class="tp-input" id="pph-lab" value="${e.src === "smart" ? "جستجوی هوشمند" : ""}" placeholder="همراه، فروش…" style="width:150px"></label>
         <label class="chkline"><input type="checkbox" id="pph-panel" checked> تیکِ پنل</label></div>
       ${(e.found || []).length > 1 ? `<div class="dim" style="font-size:.82rem">شماره‌های پیداشده: ${e.found.map((p) => `<span dir="ltr">${esc(p)}</span>`).join("، ")}</div>` : ""}`,
       async () => {
@@ -1497,7 +1497,7 @@
     const d = TP.modal(`🎯 «${esc(s.name)}» به فهرست دعوت`, `<p style="margin-top:0">کارشناس هوشمند فقط به شمارهٔ پنلِ تیک‌خورده پیامک می‌دهد. شماره را ببینید یا وارد کنید و تیکِ پنل بزنید (اختیاری — بعد هم از «📱» در فهرست می‌شود).</p>
       <div class="toolrow" style="align-items:end;flex-wrap:wrap;gap:8px">
         <label class="tp-field"><b>شمارهٔ همراه</b><input class="tp-input" id="smp-num" dir="ltr" inputmode="tel" value="${esc(mob)}" placeholder="09…" style="width:150px"></label>
-        <label class="tp-field"><b>برچسب</b><input class="tp-input" id="smp-lab" value="جستجوی هوشمند" style="width:150px"></label>
+        <label class="tp-field"><b>برچسب (اختیاری)</b><input class="tp-input" id="smp-lab" value="جستجوی هوشمند" style="width:150px"></label>
         <label class="chkline"><input type="checkbox" id="smp-panel" checked> تیکِ پنل</label></div>
       <p class="dim" style="font-size:.84rem">${P && P.started_at ? "بعد از افزودن، در «بررسی سوابق» «📨 دعوت از انتخاب‌های تازه» را بزنید." : "بعد در «بررسی سوابق» «🚀 شروع» را بزنید."}</p>`, async () => {
       const num = (d.querySelector("#smp-num").value || "").trim();
@@ -1653,7 +1653,7 @@
         : `<span class="dim">هنوز شماره‌ای برای مکاتبات ثبت نشده.</span>`}</div>
       <div class="toolrow" style="margin-top:6px;align-items:end;flex-wrap:wrap;gap:8px">
         <label class="tp-field"><b>شمارهٔ همراه</b><input class="tp-input" data-pp-phone dir="ltr" inputmode="tel" placeholder="09…" value="${esc(fill)}" style="width:150px"></label>
-        <label class="tp-field"><b>برچسب</b><input class="tp-input" data-pp-label list="pp-labels" placeholder="همراه، فروش، دفتر…" style="width:150px">
+        <label class="tp-field"><b>برچسب (اختیاری)</b><input class="tp-input" data-pp-label list="pp-labels" placeholder="همراه، فروش، دفتر…" style="width:150px">
           <datalist id="pp-labels"><option>همراه</option><option>فروش</option><option>دفتر</option><option>مدیر فروش</option></datalist></label>
         <label class="chkline" title="پنل تأمین‌کننده به این شماره وصل است؛ کارشناس هوشمند فقط به شمارهٔ تیک‌خورده پیامک می‌دهد"><input type="checkbox" data-pp-panel> تیکِ پنل</label>
         <button class="tp-btn sm primary" data-pp-add="${esc(name)}">➕ افزودن شماره</button></div></div>`;
@@ -2336,7 +2336,7 @@
       <div class="toolrow" style="align-items:end;flex-wrap:wrap;gap:8px;margin:8px 0 0">
         <label class="tp-field"><b>شمارهٔ تأمین‌کننده</b><select class="tp-input" data-mph dir="ltr" style="min-width:190px"><option value="">شمارهٔ تازه…</option></select></label>
         <label class="tp-field" data-mnew><b>شمارهٔ تازه</b><input class="tp-input" data-mnum dir="ltr" inputmode="tel" placeholder="09…" style="width:150px"></label>
-        <label class="tp-field" data-mnew><b>برچسب</b><input class="tp-input" data-mlab placeholder="همراه، فروش…" style="width:130px"></label></div>
+        <label class="tp-field" data-mnew><b>برچسب (اختیاری)</b><input class="tp-input" data-mlab placeholder="همراه، فروش…" style="width:130px"></label></div>
       <div class="tp-acts"><button class="tp-btn primary" data-msend title="گفت‌وگوی تازه در «💬 مکاتبات» با همین متن، و پیامکِ ورود به پنل برای همین شماره">📨 ارسال پیام</button><button class="tp-btn" data-mcopy>کپی متن</button><button class="tp-btn" data-mlib title="قالب تازه بسازید یا قالب‌های خودتان را ویرایش کنید">📚 تعریف یا ویرایش قالب</button>${TP.ui.info("expert.history", "پیام به تأمین‌کننده")}<span class="dim" data-mmsg style="font-size:.85rem"></span></div>`, null, "بستن", "");
     /* «📨 ارسال پیام» (آبان ۱۴۰۵): همان مسیرِ «ارسال استعلام»ِ مکاتبات (/sp/x/send) — گفت‌وگوی تازه برای همین قلم و همین تأمین‌کننده با متنِ قالب */
     const mph = dlg.querySelector("[data-mph]");
@@ -2573,7 +2573,7 @@
     const d = TP.modal(`🎯 «${esc(x.name)}» به فهرست دعوت`, `<p style="margin-top:0">کارشناس هوشمند فقط به شمارهٔ پنلِ تیک‌خورده پیامک می‌دهد. شماره را ببینید یا وارد کنید و تیکِ پنل بزنید (اختیاری — بعد هم از «📱» در فهرست می‌شود).</p>
       <div class="toolrow" style="align-items:end;flex-wrap:wrap;gap:8px">
         <label class="tp-field"><b>شمارهٔ همراه</b><input class="tp-input" id="dcp-num" dir="ltr" inputmode="tel" value="${esc(dcMobile(x))}" placeholder="09…" style="width:150px"></label>
-        <label class="tp-field"><b>برچسب</b><input class="tp-input" id="dcp-lab" value="تأمین‌کنندهٔ کشف‌شده" style="width:170px"></label>
+        <label class="tp-field"><b>برچسب (اختیاری)</b><input class="tp-input" id="dcp-lab" value="تأمین‌کنندهٔ کشف‌شده" style="width:170px"></label>
         <label class="chkline"><input type="checkbox" id="dcp-panel" checked> تیکِ پنل</label></div>
       <p class="dim" style="font-size:.84rem">${P && P.started_at ? "بعد از افزودن، در «بررسی سوابق» «📨 دعوت از انتخاب‌های تازه» را بزنید." : "بعد در «بررسی سوابق» «🚀 شروع» را بزنید."}</p>`, async () => {
       const num = (d.querySelector("#dcp-num").value || "").trim();
@@ -2597,7 +2597,7 @@
       <div class="toolrow" style="align-items:end;flex-wrap:wrap;gap:8px">
         <label class="tp-field"><b>شماره</b><input class="tp-input" id="dcn-num" dir="ltr" inputmode="tel" list="dcn-list" value="${esc(dcMobile(x) || nums[0] || "")}" style="width:170px"></label>
         <datalist id="dcn-list">${nums.map((p) => `<option value="${esc(p)}">`).join("")}</datalist>
-        <label class="tp-field"><b>برچسب</b><input class="tp-input" id="dcn-lab" value="تأمین‌کنندهٔ کشف‌شده" style="width:170px"></label>
+        <label class="tp-field"><b>برچسب (اختیاری)</b><input class="tp-input" id="dcn-lab" value="تأمین‌کنندهٔ کشف‌شده" style="width:170px"></label>
         <label class="chkline"><input type="checkbox" id="dcn-panel" checked> تیکِ پنل</label></div>`, async () => {
       const num = (d.querySelector("#dcn-num").value || "").trim(); if (!num) return;
       try { await TP.api("/sp/x/phones", { body: { supplier_name: x.name, phone: num, label: d.querySelector("#dcn-lab").value || "تأمین‌کنندهٔ کشف‌شده", panel: d.querySelector("#dcn-panel").checked } }); okTick("شماره ثبت شد"); }
@@ -2804,9 +2804,10 @@
       ...[1, 2].map((m) => (Number(p[`c${m}`]) > 0 ? `💳 ${M(m)} ماهه ${M(Number(p[`c${m}`]))}${p[`r${m}`] != null && Number.isFinite(Number(p[`r${m}`])) ? ` (+${M(Number(p[`r${m}`]))}٪)` : ""}` : null))].filter(Boolean);
     return rows.length ? `<div class="qpr" title="قیمتِ واحدِ هر شیوهٔ پرداخت (ریال، بی ارزش افزوده)">${rows.map((x) => `<span>${x}</span>`).join("")}</div>` : "";
   }
-  function quoteAmounts(qty, price, vat) {
+  function quoteAmounts(qty, price, vat, discount = 0) {
     if (!(qty > 0 && price > 0)) return ["—", "—", "—"];
-    const net = Math.round(qty * price);
+    const net = Math.round(qty * price) - (discount || 0);
+    if (net < 0) return ["تخفیف بیش از مبلغ", "—", "—"];
     if (!VATS.includes(vat)) return [M(net), "—", "—"];
     const tax = vat === "دارد" ? Math.round(net * VAT_RATE) : 0;
     return [M(net), M(tax), M(net + tax)];
@@ -2814,7 +2815,7 @@
   function vQuotes() {
     const r = S.d.request, its = items(), Q = S.d.quotes;
     const itemTitle = (id) => { const x = its.find((i) => i.id === id); return x ? x.title : ""; };
-    const ro = (q) => QF.map(([k, , w, ty, opt]) => roCell(q[k], !opt, { w, num: ty === "num", money: k === "price" || k === "qty", src: srcTag(q, k) })).join("")
+    const ro = (q) => QF.map(([k, , w, ty, opt]) => roCell(q[k], !opt, { w, num: ty === "num", money: ["price", "qty", "discount"].includes(k), src: srcTag(q, k) })).join("")
       + `${roCell(q.invoice, true, { src: srcTag(q, "invoice") })}${roCell(q.pay, true, { src: srcTag(q, "pay") })}${roCell(q.vat, true, { src: srcTag(q, "vat") })}${roCell(q.deal, false, { src: srcTag(q, "deal") })}${roCell(q.place === "سایر" && q.place_other ? `سایر: ${q.place_other}` : q.place, false, { src: srcTag(q, "place") })}`;
     return `<div class="pad">
       <div class="toolrow"><button class="tp-btn" data-add-row>افزودن تأمین‌کننده</button>
@@ -2822,13 +2823,13 @@
         <span class="dim" style="font-size:.85rem">${TP.ui.info("expert.quotes", "راهنمای استعلامات")}</span></div>
       ${Q.length ? `<div class="qsrc-legend" aria-label="منبعِ خانه‌ها"><span><i class="qsrc s-manual">✋</i> دستی</span><span><i class="qsrc s-bundle_ai">🤖</i> بستهٔ مذاکرهٔ هوشمند</span><span><i class="qsrc s-bundle">📦</i> بستهٔ پنلِ تأمین‌کننده</span><span><i class="qsrc s-pf">📄</i> خوانشِ پیش‌فاکتور</span><span><i class="qsrc s-pf_off">🧾</i> پیش‌فاکتورِ رسمی</span><span><i class="qsrc s-tender">🏷</i> مناقصه</span><span><i class="qsrc s-company">🏢</i> شرطِ شرکت</span></div>
         <div class="tp-scroll" data-keep-scroll style="max-height:56vh"><table class="tp-table q"><thead><tr>
-        <th${manualA() ? ' title="اختیاری: بی تیک، همهٔ «ثبت موقت»ها به جدول کمیسیون می‌روند؛ اگر برای مدلی تیک بزنید، فقط تیک‌خورده‌های همان مدل"' : ""}>تأیید نهایی${manualA() ? OPTL : ""}</th><th class="rt">تأمین‌کننده</th><th>قلم</th><th>مدل</th>${QF.map((f) => `<th>${f[1]}${f[4] ? OPTL : ""}</th>`).join("")}<th>نوع فاکتور</th><th>شرایط تسویه</th><th>ارزش افزوده</th><th>محل معامله${OPTL}</th><th>محل تحویل${OPTL}</th><th>بدون ارزش افزوده (ریال)</th><th>مالیات ۱۰٪ (ریال)</th><th>جمع نهایی (ریال)</th><th>پیش‌فاکتور</th><th>استخراج</th><th>ثبت موقت</th><th></th></tr></thead><tbody>
+        <th${manualA() ? ' title="اختیاری: بی تیک، همهٔ «ثبت موقت»ها به جدول کمیسیون می‌روند؛ اگر برای مدلی تیک بزنید، فقط تیک‌خورده‌های همان مدل"' : ""}>تأیید نهایی${manualA() ? OPTL : ""}</th><th class="rt">تأمین‌کننده</th><th>قلم</th><th>مدل</th>${QF.map((f) => `<th>${f[1]}${f[4] ? OPTL : ""}</th>`).join("")}<th>نوع فاکتور</th><th>شرایط تسویه</th><th>ارزش افزوده</th><th>محل معامله${OPTL}</th><th>محل تحویل${OPTL}</th><th>پس از تخفیف و پیش از مالیات (ریال)</th><th>مالیات ۱۰٪ (ریال)</th><th>جمع نهایی (ریال)</th><th>پیش‌فاکتور</th><th>استخراج</th><th>ثبت موقت</th><th></th></tr></thead><tbody>
         ${Q.map((q) => { const ed = qEditable(q); return `<tr>
           <td><input type="checkbox" data-fin="${q.id}" ${q.final ? "checked" : ""} ${q.ai ? "disabled title=\"خطِ کارشناس هوشمند — تأیید نهایی‌اش با خودِ اوست\"" : ""}></td>
           <td class="rt">${esc(q.supplier_name)}${ed ? `<input class="tp-input qcode num" data-qf="${q.id}|supplier_code" data-opt="1" value="${esc(q.supplier_code || "")}" placeholder="کد (اختیاری)" title="کد تأمین‌کننده — برای همهٔ خط‌های همین تأمین‌کننده" aria-label="کد تأمین‌کننده">` : q.supplier_code ? `<div class="dim num" style="font-size:.75rem">${esc(q.supplier_code)}</div>` : ""}${q.origin === "supplier" ? `<div><span class="chip ok" title="از پنل تأمین‌کننده، با تأیید نهایی کارشناس">پنل تأمین‌کننده</span></div>${!q.ai_live ? `<button type="button" class="tp-btn xs" data-renew-quote="${q.id}">استعلام مجدد</button>` : ""}` : q.origin === "tender" ? `<div><span class="chip" title="از مناقصهٔ آنلاین">مناقصه</span></div>` : ""}${q.ai_live ? `<div><span class="chip info" title="کارشناس هوشمند همین حالا با این تأمین‌کننده مذاکره می‌کند؛ تا پایانِ مذاکره یا «🚨 باز کردن» دستی عوض نمی‌شود">🤖 در حالِ مذاکره</span></div>` : q.ai ? `<div><span class="chip info" title="کارشناس هوشمند ساخته؛ مذاکره‌اش تمام شده و خانه‌ها دستی هم ویرایش می‌شوند">🤖 کارشناس هوشمند</span></div>` : aiMode() ? `<div><span class="chip warn" title="خطِ دستیِ خودِ کارشناس">✋ دستی</span></div>` : ""}</td>
           <td class="ro item">${esc(itemTitle(q.item_id))}</td><td>${q.model_no ? `<span class="chip info">مدل ${M(q.model_no)}</span>` : `<span class="dim">—</span>`}</td>
           ${ed ? QF.map(([k, , w, ty, opt]) => edCell(q, k, w, ty, opt)).join("") + edTerms(q) : ro(q)}
-          ${quoteAmounts(q.qty, q.unavailable ? null : q.price, q.vat).map((value, i) =>
+          ${quoteAmounts(q.qty, q.unavailable ? null : q.price, q.vat, q.discount).map((value, i) =>
             `<td class="num"><span data-qtot="${q.id}">${value}</span>${i === 0 && !q.unavailable ? qPrices(q) : ""}</td>`).join("")}
           <td>${q.ai ? `<span class="dim">🤖</span>` : pfCell(q)}</td>
           <td>${q.ai ? `<span class="dim">🤖</span>` : exCell(q)}</td>
@@ -2848,7 +2849,7 @@
   function liveTotal(id) {
     const field = (name) => document.querySelector(`[data-qf="${id}|${name}"]`)?.value;
     if (S.d.quotes.find((q) => q.id === Number(id))?.unavailable) return;
-    const amounts = quoteAmounts(numOf(field("qty")), numOf(field("price")), field("vat"));
+    const amounts = quoteAmounts(numOf(field("qty")), numOf(field("price")), field("vat"), numOf(field("discount")));
     document.querySelectorAll(`[data-qtot="${id}"]`).forEach((cell, i) => { cell.textContent = amounts[i]; });
   }
   /* علتِ جایگزینیِ دستیِ مقدارِ یک منبعِ بیرونی — با «انصراف» مقدارِ قبلی برمی‌گردد */
@@ -2874,7 +2875,7 @@
     const x = q.src && q.src[f];
     if (x && SRC_EXT.includes(x.s) && String(q[f] == null ? "" : q[f]) !== "") {
       const why = await askReason(q, f);
-      if (!why || why.length < 3) { el.value = q[f] == null ? "" : String(q[f]); if (f === "qty" || f === "price") liveTotal(id); return; }
+      if (!why || why.length < 3) { el.value = q[f] == null ? "" : String(q[f]); if (["qty", "price", "discount"].includes(f)) liveTotal(id); return; }
       body.reason = why;
     }
     try { patchQuotes(await TP.api(`/quotes/${id}`, { method: "PUT", body }), `${id}|${f}`); }
@@ -2898,7 +2899,7 @@
     if (!n) return;
     if (typed != null && n.value !== typed) {
       n.value = typed; if (!n.dataset.opt) n.classList.toggle("bad", !typed.trim());
-      const [id, k] = key.split("|"); if (k === "qty" || k === "price") liveTotal(id);
+      const [id, k] = key.split("|"); if (["qty", "price", "discount"].includes(k)) liveTotal(id);
     }
     n.focus();
     if (pos != null) try { n.setSelectionRange(pos, pos); } catch (_) { /* غیرمتنی */ }
@@ -3020,7 +3021,7 @@
         <button class="tp-btn sm" data-dl="request">دانلود Word برگهٔ درخواست خرید</button>
         <button class="tp-btn sm primary" data-print ${ready ? "" : "disabled"}>پرینت / PDF (برگه درخواست + جدول)</button></div>
       <div class="tp-note" style="display:block;margin-bottom:10px">
-        <b>توضیحات تدارکات و پشتیبانی</b> <span class="dim" style="font-size:.82rem">— در خانهٔ همین نام در جدول کمیسیون چاپ می‌شود</span>${TP.ui.info("expert.comm", "راهنمای جدول کمیسیون")}
+        <b>توضیحات تدارکات و پشتیبانی</b> <span class="dim" style="font-size:.82rem">— زیر امضای مدیر پشتیبانی چاپ می‌شود</span>${TP.ui.info("expert.comm", "راهنمای جدول کمیسیون")}
         <textarea class="tp-input" data-notes rows="3" maxlength="1500" placeholder="مثلاً: تأمین‌کنندهٔ دوم زمان تحویل بهتری داشت ولی قیمتش بالاتر است…"
           style="width:100%;margin-top:8px;resize:vertical;font-family:inherit">${esc(a.notes || "")}</textarea>
         <div style="display:flex;gap:8px;align-items:center;margin-top:6px">
@@ -3444,17 +3445,17 @@
     const add = G("[data-hx-add]");
     add.disabled = !!state.sending;
     add.onclick = () => {
-      const dialog = TP.modal("افزودن تأمین‌کننده", `<div class="tp-field"><label>نام تأمین‌کننده<input class="tp-input" data-name maxlength="120" autocomplete="off"></label>
+      const dialog = TP.modal("افزودن تأمین‌کننده", `<div class="hx-contact"><label>نام تأمین‌کننده<input class="tp-input" data-name maxlength="120" autocomplete="off"></label>
         <label>شماره همراه<input class="tp-input" type="tel" dir="ltr" data-mobile placeholder="09…" autocomplete="off"></label>
         <label>نام صاحب شماره (اختیاری)<input class="tp-input" data-holder maxlength="100"></label>
-        <label>سمت یا برچسب شماره<input class="tp-input" data-label value="فروش" maxlength="30"></label>
+        <label>سمت (اختیاری)<input class="tp-input" data-label placeholder="مثلاً مدیر فروش" maxlength="30"></label>
         <small>بعد از ثبت مخاطب می‌توانید اقلام و متن را انتخاب کنید. هنوز پیامکی ارسال نمی‌شود.</small>
         <p role="alert" data-error></p></div>`, null, "ثبت و انتخاب");
       const field = key => dialog.querySelector("[data-" + key + "]");
       field("name").focus();
       field("y").onclick = async () => {
         const name = field("name").value.trim(), phone = field("mobile").value.trim(), label = field("label").value.trim();
-        if (!name || !phone || !label) { field("error").textContent = "نام، شماره و برچسب شماره را وارد کنید."; return; }
+        if (!name || !phone) { field("error").textContent = "نام تأمین‌کننده و شماره همراه را وارد کنید."; return; }
         field("y").disabled = true;
         try {
           const existing = [...Q("[data-hx-recipient]")].find(el => TP.nrm((state.rows.get(el.dataset.hxRecipient) || supOf(el.dataset.hxRecipient))?.name || "") === TP.nrm(name));
@@ -3511,7 +3512,7 @@
       box.closest("tr").after(tr);
       const td = tr.insertCell(); td.colSpan = 9;
       const phones = r.phones.length ? r.phones : (r.edit ? [r.edit] : []);
-      td.innerHTML = `<div class="hx-compose"><table class="tp-table"><thead><tr><th></th><th>نام صاحب شماره</th><th>سمت</th><th>شماره تلفن</th></tr></thead><tbody>${phones.map(p=>{
+      td.innerHTML = `<div class="hx-compose"><table class="tp-table"><thead><tr><th></th><th>نام صاحب شماره (اختیاری)</th><th>سمت (اختیاری)</th><th>شماره تلفن</th></tr></thead><tbody>${phones.map(p=>{
         const editing = r.edit?.id === p.id;
         return `<tr><td><input type="radio" name="hx-${esc(key)}" data-phone="${p.id}" ${r.phone===p.id?"checked":""}><button class="tp-btn xs" aria-label="${editing?"ذخیره":"ویرایش"}" data-edit="${p.id}">${editing?"✓":"✎"}</button></td>${["holder","label","phone"].map(k=>`<td ${k==="phone"?'dir="ltr"':""}>${editing?`<input class="tp-input" ${k==="phone"?'dir="ltr" inputmode="tel"':""} data-field="${k}" value="${esc(r.edit[k]||"")}">`:esc(p[k]||"—")}</td>`).join("")}</tr>`;
       }).join("")}</tbody></table>${inquiryPicker(r.ids)}<label>متن پیام<textarea class="tp-textarea" maxlength="3000">${esc(r.text)}</textarea></label></div><span role="status">${esc(r.note||"")}</span>`;
@@ -3634,7 +3635,8 @@
     if (!S.expert) S.screen = "login";
     const restore = TP.snapScroll();
     TP.ui.mountBg(S.screen === "login" ? "fog" : "");
-    const nav = S.expert ? `<a class="tp-btn sm ${S.asks ? "warn" : ""}" href="correspond" data-corr title="${S.asks ? "کارشناس هوشمند از شما سؤال دارد — پاسخ را در همان گفت‌وگو بنویسید" : "مکاتبات با تأمین‌کنندگان: ارسال استعلام، گفت‌وگو، پیش‌فاکتور و تأیید نهایی"}">💬 مکاتبات${S.asks ? `<span class="tp-dot-badge" data-asks title="پرسش از کارشناس">${S.asks}</span>` : ""}</a>` : "";
+    const vendors = S.screen === "list" ? '<button class="tp-btn sm" type="button" data-vendors title="تأمین‌کنندگان سوابق خرید" dir="ltr">Vendor List</button>' : "";
+    const nav = S.expert ? `${vendors}<a class="tp-btn sm ${S.asks ? "warn" : ""}" href="correspond" data-corr title="${S.asks ? "کارشناس هوشمند از شما سؤال دارد — پاسخ را در همان گفت‌وگو بنویسید" : "مکاتبات با تأمین‌کنندگان: ارسال استعلام، گفت‌وگو، پیش‌فاکتور و تأیید نهایی"}">💬 مکاتبات${S.asks ? `<span class="tp-dot-badge" data-asks title="پرسش از کارشناس">${S.asks}</span>` : ""}</a>` : "";
     const head = S.screen === "login" ? "" : TP.ui.topbar({ title: "پنل کارشناس خرید", sub: esc(COMPANY), nav, user: { name: S.expert.name, sub: isSenior() ? "کارشناس ارشد" : "کارشناس خرید" }, items: profileItems() });
     app.innerHTML = `${head}${S.error && S.screen !== "login" ? `<div class="tp-note warn" style="margin:10px 18px">${esc(S.error)}</div>` : ""}
       ${S.screen === "login" ? vLogin() : S.screen === "list" ? vList() : vDetail()}`;
@@ -3651,9 +3653,67 @@
   }
 
   /* ---------- اتصال ---------- */
+  function openVendors() {
+    const dialog = TP.modal("Vendor List · تأمین‌کنندگان شرکت", `
+      <form class="vl-filters">
+        <label>نام تأمین‌کننده<input class="tp-input" name="name" type="search" maxlength="120" placeholder="نام شرکت یا شخص"></label>
+        <label>نوع، شرح یا کد قلم<input class="tp-input" name="item" type="search" maxlength="120" placeholder="مثلاً پیچ یا M8"></label>
+        <label>خرید از<input class="tp-input" name="from" dir="ltr" placeholder="۱۴۰۳/۰۱/۰۱" maxlength="10"></label>
+        <label>تا<input class="tp-input" name="to" dir="ltr" placeholder="۱۴۰۴/۱۲/۲۹" maxlength="10"></label>
+        <div><button class="tp-btn primary sm" type="submit">جستجو</button> <button class="tp-btn sm" type="reset">پاک کردن</button></div>
+      </form>
+      <div data-vl-results aria-live="polite"></div>`, null, "بستن", "");
+    dialog.classList.add("vl-modal");
+    const form = dialog.querySelector("form"), out = dialog.querySelector("[data-vl-results]");
+    let version = 0;
+    async function load(page = 1) {
+      const current = ++version;
+      const params = new URLSearchParams(new FormData(form));
+      params.set("page", page);
+      out.textContent = "در حال خواندن سوابق خرید…";
+      try {
+        const d = await TP.api(`/vendors?${params}`);
+        if (!dialog.isConnected || current !== version) return;
+        const pages = Math.ceil(d.total / d.size);
+        out.innerHTML = `<div class="vl-count"><b>${M(d.total)} تأمین‌کننده</b><span>به‌ترتیب آخرین خرید</span></div>` +
+          d.vendors.map((v,i)=>`<details class="vl-row"><summary><span><b>${esc(v.name)}</b>
+            <small>${[v.code && "کد " + v.code, v.grade && "رده " + v.grade].filter(Boolean).map(esc).join(" · ")}</small></span>
+            <span>${M(v.n)} ردیف خرید · ${M(v.types)} نوع قلم</span><bdi>${esc(v.last || "—")}</bdi></summary>
+            <div data-vendor="${i}"></div></details>`).join("") +
+          (!d.total ? "نتیجه‌ای پیدا نشد. نام، نوع قلم یا بازهٔ تاریخ را تغییر دهید." : "") +
+          (pages > 1 ? `<div class="vl-count"><button class="tp-btn sm" data-prev ${page===1?"disabled":""}>قبلی</button> صفحه ${M(page)} از ${M(pages)} <button class="tp-btn sm" data-next ${page===pages?"disabled":""}>بعدی</button></div>` : "");
+        dialog.querySelector(".tp-modal").scrollTop = 0;
+        if (pages > 1) {
+          out.querySelector("[data-prev]").onclick = () => load(page-1);
+          out.querySelector("[data-next]").onclick = () => load(page+1);
+        }
+        out.querySelectorAll("details").forEach(box => box.ontoggle = async () => {
+          const root = box.querySelector("[data-vendor]");
+          if (!box.open || root.dataset.loaded) return;
+          root.dataset.loaded = "1";
+          root.textContent = "در حال دریافت…";
+          const p = new URLSearchParams(params);
+          p.set("sn", d.vendors[+root.dataset.vendor].sn);
+          try {
+            const info = await TP.api(`/vendors?${p}`);
+            root.innerHTML = `<div class="vl-contacts">${esc(info.city || "")} ${info.phones.map(t => `<bdi dir="ltr">${esc(t)}</bdi>`).join(" · ") || "شماره ثبت نشده"}</div>
+              <small>آخرین خریدهای مطابق جستجو (حداکثر ۱۵ ردیف)</small>` +
+              info.rows.map(r => `<div class="vl-buy"><bdi>${esc(r.order_date || "—")}</bdi><span>${esc(r.title || r.head)}<small>${esc(r.head)} · ${esc(r.item_code)}</small></span><span>${esc(r.qty ?? "—")} ${esc(r.unit || "")}</span></div>`).join("");
+          } catch(e) { delete root.dataset.loaded; root.textContent = e.message; }
+        });
+      } catch(e) { if (current === version) out.textContent = e.message; }
+    }
+    form.onsubmit = e => { e.preventDefault(); load(); };
+    form.onreset = () => queueMicrotask(() => load());
+    dialog.onkeydown = e => { if (e.key === "Escape") dialog.remove(); };
+    form.elements.namedItem("name").focus();
+    load();
+  }
+
   function wire() {
     const a = document.getElementById("app"), Q = (s) => a.querySelectorAll(s), G = (s) => a.querySelector(s);
     if (G("[data-login-card]")) { TP.ui.bindLogin(a, { onSubmit: async (c) => { const r = await TP.api("/login", { body: { code: c } }); TP.session.set(r.expert); S.expert = r.expert; S.error = ""; S.screen = "list"; TP.ui.resetOnce("exp.tray"); TP.ui.resetOnce("exp.team"); await loadTray(); } }); return; }
+    if (G("[data-vendors]")) G("[data-vendors]").onclick = openVendors;
     const lo = G("[data-logout]"); if (lo) lo.onclick = () => { TP.ui.push.off(PUSH_API); TP.ui.help.assistant(null); TP.session.clear(); S.expert = null; S.d = null; S.screen = "login"; render(); };
     const rf = G("[data-refresh]"); if (rf) rf.onclick = () => S.screen === "detail" ? reload() : loadTray();
     const tg = G("[data-tg]"); if (tg) tg.onclick = tgConnect;
@@ -3901,7 +3961,7 @@
     Q("[data-qf]").forEach((el) => {
       const [id, f] = el.dataset.qf.split("|");
       el.onchange = () => qSeq(() => saveField(el, +id, f));
-      if (el.tagName !== "SELECT") el.oninput = () => { if (!el.dataset.opt) el.classList.toggle("bad", !el.value.trim()); if (f === "qty" || f === "price") liveTotal(id); };
+      if (el.tagName !== "SELECT") el.oninput = () => { if (!el.dataset.opt) el.classList.toggle("bad", !el.value.trim()); if (["qty", "price", "discount"].includes(f)) liveTotal(id); };
     });
     /* زمان تحویل: تایپ («۱۰ روز کاری») یا تاریخ از تقویم — «پاک کردن»ِ تقویم خانه را خالی می‌کند */
     Q("[data-qdt]").forEach((b) => b.onclick = () => {

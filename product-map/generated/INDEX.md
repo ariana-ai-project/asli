@@ -3,7 +3,7 @@
 > خودکار است؛ دستی ویرایش نکنید. منبع: `product-map/taxonomy.mjs` + کد. بازسازی: `node scripts/map/build.mjs`.
 > اثرِ یک تغییر: `node scripts/map/impact.mjs <فایل|فایل#تابع|مسیر|جدول|قابلیت>` یا `--changed`. راهنمای کامل: `product-map/README.md`.
 
-آمار: 78 قابلیت در 13 بخش | 168 فایل | 371 مسیر (284 در تست صدا زده می‌شوند) | 379 فراخوان پنل | 127 جدول | 92 تست
+آمار: 78 قابلیت در 13 بخش | 168 فایل | 372 مسیر (285 در تست صدا زده می‌شوند) | 381 فراخوان پنل | 127 جدول | 92 تست
 
 نقشه‌های دیگر: [PANELS.md](PANELS.md) پنل ← تب ← قابلیت | [BOTS.md](BOTS.md) دستور و دکمهٔ بات‌ها، Cron | کارتِ هر جریان: workflows/<شناسه>.md
 
@@ -66,7 +66,7 @@
 | [expert.detail](features/expert.detail.md) | صفحهٔ درخواست | — | 11 (2) | 21 |
 | [expert.finalcall](features/expert.finalcall.md) | 📨 فراخوانِ پیش‌فاکتورِ رسمی و 📦 بستهٔ کمیسیون | w/final-call.js | 7 (3) | 2 |
 | [expert.flow](features/expert.flow.md) | روند کار روی یک درخواست | — | 0 | 0 |
-| [expert.history](features/expert.history.md) | بررسی سوابق | w/history.js | 6 (3) | 10 |
+| [expert.history](features/expert.history.md) | بررسی سوابق | w/history.js | 7 (3) | 11 |
 | [expert.letter](features/expert.letter.md) | نامهٔ کمیسیون | w/letter.js | 8 (4) | 6 |
 | [expert.msgtpl](features/expert.msgtpl.md) | قالب‌های پیام | msg-fill.mjs، w/templates.js | 4 | 2 |
 | [expert.picks](features/expert.picks.md) | 🎯 فهرست دعوت | w/ai-picks.js | 2 | 16 |
@@ -174,7 +174,7 @@
 
 | شناسه | عنوان | فایل‌های صاحب | مسیر (بی‌تست) | تست |
 |---|---|---|---|---|
-| [infra.access](features/infra.access.md) | دسترسی و API | secure-admin.js، w/model-provider.js، w/secure-config.js | 4 (1) | 2 |
+| [infra.access](features/infra.access.md) | دسترسی و API | secure-admin.js، w/model-provider.js، w/secure-config.js | 4 (1) | 3 |
 | [infra.auth](features/infra.auth.md) | ورود با کد و تلگرام | w/auth-guard.js، w/tg-auth.js | 0 | 1 |
 | [infra.core](features/infra.core.md) | مسیریاب و هستهٔ سرور | server/assets.mjs، server/import-d1.mjs، server/index.mjs، server/sp-telegram.mjs (+10) | 4 (3) | 12 |
 | [infra.help](features/infra.help.md) | متن‌های راهنما | guide-a4.html، help-content.js، help-flows.js | 0 | 3 |

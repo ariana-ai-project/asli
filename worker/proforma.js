@@ -183,7 +183,7 @@ export async function applyExtraction(env, p, body) {
     const fromPf = SRC_FIELDS.filter((f) => f !== "prices_json" && merged[f] != null && String(merged[f]) !== "" && (!old || String(old[f] ?? "") !== String(merged[f])));
     const src = mergeSrc(old ? old.src_json : null, stamp(fromPf, "pf", { at: t, ref: `pf:${p.id}` }));
     stmts.push(old
-      ? env.DB.prepare(`UPDATE quotes SET supplier_code=?, spec=?, unit=?, qty=?, price=?, dtime=?, valid_days=?, ship=?, invoice=?,
+      ? env.DB.prepare(`UPDATE quotes SET discount=NULL, supplier_code=?, spec=?, unit=?, qty=?, price=?, dtime=?, valid_days=?, ship=?, invoice=?,
            pay=?, vat=?, place=?, place_other=?, low_conf=?, saved=?, source='extract', src_json=?, updated_at=? WHERE id=?`)
         .bind(merged.supplier_code, merged.spec, merged.unit, merged.qty, price, merged.dtime, merged.valid_days, merged.ship, merged.invoice,
           merged.pay, merged.vat, merged.place, merged.place_other, low, saved, src, t, old.id)

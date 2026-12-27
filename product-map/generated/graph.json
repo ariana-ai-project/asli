@@ -1170,6 +1170,7 @@
     "GET /suppliers/history",
     "GET /suppliers/history/buys",
     "GET /suppliers/history/series",
+    "GET /vendors",
     "POST /import/history"
    ],
    "tests": [
@@ -1182,7 +1183,8 @@
     "backend/tamin-poshtibani/tests/ranking.test.mjs",
     "backend/tamin-poshtibani/tests/reports.test.mjs",
     "backend/tamin-poshtibani/tests/structure.test.mjs",
-    "backend/tamin-poshtibani/tests/supplier-over.test.mjs"
+    "backend/tamin-poshtibani/tests/supplier-over.test.mjs",
+    "backend/tamin-poshtibani/tests/supplier.test.mjs"
    ],
    "tables": {
     "w": [
@@ -1190,10 +1192,13 @@
     ],
     "r": [
      "assignments",
+     "experts",
      "hist_imports",
      "items",
      "purchases",
      "req_hist",
+     "supplier_grades",
+     "supplier_over",
      "suppliers"
     ]
    },
@@ -1604,7 +1609,8 @@
    ],
    "tests": [
     "backend/tamin-poshtibani/tests/model-provider.test.mjs",
-    "backend/tamin-poshtibani/tests/secure-admin.test.mjs"
+    "backend/tamin-poshtibani/tests/secure-admin.test.mjs",
+    "backend/tamin-poshtibani/tests/sp-poll.test.mjs"
    ],
    "tables": {
     "w": [
@@ -8569,6 +8575,21 @@
    }
   },
   {
+   "key": "GET /vendors",
+   "file": "worker/api.js",
+   "fn": "route",
+   "features": [
+    "expert.history"
+   ],
+   "uses": [
+    "worker/history.js#vendorList"
+   ],
+   "tables": {
+    "r": [],
+    "w": []
+   }
+  },
+  {
    "key": "GET /workload",
    "file": "worker/api.js",
    "fn": "route",
@@ -12368,6 +12389,13 @@
    ]
   },
   {
+   "from": "frontend/tamin-poshtibani/expert.js#load",
+   "path": "/vendors",
+   "routes": [
+    "GET /vendors"
+   ]
+  },
+  {
    "from": "frontend/tamin-poshtibani/expert.js#loadHeads",
    "path": "/catalog/heads",
    "routes": [
@@ -15418,11 +15446,14 @@
    "file": "backend/tamin-poshtibani/tests/sp-poll.test.mjs",
    "features": [
     "bot.sp",
+    "infra.access",
     "infra.core"
    ],
    "imports": [
     "backend/tamin-poshtibani/tests/run.mjs",
     "server/sp-telegram.mjs",
+    "worker/api.js",
+    "worker/secure-config.js",
     "worker/sp-bot.js"
    ]
   },
@@ -15535,6 +15566,7 @@
     "engine.ai",
     "expert.account",
     "expert.detail",
+    "expert.history",
     "expert.quotes",
     "expert.terms",
     "expert.tray",

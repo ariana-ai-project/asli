@@ -37,7 +37,7 @@ import * as RULES from "../frontend/tamin-poshtibani/catalog-rules.mjs";
 import * as CANON from "../frontend/tamin-poshtibani/catalog-canon.mjs";
 import { usdBounds, usdTable } from "./usd.js";
 import { getRanking, GRADE_SCORE } from "./ranking.js";
-import { gradeMap } from "./supplier-over.js";
+import { gradeMap, supplierInfo } from "./supplier-over.js";
 
 export { activeImport } from "./catalog.js";
 
@@ -545,4 +545,52 @@ export async function historyStatus(env) {
     current: cur ? { id: cur.id, filename: cur.filename, imported_at: cur.imported_at, finished_at: cur.finished_at, ...cur.stats } : null,
     base: { ym: BASE_YM, label: "اسفند ۱۴۰۴", priceLabel: "زمستان ۱۴۰۴" },
   };
+}
+
+// Only purchases establish membership. The registry supplies contact details
+// after the expert expands a row, never private support notes or identifiers.
+export async function vendorList(env, params) {
+  const clean = k => keyOf(params.get(k)).slice(0, 120);
+  const name = clean("name"), item = clean("item"), sn = clean("sn");
+  const conditions = ["supplier_n IS NOT NULL", "supplier_n<>''", "trim(supplier)<>''"];
+  const values = [];
+  if (name) { conditions.push("instr(supplier_n,?)>0"); values.push(name); }
+  if (item) {
+    conditions.push("(instr(lower(head),?)>0 OR instr(lower(title),?)>0 OR instr(lower(item_code),?)>0)");
+    values.push(item, item, item);
+  }
+  const date = k => {
+    const raw = clean(k);
+    if (!raw) return "";
+    const m = /^(\d{4})(?:[./-]?(\d{1,2})[./-]?(\d{1,2}))?$/.exec(raw);
+    if (!m || (m[2] && (+m[2] < 1 || +m[2] > 12 || +m[3] < 1 || +m[3] > (+m[2] <= 6 ? 31 : 30)))) {
+      throw new HttpError("تاریخ شمسی را مانند ۱۴۰۴/۰۲/۱۵ یا فقط سال وارد کنید.", 422);
+    }
+    return m[1] + (m[2] ? m[2].padStart(2,"0") + m[3].padStart(2,"0") : k === "from" ? "0101" : "1230");
+  };
+  const from = date("from"), to = date("to");
+  if (from && to && from > to) throw new HttpError("تاریخ شروع از پایان بزرگ‌تر است.", 422);
+  const orderDay = "replace(replace(replace(order_date,'/',''),'-',''),'.','')";
+  if (from) { conditions.push(orderDay + ">=?"); values.push(from); }
+  if (to) { conditions.push(orderDay + "<=?"); values.push(to); }
+  const where = conditions.join(" AND ");
+  if (sn) {
+    const rows = (await env.DB.prepare(`SELECT supplier, head, item_code, title, qty, unit, order_date
+      FROM purchases WHERE ${where} AND supplier_n=? ORDER BY order_date DESC, h LIMIT 15`).bind(...values,sn).all()).results || [];
+    if (!rows.length) throw new HttpError("سابقه خریدی یافت نشد.",404);
+    const info = await supplierInfo(env,{sn,name:rows[0].supplier}).catch(e => {
+      if (e.status === 404) return null;
+      throw e;
+    });
+    return { rows, phones: info?.effective.phones || [], city: info?.imported.city || null };
+  }
+  const page = Math.max(1,Math.min(100000,parseInt(params.get("page"),10) || 1));
+  const size = 25;
+  const rows = (await env.DB.prepare(`WITH vendors AS (
+      SELECT supplier_n AS sn, MAX(supplier) AS name, COUNT(*) AS n, COUNT(DISTINCT head) AS types,
+        MAX(order_date) AS last FROM purchases WHERE ${where} GROUP BY supplier_n)
+    SELECT v.*, g.code, COALESCE(o.grade,g.grade) AS grade, COUNT(*) OVER() AS total
+    FROM vendors v LEFT JOIN supplier_grades g ON g.sn=v.sn LEFT JOIN supplier_over o ON o.sn=v.sn
+    ORDER BY v.last DESC, v.n DESC, v.sn LIMIT ? OFFSET ?`).bind(...values,size,(page-1)*size).all()).results || [];
+  return {page, size, total: rows[0]?.total || 0, vendors: rows.map(({total,...v})=>v)};
 }

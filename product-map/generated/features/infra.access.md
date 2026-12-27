@@ -30,10 +30,11 @@
 خواندن: —
 هم‌نویس‌های همین جدول‌ها: legal.app
 
-## تست‌ها (2)
+## تست‌ها (3)
 - model-provider.test.mjs
 - secure-admin.test.mjs
+- sp-poll.test.mjs
 
 ```
-node --test backend/tamin-poshtibani/tests/model-provider.test.mjs backend/tamin-poshtibani/tests/secure-admin.test.mjs
+node --test backend/tamin-poshtibani/tests/model-provider.test.mjs backend/tamin-poshtibani/tests/secure-admin.test.mjs backend/tamin-poshtibani/tests/sp-poll.test.mjs
 ```

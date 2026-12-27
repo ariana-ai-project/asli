@@ -23,7 +23,7 @@
 | قابلیت | عنوان | مسیر | تست |
 |---|---|---|---|
 | [expert.detail](../features/expert.detail.md) | صفحهٔ درخواست | 11 | 21 |
-| [expert.history](../features/expert.history.md) | بررسی سوابق | 6 | 10 |
+| [expert.history](../features/expert.history.md) | بررسی سوابق | 7 | 11 |
 
 ## گام 3 — 🎯 فهرست دعوت و 🚀 شروع
 

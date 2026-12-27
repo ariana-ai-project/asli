@@ -529,6 +529,7 @@
   const numTxt = (s) => dig(s).replace(/[,٬]/g, "").replace(/٫/g, ".").trim();
   TP.quoteFieldError = function (f, v) {
     const x = String(v == null ? "" : v).trim(); if (!x) return null;
+    if (f === "discount" && !/^\d+$/.test(numTxt(x))) return "تخفیف باید عدد صحیح نامنفی به ریال باشد.";
     if (f === "price" && !/^\d+(\.\d+)?$/.test(numTxt(x))) return "قیمت واحد باید عدد باشد (اعشار مجاز است).";
     if (f === "qty" && !/^\d+(\.\d+)?$/.test(numTxt(x))) return "مقدار باید عدد باشد.";
     if (f === "valid_days" && !/^\d+$/.test(numTxt(x))) return "اعتبار پیش‌فاکتور باید عدد (روز) باشد.";

@@ -41,7 +41,7 @@
 | decisions | expert.detail، infra.core، manager.desk، manager.log | engine.ai، expert.ai، expert.picks، support.ai، support.req |
 | events | bot.team، corr.main، engine.ai، engine.records، engine.strategy، engine.tender، expert.account، expert.ai، expert.detail، expert.finalcall، expert.letter، expert.quotes، expert.smart، expert.terms، infra.core، login.tender، manager.desk، manager.experts، manager.log، sup.panel، support.ai، support.app، support.cm، support.cr، support.dl، support.finalcall، support.md، support.rank، support.rules، support.size، support.smartgate، support.sup، support.sw، support.td، tender.page | support.use |
 | expert_scores | infra.core، manager.experts | engine.records، manager.desk، support.req |
-| experts | bot.team، engine.ai، expert.account، expert.ai، expert.alerts، expert.finalcall، infra.core، manager.experts، support.exp، support.finalcall | bot.sp، engine.records، engine.structure، engine.tender، expert.comm، expert.detail، expert.letter، expert.quotes، expert.smart، expert.team، expert.terms، expert.tray، infra.auth، login.expert، login.supplier، login.tender، manager.asg، manager.desk، manager.import، manager.log، manager.reports، notify.alarms، sup.panel، support.ai، support.app، support.cm، support.dl، support.fb، support.log، support.req، support.smartgate، support.td، support.use، tender.page |
+| experts | bot.team، engine.ai، expert.account، expert.ai، expert.alerts، expert.finalcall، infra.core، manager.experts، support.exp، support.finalcall | bot.sp، engine.records، engine.structure، engine.tender، expert.comm، expert.detail، expert.history، expert.letter، expert.quotes، expert.smart، expert.team، expert.terms، expert.tray، infra.auth، login.expert، login.supplier، login.tender، manager.asg، manager.desk، manager.import، manager.log، manager.reports، notify.alarms، sup.panel، support.ai، support.app، support.cm، support.dl، support.fb، support.log، support.req، support.smartgate، support.td، support.use، tender.page |
 | final_call_sups | expert.finalcall، sup.panel | expert.comm، expert.letter |
 | final_calls | expert.finalcall | corr.main، engine.ai، expert.comm، expert.letter، sup.panel |
 | fm_choice | expert.ai، infra.core، manager.desk | — |
@@ -111,8 +111,8 @@
 | sreg_ops | support.cr | engine.strategy |
 | sreg_x | — | expert.smart، support.cr |
 | supplier_channels | — | — |
-| supplier_grades | — | engine.tender، support.cr، support.sup، support.td |
-| supplier_over | support.sup | support.cr |
+| supplier_grades | — | engine.tender، expert.history، support.cr، support.sup، support.td |
+| supplier_over | support.sup | expert.history، support.cr |
 | supplier_phones | engine.records | bot.team، engine.ai |
 | suppliers | — | engine.tender، expert.history، support.sup، support.td |
 | templates | bot.team، expert.ai، expert.msgtpl، infra.core | support.use |

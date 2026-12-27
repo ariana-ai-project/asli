@@ -15,7 +15,7 @@
 const T = (v) => String(v == null ? "" : v).trim();
 
 export const REQUIRED = ["unit", "qty", "price", "dtime", "pay", "invoice", "vat"];
-export const OPTIONAL = ["spec", "valid_days", "ship", "deal", "place", "supplier_code"];
+export const OPTIONAL = ["discount", "spec", "valid_days", "ship", "deal", "place", "supplier_code"];
 
 /** فیلدهایی که شرایطِ فاکتورند و برای همهٔ خط‌های یک تأمین‌کننده یکی‌اند */
 export const PER_SUPPLIER = ["dtime", "pay", "invoice", "valid_days", "ship", "deal", "place", "place_other", "supplier_code"];
@@ -24,7 +24,7 @@ export const PER_LINE = ["price", "qty", "unit", "spec", "vat"];
 
 export const LABELS = {
   supplier_name: "تأمین‌کننده", supplier_code: "کد تأمین‌کننده", spec: "جنس / مشخصات فنی", unit: "واحد", qty: "مقدار",
-  price: "قیمت واحد (ریال)", dtime: "زمان تحویل", valid_days: "اعتبار پیش‌فاکتور (روز)", ship: "روش حمل",
+  discount: "تخفیف ردیف (ریال)", price: "قیمت واحد (ریال)", dtime: "زمان تحویل", valid_days: "اعتبار پیش‌فاکتور (روز)", ship: "روش حمل",
   invoice: "نوع فاکتور", pay: "شرایط تسویه", vat: "ارزش افزوده", deal: "محل معامله", place: "محل تحویل", place_other: "محل تحویل (سایر)",
 };
 
@@ -94,6 +94,13 @@ export const normalizeDtime = (s) => { const x = T(s); if (!x) return null; retu
 export function validateQuote(q) {
   const out = [];
   const has = (f) => f in q && T(q[f]) !== "";
+  if (has("discount")) {
+    const discount = toNumber(q.discount);
+    if (!isInt(q.discount) || !Number.isSafeInteger(discount)) out.push({ field: "discount", message: "مبلغ تخفیف باید عدد صحیح نامنفی به ریال باشد." });
+    else if (discount > 0 && "qty" in q && discount > Math.round(toNumber(q.qty) * toNumber(q.price))) {
+      out.push({ field: "discount", message: "تخفیف نباید از مبلغ کل ردیف بیشتر باشد. ابتدا مقدار و قیمت واحد را وارد کنید." });
+    }
+  }
   if (has("price") && !isNumber(q.price)) out.push({ field: "price", message: "قیمت واحد باید عدد باشد (اعشار مجاز است)." });
   if (has("qty") && !isNumber(q.qty)) out.push({ field: "qty", message: "مقدار باید عدد باشد." });
   if (has("valid_days") && !isInt(q.valid_days)) out.push({ field: "valid_days", message: "اعتبار پیش‌فاکتور باید عدد (روز) باشد." });

@@ -2765,14 +2765,15 @@ function spSendPick(api, chat, f, d, mid) {
   const kb = (d.opts || []).map((o, k) => [{ text: `📞 ${o.phone}${o.label ? ` (${o.label})` : " — بی‌برچسب"}`, callback_data: `spf:${f.id}:p:${k}` }]);
   kb.push([{ text: "➕ شمارهٔ دیگر", callback_data: `spf:${f.id}:new:0` }]);
   kb.push([{ text: "↩️ تغییر قالب", callback_data: `spf:${f.id}:tpl:0` }]);
-  return show(api, chat, mid, `📨 <b>ارسال «${esc(d.title || "")}» به ${esc(short(d.name, 40))}</b>\n\nبه کدام شماره؟ هر شماره یک برچسب دارد (همراه، دفتر، فروش…) تا بعداً معلوم باشد پیام به کجا رفته.`
-    + ((d.opts || []).length ? "" : "\n<i>شماره‌ای از این تأمین‌کننده ثبت نشده است؛ «شمارهٔ دیگر» را بزنید و شماره و برچسبش را بنویسید.</i>"), kb);
+  return show(api, chat, mid, `📨 <b>ارسال «${esc(d.title || "")}» به ${esc(short(d.name, 40))}</b>\n\nبه کدام شماره؟ برچسب شماره اختیاری است.`
+    + ((d.opts || []).length ? "" : "\n<i>شماره‌ای از این تأمین‌کننده ثبت نشده است؛ «شمارهٔ دیگر» را بزنید و شماره را بنویسید.</i>"), kb);
 }
 
 function spSendLabel(api, chat, f, d, mid) {
   const o = d.opts[d.sel];
   const kb = [SP_LABELS.slice(0, 2).map((x, j) => ({ text: x, callback_data: `spf:${f.id}:l:${j}` })),
     SP_LABELS.slice(2).map((x, j) => ({ text: x, callback_data: `spf:${f.id}:l:${j + 2}` })),
+    [{ text: "ادامه بدون برچسب", callback_data: `spf:${f.id}:skiplabel:0` }],
     [{ text: "✏️ برچسب دیگر…", callback_data: `spf:${f.id}:lo:0` }], [{ text: "↩️ بازگشت", callback_data: `spf:${f.id}:back:0` }]];
   return show(api, chat, mid, `🏷 برچسب شمارهٔ <b>${esc(o.phone)}</b> چیست؟`, kb);
 }
@@ -2879,9 +2880,9 @@ async function spSendAction(env, api, chat, ex, parts, mid, ack) {
     await ack();
     return o.label ? spSendConfirm(env, api, chat, ex, f, d, mid) : spSendLabel(api, chat, f, d, mid);
   }
-  if (step === "l") {
-    if (d.sel == null || !d.opts[d.sel] || !SP_LABELS[v]) { await ack(); return { ok: true }; }
-    d.opts[d.sel].label = SP_LABELS[v];
+  if (step === "l" || step === "skiplabel") {
+    if (d.sel == null || !d.opts[d.sel] || (step === "l" && !SP_LABELS[v])) { await ack(); return { ok: true }; }
+    d.opts[d.sel].label = step === "l" ? SP_LABELS[v] : null;
     await saveFlow(env, f.id, d, "confirm");
     await ack();
     return spSendConfirm(env, api, chat, ex, f, d, mid);
@@ -2895,7 +2896,7 @@ async function spSendAction(env, api, chat, ex, parts, mid, ack) {
   if (step === "new") {
     await spAsk(env, ex, f, d, "need_phone");
     await ack();
-    await api.sendMessage(chat, "➕ شماره و برچسبش را بنویسید، مثل:\n<code>09121234567 فروش</code>", [[{ text: "✖️ بی‌خیال", callback_data: `spf:${f.id}:back:0` }]]).catch(() => {});
+    await api.sendMessage(chat, "➕ شماره را بنویسید. برچسب اختیاری است. نمونه\n<code>09121234567 فروش</code>", [[{ text: "✖️ بی‌خیال", callback_data: `spf:${f.id}:back:0` }]]).catch(() => {});
     return { ok: true };
   }
   if (step === "back") {

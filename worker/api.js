@@ -28,7 +28,7 @@ import { bundleData, readiness, commissionGuard, recordCommission, missingText }
 import { FC_DDL, callGuard, callView, startCall, closeEarly, callPhone, offpfIngest, offpfDecide, packageOf } from "./final-call.js";
 import { assignmentLogStmt, settingsHistoryStmts, scoresHistoryStmts, deleteQuotes, phoneChannels, setPhoneChannel, itemSearches, withPhoneKeys, backfillSearchKeys } from "./records.js";
 import { expertDecision, approveDecision, rejectDecision } from "./decisions.js";
-import { historyStatus, itemHistory, supplierBuys, itemSeries, ratesWithShares } from "./history.js";
+import { historyStatus, vendorList, itemHistory, supplierBuys, itemSeries, ratesWithShares } from "./history.js";
 import { CATALOG_DDL, EDITS_DDL, catalogBegin, catalogChunk, catalogFinish, allHeads, guildGroups, guildsOfItems } from "./catalog.js";
 import { normalizeItem, confirmNorm, clearNorm, revertEdit } from "./normalize.js";
 import { MARKETS, MAX_MARKETS, smartSearch } from "./discovery.js";
@@ -331,6 +331,7 @@ const COLUMN_MIGRATIONS = [
   ["quotes", "commission_at", "INTEGER"],         /* در آخرین جدول کمیسیونِ ساخته‌شده بود */
   ["quotes", "src_json", "TEXT"],                 /* منبعِ هر خانه (quote-src.js): دستی، بستهٔ پنل یا مذاکرهٔ هوشمند، خوانشِ پیش‌فاکتور، … */
   ["quotes", "prices_json", "TEXT"],
+  ["quotes", "discount", "INTEGER"],
   ["experts", "phone", "TEXT"],                    /* «📨 فراخوانِ پیش‌فاکتورِ رسمی»: پیامکِ «شمارهٔ تأمین‌کننده نیست» به همراهِ کارشناس (پنل پشتیبانی) */              /* «قیمتِ نقدی و اعتباری»: {cash, c1, c2, r1, r2} — price همان قیمتِ اصلی */
   /* تیم کارشناسی (تصمیم مدیر، شهریور ۱۴۰۵): کارشناس ارشد، سرپرستِ هر کارشناس، مقصد اعلان‌های پایش
      (manager | senior)، گروه تلگرامِ تیمِ کارشناس ارشد، و مرحله‌هایی که او اعلانشان را می‌خواهد */
@@ -1706,7 +1707,7 @@ async function markProgress(env, ex, itemId, stage) {
 }
 
 /* استعلام‌ها */
-const QUOTE_FIELDS = ["supplier_name", "supplier_code", "spec", "unit", "qty", "price", "dtime", "valid_days", "ship", "invoice", "pay", "vat", "deal", "place", "place_other", "final", "low_conf", "item_id"];
+const QUOTE_FIELDS = ["discount", "supplier_name", "supplier_code", "spec", "unit", "qty", "price", "dtime", "valid_days", "ship", "invoice", "pay", "vat", "deal", "place", "place_other", "final", "low_conf", "item_id"];
 async function ownAssignment(env, ex, aid) {
   const a = await env.DB.prepare("SELECT id FROM assignments WHERE id=? AND expert_id=?").bind(aid, ex.id).first();
   if (!a) throw new HttpError("ارجاع متعلق به شما نیست.", 403);
@@ -1750,14 +1751,16 @@ async function quoteCreate(env, ex, body) {
   const by = `expert:${ex.id}`;
   const stmts = fresh.map((item) => {
     const it = its.get(item);
+    const error = validateQuote({ qty: it.qty, ...hand }).find(x => x.field === "discount");
+    if (error) throw new HttpError(error.message, 422, { invalid: ["discount"] });
     const src = { ...stamp(Object.keys(hand), "manual", { at: t, by }), ...("unit" in hand ? {} : stamp(["unit", "qty"].filter((f) => !(f in hand)), "req", { at: t })),
       ...("invoice" in hand ? {} : stamp(["invoice"], "def", { at: t })) };
     if (T(body.supplier_code)) Object.assign(src, stamp(["supplier_code"], "manual", { at: t, by }));
     return env.DB.prepare(`INSERT INTO quotes (assignment_id,item_id,supplier_name,supplier_code,spec,unit,qty,price,dtime,valid_days,ship,invoice,invoice_src,pay,vat,deal,place,place_other,
-        source,origin,origin_ref,src_json,model_id,model_no,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,'panel',?,?,?,?,?,?,?)`)
+        discount,source,origin,origin_ref,src_json,model_id,model_no,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,'panel',?,?,?,?,?,?,?)`)
       .bind(aid, item, supplier, T(body.supplier_code) || null, hv("spec"), "unit" in hand ? hv("unit") : it.unit || null, "qty" in hand ? hv("qty") : it.qty ?? null,
         hv("price"), hv("dtime"), hv("valid_days"), hv("ship"), "invoice" in hand ? hv("invoice") : INVOICE_DEFAULT, "invoice" in hand ? "manual" : null,
-        hv("pay"), hv("vat"), hv("deal"), hv("place"), hv("place_other"), origin, originRef, JSON.stringify(src), modelId, modelNo, t, t);
+        hv("pay"), hv("vat"), hv("deal"), hv("place"), hv("place_other"), hv("discount"), origin, originRef, JSON.stringify(src), modelId, modelNo, t, t);
   });
   /* شرایطِ تازه روی خط‌های دستیِ پیشینِ همین تأمین‌کننده — پیش از ساختنِ خط‌های تازه */
   if (sync) stmts.unshift(termsSync(env, aid, supplier, terms, 0, by, modelId));
@@ -1766,13 +1769,13 @@ async function quoteCreate(env, ex, body) {
   return { ok: true, id: ids[0], ids, skipped: wanted.length - fresh.length, synced: sync ? res[0].meta.changes || 0 : 0 };
 }
 /** مقدارِ ذخیره‌شدنیِ یک خانهٔ خط استعلام: قیمت و مقدار عدد، تیک‌ها صفر و یک، زمان تحویل یکدست، اعتبار عددِ روز، بقیه متن (خالی = NULL) */
-const quoteVal = (f, v) => (["qty", "price"].includes(f) ? toNumber(v) : ["final", "low_conf", "item_id"].includes(f) ? int(v, 0)
+const quoteVal = (f, v) => (["qty", "price", "discount"].includes(f) ? toNumber(v) : ["final", "low_conf", "item_id"].includes(f) ? int(v, 0)
   : f === "dtime" ? normalizeDtime(v) : f === "valid_days" ? String(toNumber(v) ?? "") || null : T(v) || null);
 /* نامِ تأمین‌کننده (کلیدِ پیوندِ خط با پیش‌فاکتور، گفت‌وگو و خط‌های دیگرش)، قلمِ خط و نشانِ «کم‌اطمینان»ِ خواندن هیچ‌جا دستی عوض
    نمی‌شوند — تأمین‌کننده یا قلمِ دیگر، خطِ تازه است */
 const ALWAYS_LOCKED = ["supplier_name", "item_id", "low_conf"];
 /** خانه‌هایی که خطِ دستیِ تازه از بدنهٔ «افزودن» هم می‌گیرد؛ کدِ تأمین‌کننده مثل پیش برای هر خطِ تازه جدا */
-const HAND_NEW = [...PER_LINE, ...PER_SUPPLIER.filter((f) => f !== "supplier_code")];
+const HAND_NEW = ["discount", ...PER_LINE, ...PER_SUPPLIER.filter((f) => f !== "supplier_code")];
 /* شرطِ SQLِ «این خانهٔ این خط مقدارِ یک منبعِ بیرونی دارد» — پخشِ شرایط روی آن نمی‌نشیند (quote-src.js:EXTERNAL و legacyOf) */
 const EXT_SQL = (f) => `(COALESCE(json_extract(src_json,'$.${f}.s'), CASE WHEN origin IN ('supplier','tender') OR source IN ('supplier','tender','extract','ai') OR origin='proforma' THEN 'ext' ELSE 'manual' END)
   IN ('bundle','bundle_ai','pf','pf_off','tender','ext') AND COALESCE(${f},'')<>'')`;
@@ -1812,6 +1815,10 @@ async function quoteUpdate(env, ex, id, body) {
   /* قالبِ فیلدها (تصمیم مدیر): قیمت و مقدار عدد، زمان تحویل تاریخ یا عدد، اعتبار عدد، فهرستی‌ها از گزینه‌ها — وگرنه خطا */
   const bad = validateQuote(b);
   if (bad.length) throw new HttpError(bad.map((x) => x.message).join(" "), 422, { invalid: bad.map((x) => x.field) });
+  if (content.some(f => ["price", "qty", "discount"].includes(f))) {
+    const error = validateQuote({ ...q, ...b }).find(x => x.field === "discount");
+    if (error) throw new HttpError(error.message, 422, { invalid: ["discount"] });
+  }
   const vals = Object.fromEntries(content.map((f) => [f, quoteVal(f, b[f])]));
   /* جایگزینیِ مقدارِ یک منبعِ بیرونی علت می‌خواهد */
   const over = overrides(q, vals);
@@ -1843,7 +1850,7 @@ async function quoteUpdate(env, ex, id, body) {
     const badSaved = validateQuote(merged);
     if (badSaved.length) throw new HttpError(badSaved.map((x) => x.message).join(" "), 422, { invalid: badSaved.map((x) => x.field) });
     sets.push("saved=1");
-  } else if (content.length) sets.push("saved=0");
+  } else if (content.some(f => f !== "discount")) sets.push("saved=0");
   if (!sets.length) return { ok: true };
   sets.push("updated_at=?"); args.push(t, id);
   const stmts = [env.DB.prepare(`UPDATE quotes SET ${sets.join(",")} WHERE id=?`).bind(...args)];
@@ -3159,6 +3166,10 @@ async function route(request, env, ctx) {
         pick: md === "pick" ? { layers: url.searchParams.getAll("pl"), units: url.searchParams.getAll("pu") } : null,
       };
     };
+    if (path === "/vendors" && m === "GET") {
+      await requireExpert(request, env);
+      return json(await vendorList(env, url.searchParams));
+    }
     if (path === "/suppliers/history" && m === "GET") {
       const who = await requireAny(request, env);
       const it = await ownItem(env, who, int(url.searchParams.get("item_id")));

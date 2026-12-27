@@ -176,6 +176,7 @@
 | `GET /tg/setup` | bot.team | w/api.js › route |
 | `GET /tg/status` | bot.team | w/api.js › route |
 | `GET /tray` | expert.tray | w/api.js › route |
+| `GET /vendors` | expert.history | w/api.js › route |
 | `GET /workload` | manager.experts | w/api.js › route |
 | `GET legal:/chats` | legal.app | w/legal.js › legalRoute |
 | `GET legal:/chats/{}/memory` | legal.app | w/legal.js › legalRoute |

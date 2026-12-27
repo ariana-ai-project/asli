@@ -44,7 +44,7 @@ export const FEATURES = [
   { id: "expert.detail", endpoints: ["GET /assignments/{}", "PUT /assignments/{}/notes", "PUT /requests/{}/head", "POST /items/{}/progress", "POST /assignments/{}/decision",
     "POST /items/{}/normalize", "/items/{}/norm", "POST /items/{}/estimate", "DELETE /items/{}/edit", "PUT /items/{}/locks", "GET /catalog/heads"] },
   { id: "expert.terms", files: [`${W}terms-locks.js`], endpoints: ["PUT /items/{}/terms"] },
-  { id: "expert.history", files: [`${W}history.js`], endpoints: ["/suppliers/history*", "GET /history/status", "/import/history"] },
+  { id: "expert.history", files: [`${W}history.js`], endpoints: ["GET /vendors", "/suppliers/history*", "GET /history/status", "/import/history"] },
   { id: "expert.smart", files: [`${W}discovered.js`, `${W}discovery.js`], endpoints: ["/search/smart"] },
   { id: "expert.picks", files: [`${W}ai-picks.js`], endpoints: ["/items/{}/picks", "GET /items/{}/invite-preview"] },
   { id: "expert.ai", files: [`${W}first-msg.js`], endpoints: ["POST /items/{}/ai-start", "/items/{}/first-msg", "POST /assignments/{}/handoff", "/me/supervise"] },

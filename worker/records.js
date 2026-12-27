@@ -267,7 +267,7 @@ export async function commissionRecordStmts(env, aid, { no, expertId, channel, t
   const at = t || now();
   const [a, lines] = await Promise.all([
     env.DB.prepare("SELECT request_id, notes FROM assignments WHERE id=?").bind(aid).first(),
-    env.DB.prepare(`SELECT q.id, q.item_id, q.model_id, q.supplier_name, q.price, q.qty, q.unit, q.vat, q.origin, q.final, i.title
+    env.DB.prepare(`SELECT q.id, q.item_id, q.model_id, q.supplier_name, q.price, q.discount, q.qty, q.unit, q.vat, q.origin, q.final, i.title
       FROM quotes q JOIN items i ON i.id=q.item_id WHERE q.assignment_id=? AND q.saved=1 ORDER BY q.supplier_name, i.line_no`).bind(aid).all(),
   ]);
   const all = lines.results || [];

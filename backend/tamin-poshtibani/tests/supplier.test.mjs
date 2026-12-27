@@ -375,8 +375,9 @@ test("ارسال چند قلم ← تأیید ← پیش‌فاکتور ← خو
 });
 
 test("تأمین‌کنندهٔ واقعی: کد از ۱ در پنل خودش؛ خطِ استعلامِ موجود با مقدارهای پیش‌فاکتور به‌روز می‌شود (ارزش افزوده از قیمت کم)", { skip: SKIP }, async () => {
-  const noLabel = await call("/sp/x/send", { headers: EX, body: { assignment_id: 1, item_ids: [11], supplier_name: "شرکت نمونه", phone: "09121234567" } });
-  assert.equal(noLabel.status, 400, "شمارهٔ تازه بی برچسب نه");
+  const noLabel = await call("/sp/x/send", { headers: EX, body: { assignment_id: 1, item_ids: [11], supplier_name: "آزمایش بدون برچسب", phone: "09121234562" } });
+  assert.equal(noLabel.status, 200);
+  assert.equal(noLabel.data.phone.label, null);
   /* «انتخاب جهت استعلام» از پیش: خطی بی قیمت برای همین تأمین‌کننده و قلم */
   const pre = await call("/quotes", { headers: EX, body: { assignment_id: 1, item_ids: [11], supplier_name: "شرکت نمونه", origin: "history" } });
   assert.equal(pre.status, 200, JSON.stringify(pre.data));
@@ -1647,4 +1648,40 @@ test("لینک تلگرام و مکاتبات وب روی همان استعلا�
   assert.equal(focus(),tid);
   await msg("/start s000000000000");
   assert.equal(focus(),null);
+});
+
+test("فهرست خرید واقعی، جستجوی ترکیبی و مشخصات بدون اطلاعات داخلی", {skip: SKIP}, async () => {
+  DB.raw.exec(`INSERT INTO purchases(head,item_code,h,supplier,supplier_n,title,order_date,qty,unit) VALUES
+    ('پیچ','C-1','a','فروشگاه آزمایشی','فروشگاه آزمایشی','پیچ M8','1403/04/12',10,'عدد'),
+    ('مهره','C-2','b','فروشگاه آزمایشی','فروشگاه آزمایشی','مهره','1404/01/01',30,'عدد'),
+    ('مهره','C-3','c','فروشنده دیگر','فروشنده دیگر','مهره','1404/01/02',10,'عدد')`);
+  assert.equal((await call("/vendors")).status,401);
+  const all = await call("/vendors",{headers:EX});
+  assert.equal(all.data.total,2);
+  assert.equal(all.data.vendors.find(v=>v.name==="فروشگاه آزمایشی").n,2);
+  const filter = "/vendors?item=پیچ&name=آزمايشي&from=۱۴۰۳&to=۱۴۰۳/۰۴/۱۲";
+  const list = (await call(filter,{headers:EX})).data;
+  assert.equal(list.total,1);
+  const detail = await call(filter+"&sn="+encodeURIComponent(list.vendors[0].sn),{headers:EX});
+  assert.equal(detail.status,200,JSON.stringify(detail.data));
+  assert.equal(detail.data.rows.length,1);
+  assert.equal(detail.data.rows[0].item_code,"C-1");
+  assert.equal(detail.data.history,undefined);
+  assert.equal((await call("/vendors?from=1405&to=1403",{headers:EX})).status,422);
+});
+
+test("تخفیف اختیاری ردیف به ریال و کنترل سقف بعد از تغییر قیمت", {skip: SKIP}, async () => {
+  const r = await call("/quotes",{headers:EX,body:{assignment_id:1,item_ids:[11],supplier_name:"شرکت تخفیف",price:500,qty:4,discount:100}});
+  assert.equal(r.status,200,JSON.stringify(r.data));
+  const id = r.data.id;
+  const put = body => call("/quotes/"+id,{headers:EX,method:"PUT",body});
+  const get = () => DB.raw.prepare("SELECT discount,saved FROM quotes WHERE id=?").get(id);
+  assert.equal(get().discount,100);
+  DB.raw.prepare("UPDATE quotes SET saved=1 WHERE id=?").run(id);
+  assert.equal((await put({discount:"۱٬۲۰۰"})).status,200);
+  assert.equal(get().discount,1200);
+  assert.equal(get().saved,1);
+  for (const body of [{discount:"-1"},{discount:2001},{discount:3.5},{qty:2},{price:200}]) assert.equal((await put(body)).status,422);
+  assert.equal((await put({discount:""})).status,200);
+  assert.equal(get().discount,null);
 });

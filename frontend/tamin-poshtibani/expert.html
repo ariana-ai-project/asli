@@ -297,6 +297,33 @@
     /* گوشی: ستونِ اصلی هم‌پهنای صفحه (stretch)؛ با flex-start پهنای پهن‌ترین جدول را می‌گرفت، جدول در قابِ اسکرولش
        جا نمی‌ماند و بیرون‌زدگی‌اش را صفحه می‌بُرید — جدول جستجوی هوشمند چپ‌وراست نمی‌شد */
     @media (max-width: 900px) { .two { flex-direction: column; align-items: stretch; } .two .main { width: 100%; } .two .side { flex: none; width: 100%; } .letterpaper { padding: 16px; } }
+    .hx-contact,.vl-filters{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px 14px;text-align:right}
+    .hx-contact label,.vl-filters label{display:grid;gap:6px;min-width:0;font-size:.88rem;font-weight:600;align-content:start}
+    .hx-contact .tp-input,.vl-filters .tp-input{width:100%;min-width:0;box-sizing:border-box;height:44px;font-weight:400}
+    .hx-contact small,.hx-contact [role=alert]{grid-column:1/-1;margin:0;font-weight:400}
+    .hx-contact [role=alert]{color:var(--tp-danger,#e55e69)}
+    .hx-contact [role=alert]:empty{display:none}
+    .vl-modal .tp-modal{max-width:920px}
+    .vl-filters{grid-template-columns:1.3fr 1.4fr 1fr 1fr;gap:10px}
+    .vl-filters>div{grid-column:1/-1}
+    .vl-count,.vl-contacts{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:12px 0;flex-wrap:wrap}
+    .vl-contacts{justify-content:flex-start}
+    .vl-row{border:1px solid var(--tp-line);border-radius:12px;margin:7px 0;overflow-wrap:anywhere}
+    .vl-row summary,.vl-buy{display:grid;align-items:center;gap:12px;grid-template-columns:1.4fr 1fr auto auto;padding:10px 14px}
+    .vl-row summary{cursor:pointer}
+    .vl-row summary:after{content:"＋";color:var(--tp-accent)}
+    .vl-row[open] summary:after{content:"−"}
+    .vl-row[open],.vl-row:hover{border-color:var(--tp-accent)}
+    .vl-row small{display:block;color:var(--tp-muted)}
+    .vl-row [data-vendor]{padding:0 14px 12px}
+    .vl-buy{border-top:1px solid var(--tp-line);grid-template-columns:auto 1fr auto;font-size:.84rem;padding:8px 0}
+    @media(max-width:680px){
+      .vl-filters{grid-template-columns:repeat(2,minmax(0,1fr))}
+      .vl-row summary{grid-template-columns:1fr auto;gap:4px;font-size:.82rem}
+      .vl-row summary>span:first-child{grid-column:1/-1}
+      .vl-row summary:after{display:none}
+      .hx-contact{grid-template-columns:minmax(0,1fr);gap:10px}
+    }
   </style>
   <!-- boot:css (tools/build-boot-splash.mjs) -->
   <style>#boot{display:none}

@@ -11,7 +11,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { persianize, textRuns, ltrOf, fillHeader, buildDocumentXml, unzip } from "../../../worker/docx.js";
 import { requestDocumentXml, requestSheetData, renderRequestDoc } from "../../../worker/reqdoc.js";
-import { commissionHtml, commissionXlsx } from "../../../worker/sheets.js";
+import { commissionHtml, commissionXlsx, commissionSheet } from "../../../worker/sheets.js";
 
 const texts = (xml) => [...xml.matchAll(/<w:t[^>]*>([^<]*)<\/w:t>/g)].map((m) => m[1]);
 const RPR = '<w:rPr><w:rFonts w:cs="B Lotus"/><w:rtl/></w:rPr>';
@@ -126,11 +126,32 @@ test("جدول کمیسیون فقط قلم‌های تیک‌خورده را د
   for (const n of ["۱", "۳", "۴", "۶", "۷"]) assert.ok(!cells.includes(`|قلم ${n}|`), `قلم ${n} نباید باشد`);
   assert.ok(html.includes("۷٬۰۰۰"), "جمع = ۲۰۰۰ + ۵۰۰۰");
   assert.ok(!html.includes("۲۸٬۰۰۰"), "جمعِ هفت قلم نباید باشد");
-  /* کد فرم: شمارهٔ ترتیبی جدول‌های کمیسیون (تصمیم مدیر)، نه شمارهٔ ثابت ۰۲ */
-  assert.ok(html.includes("مقایسه استعلام بها") && html.includes("TSA-PS-FO-۷") && !html.includes("TSA-PS-FO-۰۲"), "سربرگ فرم با شمارهٔ ترتیبی");
+  /* کد ثابت فرم جدید و شمارهٔ ترتیبی جدول هر دو چاپ می‌شوند. */
+  assert.ok(html.includes("مقایسه استعلام بها") && html.includes("TSA-PS-FO-۷") && html.includes("TSA-PS-FO-۰۲"), "سربرگ فرم با شمارهٔ ترتیبی");
   assert.ok(commissionHtml({ ...d, commission_no: null }).includes("TSA-PS-FO-—"), "پیش از تولید، شماره ندارد");
   const buf = Buffer.from(await (await commissionXlsx(d)).arrayBuffer());
   assert.deepEqual([...buf.slice(0, 2)], [0x50, 0x4b]);
   const names = (await unzip(buf)).map((e) => e.name);
   for (const n of ["xl/workbook.xml", "xl/worksheets/sheet1.xml", "xl/styles.xml", "xl/drawings/drawing1.xml", "xl/media/image1.png"]) assert.ok(names.includes(n), n);
+});
+
+test("فرم جدید کمیسیون با تخفیف ردیف، مالیات مختلط، محل تحویل و ظرفیت پویا", async () => {
+  const items = [1,2].map(id=>({id,title:"قلم "+id,qty:2,unit:"عدد"}));
+  const q = {supplier_name:"الف",qty:2,price:10000,final:1,saved:1,vat:"دارد",place:"سایر",place_other:"انبار غرب"};
+  const quotes = [{...q,item_id:1,discount:3000},{...q,item_id:2,vat:"ندارد",discount:1000}];
+  const d = {items,quotes,request:{id:"41",date:"1405/08/02"},expert:"خرید",date:"1405/09/21"};
+  const sh = commissionSheet(d);
+  const c = (r,col=22) => sh.cells.get(r*10000+col);
+  assert.deepEqual([17,18,19,20].map(r=>c(r).v),[40000,4000,1700,37700]);
+  assert.match(c(19).f,/SUMIF/);
+  assert.equal(c(20).f,"V17+V19-V18");
+  assert.equal(c(24).v,"انبار غرب");
+  assert.match(c(26).v,/1405\/09\/21/);
+  assert.deepEqual(c(26,4).span,[7,12]);
+  assert.match(c(1,1).v,/1405\/10\/01/);
+  const more = Array.from({length:12},(_,i)=>({id:i+1,qty:2,title:"قلم "+i}));
+  const expanded=commissionSheet({items:more,quotes:more.map(i=>({...q,item_id:i.id,supplier_name:"فروشنده"+i.id}))});
+  assert.equal(expanded.heights.size,34);
+  assert.equal(expanded.widths.size,41);
+  assert.ok([...expanded.cells.values()].some(x=>x.v==="فروشنده12"));
 });

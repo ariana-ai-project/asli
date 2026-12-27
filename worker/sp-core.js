@@ -595,7 +595,6 @@ export async function savePhone(env, by, b) {
   const label = nrm(b.label).slice(0, 30);
   let ph = await env.DB.prepare("SELECT * FROM sp_phones WHERE phone=? AND supplier_id=?").bind(num, sup.id).first();
   if (!ph) {
-    if (!label) throw new HttpError("برای شمارهٔ تازه یک برچسب بزنید (مثلاً «همراه مدیر فروش»).");
     ph = await insertPhone(env, sup.id, num, label, by);
   } else if (label && label !== ph.label) {
     await env.DB.prepare("UPDATE sp_phones SET label=? WHERE id=?").bind(label, ph.id).run();
@@ -692,7 +691,6 @@ export async function spSend(env, ex, b) {
     if (num === RESERVED_PHONE) throw new HttpError(RESERVED_MSG);
     ph = await env.DB.prepare("SELECT * FROM sp_phones WHERE phone=? AND supplier_id=?").bind(num, sup.id).first();
     if (!ph) {
-      if (!label) throw new HttpError("برای شمارهٔ تازه یک برچسب بزنید (مثلاً «فروش» یا «همراه مدیر»).");
       ph = await insertPhone(env, sup.id, num, label, ex.id);
     }
   }
@@ -1911,7 +1909,7 @@ async function quoteStmts(env, th, b, lines, res, t, gen = null, ownPf = true) {
     const src = mergeSrc(have.has(modelKey(l.item_id, l.model_id)) ? have.get(modelKey(l.item_id, l.model_id)).src_json : null,
       { ...stamp(filled.filter((f) => !fromCo.includes(f)), kind, { at: t, ref: `b:${b.id}` }), ...stamp(fromCo.filter((f) => filled.includes(f)), "company", { at: t }) });
     if (have.has(modelKey(l.item_id, l.model_id))) {
-      stmts.push(env.DB.prepare(`UPDATE quotes SET spec=?, unit=?, qty=?, price=?, dtime=?, valid_days=?, ship=?, invoice=?, pay=?, vat=?, deal=?, place=?, place_other=?, saved=?,
+      stmts.push(env.DB.prepare(`UPDATE quotes SET discount=NULL, spec=?, unit=?, qty=?, price=?, dtime=?, valid_days=?, ship=?, invoice=?, pay=?, vat=?, deal=?, place=?, place_other=?, saved=?,
           final=?, final_at=?, low_conf=0, unavailable=?, invoice_src=NULL, source='supplier', origin='supplier', origin_ref=?, src_json=?, prices_json=?, updated_at=? WHERE id=?`)
         .bind(...vals, b.id, src, pj, t, have.get(modelKey(l.item_id, l.model_id)).id));
     } else {

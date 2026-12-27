@@ -2,6 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { sqliteD1 } from "./run.mjs";
 import { startSupplierPolling } from "../../../server/sp-telegram.mjs";
+import { ensureSchema } from "../../../worker/api.js";
+import { saveSecureConfigVerified } from "../../../worker/secure-config.js";
 import { ensureSpWebhook } from "../../../worker/sp-bot.js";
 
 test("VPS supplier polling replaces the old webhook without dropping or replaying updates", {timeout: 9000}, async t => {
@@ -9,7 +11,10 @@ test("VPS supplier polling replaces the old webhook without dropping or replayin
   if (!DB) return t.skip("node:sqlite");
   const env = { DB, TG_SP_BOT_TOKEN:"test", TG_API_BASE:"https://tg.test/bot",SITE_ORIGIN:"https://assistant.ariana-co.com:1413" };
   assert.equal(startSupplierPolling({...env,SITE_ORIGIN:"https://test.example"}),undefined);
-  assert.equal(startSupplierPolling({...env,TG_BOT_TOKEN:"test"}),undefined);
+  await ensureSchema(env);
+  env.CONFIG_ENCRYPTION_KEY = "11".repeat(32);
+  await saveSecureConfigVerified(env,{secrets:{TG_SP_BOT_TOKEN:"test"}});
+  delete env.TG_SP_BOT_TOKEN;
   const calls = [];
   let ready;
   const waiting = new Promise(resolve=>{ ready = resolve; });
