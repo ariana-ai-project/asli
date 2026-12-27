@@ -1,5 +1,5 @@
 import { createReadStream } from "node:fs";
-import { stat } from "node:fs/promises";
+import { readFile, stat } from "node:fs/promises";
 import { extname, resolve, sep } from "node:path";
 import { Readable } from "node:stream";
 
@@ -52,8 +52,10 @@ function rangeOf(header, size) {
   return { start, end };
 }
 
-export function createAssets(directory) {
+export function createAssets(directory, revision) {
   const root = resolve(directory);
+  const release = /^[0-9a-f]{40}$/.test(revision || "") ? revision : "";
+  const panel = resolve(root, "tamin-poshtibani") + sep;
 
   async function match(request) {
     if (request.method !== "GET" && request.method !== "HEAD") return null;
@@ -82,7 +84,8 @@ export function createAssets(directory) {
     }
     if (!stat0?.isFile()) return null;
 
-    const etag = `W/"${stat0.size.toString(16)}-${Math.floor(stat0.mtimeMs).toString(16)}"`;
+    const versionPage = release && file.startsWith(panel) && file.endsWith(".html");
+    const etag = `W/"${stat0.size.toString(16)}-${Math.floor(stat0.mtimeMs).toString(16)}${versionPage ? "-" + release : ""}"`;
     const headers = new Headers({
       "Accept-Ranges": "bytes",
       "Cache-Control": /\.(html|css|m?js)$/i.test(file) ? "no-cache" : "public, max-age=3600",
@@ -93,16 +96,26 @@ export function createAssets(directory) {
     });
     if (request.headers.get("if-none-match") === etag) return new Response(null, { status: 304, headers });
 
-    const range = rangeOf(request.headers.get("range"), stat0.size);
+    // Older VPS builds cached unversioned scripts for an hour. Give each release its
+    // own URLs without touching external links, existing queries or API calls.
+    let html;
+    if (versionPage) {
+      const source = await readFile(file, "utf8");
+      html = Buffer.from(source.replace(
+        /(<(?:script|link)\b[^>]*?\s(?:src|href)=["'])([\w.-]+\.(?:m?js|css))(["'])/gi,
+        (_, prefix, name, quote) => prefix + name + "?rev=" + release + quote));
+    }
+    const size = html?.length ?? stat0.size;
+    const range = rangeOf(request.headers.get("range"), size);
     if (range === false) {
-      headers.set("Content-Range", `bytes */${stat0.size}`);
+      headers.set("Content-Range", `bytes */${size}`);
       return new Response(null, { status: 416, headers });
     }
     const start = range?.start || 0;
-    const end = range?.end ?? stat0.size - 1;
+    const end = range?.end ?? size - 1;
     headers.set("Content-Length", String(end - start + 1));
-    if (range) headers.set("Content-Range", `bytes ${start}-${end}/${stat0.size}`);
-    const body = request.method === "HEAD" ? null : Readable.toWeb(createReadStream(file, { start, end }));
+    if (range) headers.set("Content-Range", `bytes ${start}-${end}/${size}`);
+    const body = request.method === "HEAD" ? null : html ? html.subarray(start, end + 1) : Readable.toWeb(createReadStream(file, { start, end }));
     return new Response(body, { status: range ? 206 : 200, headers });
   }
 

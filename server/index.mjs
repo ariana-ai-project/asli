@@ -53,7 +53,8 @@ async function nodeResponse(response, req, res) {
 
 export function createNodeServer(options = {}) {
   const db = options.db || openSqliteD1(options.databasePath || process.env.DATABASE_PATH || resolve("data/asli.sqlite"));
-  const assets = createAssets(options.assetsDirectory || process.env.ASSETS_DIRECTORY || resolve("frontend"));
+  const assets = createAssets(options.assetsDirectory || process.env.ASSETS_DIRECTORY || resolve("frontend"),
+    options.env?.ASLI_REVISION ?? process.env.ASLI_REVISION);
   const env = { ...process.env, ...options.env, DB: db, ASSETS: assets };
   const pending = new Set();
   let timer = null;

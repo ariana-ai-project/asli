@@ -90,6 +90,31 @@ test("static assets: HTML, HEAD, range, ETag and traversal guard", async () => {
   assert.equal(await assets.match(new Request("https://example.com/%2e%2e%2fworker.js")), null);
 });
 
+test("A new VPS release refreshes panel scripts and styles even with a warm browser cache", async () => {
+  const rev = "b".repeat(40);
+  const current = createAssets(FRONTEND, rev);
+  const previous = createAssets(FRONTEND, "a".repeat(40));
+  for (const name of ["expert", "supplier", "correspond", "manager", "support", "tender"]) {
+    const url = "https://example.com/tamin-poshtibani/" + name;
+    const old = await previous.match(new Request(url, { method: "HEAD" }));
+    const response = await current.match(new Request(url, { headers: { "If-None-Match": old.headers.get("etag") } }));
+    assert.equal(response.status, 200);
+    const body = await response.text();
+    const script = name === "support" ? "support-panel" : name;
+    assert.ok(body.includes(`src="${script}.js?rev=${rev}"`), name);
+    assert.ok(body.includes(`href="panel.css?rev=${rev}"`), name);
+    assert.equal(Number(response.headers.get("content-length")), Buffer.byteLength(body));
+    const head = await current.match(new Request(url, { method: "HEAD" }));
+    assert.equal(head.headers.get("content-length"), response.headers.get("content-length"));
+    const partial = await current.match(new Request(url, { headers: { Range: "bytes=-40" } }));
+    assert.deepEqual(Buffer.from(await partial.arrayBuffer()), Buffer.from(body).subarray(-40));
+    const fresh = await current.match(new Request(url, { headers: { "If-None-Match": head.headers.get("etag") } }));
+    assert.equal(fresh.status, 304);
+  }
+  const index = await current.match(new Request("https://example.com/tamin-poshtibani/"));
+  assert.ok((await index.text()).includes('href="../css/styles.css?v=10"'));
+});
+
 test("Node HTTP server runs the real Worker API and static frontend", async (t) => {
   const db = openSqliteD1();
   const app = createNodeServer({
@@ -111,6 +136,8 @@ test("Node HTTP server runs the real Worker API and static frontend", async (t) 
   const body = await health.json();
   assert.equal(body.ok, true);
   assert.equal(body.schema, true);
+  const expert = await fetch(`${base}/tamin-poshtibani/expert`);
+  assert.ok((await expert.text()).includes("expert.js?rev=" + health.headers.get("x-asli-revision")));
 
   const page = await fetch(`${base}/tamin-poshtibani/`);
   assert.equal(page.status, 200);
