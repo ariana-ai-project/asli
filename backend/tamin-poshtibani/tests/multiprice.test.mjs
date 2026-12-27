@@ -136,9 +136,12 @@ test("آبان ۱۴۰۵: قلمِ «فقط اعتباری» با قیمتِ نق
   const th = s.data.thread_id, H = await supplierSession("09120000502");
   const L = (await call(`/sp/thread/${th}`, { headers: H })).data.lines.find((l) => l.item_id === 33);
   assert.equal((await call(`/sp/thread/${th}/terms`, { headers: H, body: { vat: "دارد", invoice: "رسمی", dtime: "7", valid_days: 5 } })).status, 200);
-  const r = await call(`/sp/line/${L.id}`, { method: "PUT", headers: H, body: { qty: 20, prices: { cash: 900000, c1: 930000, c2: 960000 } } });
+  const r = await call(`/sp/line/${L.id}`, { method: "PUT", headers: H, body: { qty: 20, prices: { cash: 900000, c1: 930000, c2: 960000 }, terms: { pay: "" } } });
   assert.equal(r.status, 200, JSON.stringify(r.data));
   assert.equal(r.data.line.prices.cash, undefined, "نقدِ ناخواسته نگه داشته نمی‌شود");
+  const preview = await call(`/sp/thread/${th}/preview`, { headers: H, body: { line_ids:[L.id] } });
+  assert.equal(preview.data.ready, true, JSON.stringify(preview.data.missing));
+  assert.equal(preview.data.totals.sum, 20 * 930000);
   const ready = await call(`/sp/line/${L.id}/ready`, { headers: H, body: { on: true } });
   assert.equal(ready.status, 200, JSON.stringify(ready.data));
   const sub = await call(`/sp/thread/${th}/submit`, { headers: H, body: {} });

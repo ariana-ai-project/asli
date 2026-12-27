@@ -21,7 +21,7 @@ import { rate } from "./ai-rates.js";
 import { runAiCheck } from "./sp-ai.js";
 import { verifyInitData, tgIdentity } from "./tg-auth.js";
 import { ingestVoice, VOICE_MAX } from "./sp-voice.js";
-import { proformaHtml, renderProformaDoc, PROFORMA_CSS } from "./pfdoc.js";
+import { proformaData, proformaHtml, renderProformaDoc, PROFORMA_CSS } from "./pfdoc.js";
 import { pfReadOn } from "./switches.js";
 import { callForThread, offpfIngest, offpfDecide, submitOffpf, markSubmitted } from "./final-call.js";
 import { negView, negSig, NEG_SIG_SQL } from "./neg-view.js";
@@ -280,8 +280,10 @@ export async function spRoute(request, env, ctx, path, m, url, deps) {
           "content-type": C.DOCX_MIME, "content-disposition": `attachment; filename*=UTF-8''${encodeURIComponent(`پیش‌نمایش پیش‌فاکتور — درخواست ${th.request_id}.docx`)}`,
           "cache-control": "private, no-store" } });
       }
-      const html = proformaHtml(C.proformaInput(env, th, lines, terms), { missing });
-      return json({ ok: true, html, css: PROFORMA_CSS, missing, ready: !missing.length, line_ids: lines.map((l) => l.id) });
+      const input = C.proformaInput(env, th, lines, terms);
+      const html = proformaHtml(input, { missing });
+      const { sum, vat, grand, credit } = proformaData(input);
+      return json({ ok: true, html, totals: { sum, vat, grand, credit }, css: PROFORMA_CSS, missing, ready: !missing.length, line_ids: lines.map((l) => l.id) });
     }
     if (path === "/sp/logout" && m === "POST") {
       if (!who.tg && (await readJson(request)).session_only === true) {
@@ -409,6 +411,17 @@ export async function spRoute(request, env, ctx, path, m, url, deps) {
     const d = await deliverSms(env, { ...sms, expertId: ex.id, threadId: th.id, supplier: th.supplier_name, kind: "rfq" }, { sim: "none" });
     if (!d.sent) throw new HttpError("ارسال پیامک یادآوری انجام نشد. وضعیت درگاه پیامک را بررسی کنید.", 502);
     return json({ ok: true, note: smsNote(d, C.maskPhone(sms.to)) });
+  }
+  if ((mm = /^\/sp\/x\/quote\/(\d+)$/.exec(path)) && m === "GET") {
+    const row = await env.DB.prepare(`SELECT l.thread_id, l.id, l.item_id, l.title, l.model_no
+      FROM quotes q JOIN sp_lines l ON l.quote_id=q.id AND l.item_id=q.item_id AND l.bundle_id=q.origin_ref
+      JOIN sp_threads t ON t.id=l.thread_id AND t.assignment_id=q.assignment_id
+      JOIN assignments a ON a.id=t.assignment_id AND a.expert_id=? AND a.closed_at IS NULL
+      JOIN items i ON i.id=l.item_id AND i.assignment_id=a.id AND i.state='open'
+      WHERE q.id=? AND q.origin='supplier' AND l.state='final'`).bind(ex.id, Number(mm[1])).first();
+    if (!row) throw new HttpError("پاسخ نهایی قابل استعلام مجدد نیست یا برای آن استعلام تازه‌ای باز شده است.",409);
+    const th = await C.threadFor(env, row.thread_id, who);
+    return json({ ...row, assignment_id:th.assignment_id, supplier:th.supplier_name, phone:th.phone, rev:th.rev });
   }
   if (path === "/sp/x/threads" && m === "GET") {
     return json({ ...(await C.expertThreads(env, ex)), me: { name: ex.name, label: ex.label }, bot: await C.spBotUser(env), via: who.tg ? "telegram" : "web",

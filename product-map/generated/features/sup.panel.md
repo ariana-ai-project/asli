@@ -2,10 +2,10 @@
 
 بخش: پنل تأمین‌کننده | راهنما: help-content.js «sup.panel» | جریان کار: wf.request (گام 6)، wf.smart (گام 4)، wf.supplier (گام 3)
 
-> برای هر قلم یا مدل قیمت واحد (ریال، بدون ارزش افزوده) و شرایط فاکتور را بدهید — قیمت کل خودکار است — و «آمادهٔ ارسال» و «📤 ارسال» را بزنید. تازه‌ترها بالا هستند.
+> مشخصات و شرایط اقلام را ببینید. «پر کردن دستی» یا «بارگذاری پیش‌فاکتور» را انتخاب کنید. «پیام به کارشناس» گفت‌وگو را باز می‌کند.
 
 محل در رابط:
-- پنل تأمین‌کنندگان › پاسخ به استعلام: قیمت و شرایط هر قلم، گفت‌وگو
+- پنل تأمین‌کنندگان › پاسخ به استعلام، فرم دستی، بارگذاری پیش‌فاکتور و پیام به کارشناس
 
 ## فایل‌های این قابلیت (صاحب)
 - `frontend/tamin-poshtibani/sp.css`
@@ -39,7 +39,7 @@
 | `POST /sp/thread/{}/clear` | w/sp-api.js › spRoute | w/sp-core.js#clearMsgs، w/sp-core.js#threadFor | ✓ |
 | `POST /sp/thread/{}/msg` | w/sp-api.js › spRoute | w/ai-agent.js#aiKick، w/sp-core.js#postMsg، w/sp-core.js#threadFor، w/sp-push.js#pushMsgs | ✓ |
 | `POST /sp/thread/{}/offpf` | w/sp-api.js › spRoute | w/final-call.js#offpfIngest، w/sp-core.js#threadFor، w/storage.js#storage | ✓ |
-| `POST /sp/thread/{}/preview` | w/sp-api.js › spRoute | w/pfdoc.js#PROFORMA_CSS، w/pfdoc.js#proformaHtml، w/pfdoc.js#renderProformaDoc، w/sp-core.js#DOCX_MIME، w/sp-core.js#previewTarget، w/sp-core.js#proformaInput | ✓ |
+| `POST /sp/thread/{}/preview` | w/sp-api.js › spRoute | w/pfdoc.js#PROFORMA_CSS، w/pfdoc.js#proformaData، w/pfdoc.js#proformaHtml، w/pfdoc.js#renderProformaDoc، w/sp-core.js#DOCX_MIME، w/sp-core.js#previewTarget، … | ✓ |
 | `POST /sp/thread/{}/read-pdf` | w/sp-api.js › spRoute | w/sp-core.js#threadFor | — |
 | `POST /sp/thread/{}/submit` | w/sp-api.js › spRoute | w/ai-agent.js#aiKick، w/ai-agent.js#autoDecide، w/ai-agent.js#propCardsNow، w/final-call.js#markSubmitted، w/final-call.js#submitOffpf، w/sp-core.js#submitLines، … | ✓ |
 | `POST /sp/thread/{}/submit-pf` | w/sp-api.js › spRoute | w/ai-agent.js#aiKick، w/ai-agent.js#autoDecide، w/ai-agent.js#propCardsNow، w/final-call.js#submitOffpf، w/sp-core.js#submitLines، w/sp-core.js#threadFor، … | ✓ |
@@ -47,33 +47,32 @@
 | `POST\|PUT /sp/thread/{}/terms` | w/sp-api.js › spRoute | w/sp-core.js#termsSave | ✓ |
 | `PUT /sp/line/{}` | w/sp-api.js › spRoute | w/sp-core.js#lineSave | ✓ |
 
-## فراخوان در پنل‌ها (32)
+## فراخوان در پنل‌ها (31)
 - correspond.js › answerAsk → `POST /sp/thread/{}/msg` (صفحه: correspond.html)
 - correspond.js › bind → `POST /sp/thread/{}/clear` (صفحه: correspond.html)
 - correspond.js › go → `POST /sp/thread/{}/msg` (صفحه: correspond.html)
 - correspond.js › loadThread → `GET /sp/thread/{}` (صفحه: correspond.html)
 - correspond.js › pfDialog → `GET /sp/bundle/{}/proforma` (صفحه: correspond.html)
 - correspond.js › poll → `GET /sp/poll` (صفحه: correspond.html)
-- supplier.js › Q → `POST /sp/line/{}/availability`، `POST /sp/line/{}/ready` (صفحه: supplier.html)
+- supplier.js › Q → `POST /sp/line/{}/availability` (صفحه: supplier.html)
 - supplier.js › bindChat → `POST /sp/thread/{}/msg`، `POST /sp/thread/{}/clear` (صفحه: supplier.html)
 - supplier.js › boot → `GET /sp/me` (صفحه: supplier.html)
 - supplier.js › bot → `PUT /sp/line/{}`، `POST /sp/line/{}/revise`، `POST|PUT /sp/thread/{}/terms`، `POST /sp/line/{}/ready` (صفحه: supplier.html)
 - supplier.js › bundlePfDialog → `GET /sp/bundle/{}/proforma` (صفحه: supplier.html)
-- supplier.js › doSubmit → `POST /sp/thread/{}/submit`، `POST /sp/thread/{}/submit-pf` (صفحه: supplier.html)
+- supplier.js › doSubmit → `POST /sp/thread/{}/submit-pf`، `POST /sp/thread/{}/submit` (صفحه: supplier.html)
 - supplier.js › flowInput → `PUT /sp/line/{}`، `POST|PUT /sp/thread/{}/terms` (صفحه: supplier.html)
 - supplier.js › go → `POST /sp/offpf/{}/decide` (صفحه: supplier.html)
 - supplier.js › loadThread → `GET /sp/thread/{}` (صفحه: supplier.html)
 - supplier.js › pfBot → `POST /sp/bundle/{}/proforma` (صفحه: supplier.html)
 - supplier.js › poll → `GET /sp/poll`، `GET /sp/me` (صفحه: supplier.html)
+- supplier.js › prepareResponse → `POST /sp/line/{}/ready` (صفحه: supplier.html)
 - supplier.js › previewDialog → `POST /sp/thread/{}/preview` (صفحه: supplier.html)
 - supplier.js › readDraftFile → `POST /sp/thread/{}/read-pdf` (صفحه: supplier.html)
-- supplier.js › reviewPdf → `PUT /sp/line/{}`، `POST /sp/line/{}/ready` (صفحه: supplier.html)
+- supplier.js › reviewPdf → `PUT /sp/line/{}` (صفحه: supplier.html)
 - supplier.js › reviseLine → `POST /sp/line/{}/revise` (صفحه: supplier.html)
 - supplier.js › saveLine → `PUT /sp/line/{}` (صفحه: supplier.html)
 - supplier.js › saveTerms → `POST|PUT /sp/thread/{}/terms` (صفحه: supplier.html)
 - supplier.js › sendVoice → `POST /sp/thread/{}/voice` (صفحه: supplier.html)
-- supplier.js › submitBot → `POST /sp/thread/{}/submit`، `POST /sp/thread/{}/submit-pf` (صفحه: supplier.html)
-- supplier.js › submitDialog → `POST /sp/thread/{}/submit`، `POST /sp/thread/{}/submit-pf` (صفحه: supplier.html)
 - supplier.js › supplierModelDialog → `POST /sp/line/{}/model` (صفحه: supplier.html)
 - supplier.js › upd → `POST /sp/line/{}/ready`، `DELETE /sp/file/{}` (صفحه: supplier.html)
 - supplier.js › upload → `POST /sp/thread/{}/offpf` (صفحه: supplier.html)
@@ -86,7 +85,7 @@
 متغیرهای Worker (نام): AI_MODEL، ANTHROPIC_API_BASE، ANTHROPIC_API_KEY، COMPANY، SITE_ORIGIN، SUPPLIER_PIN_SECRET، TG_BOT_TOKEN، TG_SP_BOT_TOKEN، TG_SP_BOT_USERNAME، TG_WEBHOOK_SECRET
 
 ## جدول‌ها
-نوشتن: ai_runs، events، final_call_sups، item_models، offpf، outbox، proformas، quotes، settings، sp_bundles، sp_contact_names، sp_draft_reads، sp_files، sp_fixed_pins، sp_lines، sp_links، sp_msgs، sp_passes، sp_phones، sp_phones_x، sp_sessions، sp_sms، sp_suppliers، sp_tg، sp_threads
+نوشتن: ai_runs، events، final_call_sups، item_models، offpf، outbox، proformas، quotes، settings، sp_bundles، sp_contact_names، sp_draft_reads، sp_files، sp_fixed_pins، sp_line_history، sp_lines، sp_links، sp_msgs، sp_passes، sp_phones، sp_phones_x، sp_sessions، sp_sms، sp_suppliers، sp_tg، sp_threads
 خواندن: ai_agents، ai_props، ai_threads، assignments، cr_facts، cr_turns، experts، final_calls، items، requests
 هم‌نویس‌های همین جدول‌ها: bot.sp، bot.team، corr.main، engine.ai، engine.structure، expert.finalcall، expert.quotes، infra.core، login.supplier، manager.desk، notify.sms، notify.telegram، support.ai، support.cm، support.fb
 

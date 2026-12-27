@@ -1913,6 +1913,11 @@
       items: [{ label: "نمودار روند", icon: "data", attrs: `data-chart ${canChart ? "" : "disabled"}`, disabled: !canChart },
         ...(it.hist_done_at ? [] : [{ label: "علامتِ «بررسی شد»", icon: "check", attrs: 'data-mark="hist"' }]),
         ...(fixed && !mini ? [] : [{ label: editing && ok ? "بستنِ ویرایشگرِ ساختار" : mini ? "نمایشِ نرمال‌سازی اقلام" : "ویرایش ساختار", icon: "edit", attrs: "data-norm-on" }])] });
+    const inviteTools = manualA() ? `<div class="toolrow" style="flex-wrap:wrap">
+      <button class="tp-btn" data-hx-add>＋ تأمین‌کننده جدید</button>
+      <span class="spacer"></span><button class="tp-btn" data-hx-template>قالب پیام</button>
+      <button class="tp-btn primary" data-hx-send disabled>ارسال پیام</button></div>
+      <div class="tp-scroll" data-hx-custom hidden><table class="tp-table"><tbody></tbody></table></div>` : "";
     const head = `<section class="hx-top">
       <div class="hx-title"><b>${esc(it.title)}</b>${it.code ? `<span class="chip info num">${esc(it.code)}</span>` : ""}
         ${it.sp_lock ? `<span class="chip warn" title="برای تأمین‌کننده فرستاده شده: عنوان، نوع قلم و لایه‌ها قفل‌اند">🔒 فرستاده‌شده</span>` : ""}
@@ -1931,8 +1936,8 @@
     const models = vModels(it);
     const norm = editing ? `<div class="hx-step ${ok ? "" : "need"}">${ok ? "" : `<div class="hx-stepn"><b>۱</b> ساختارِ قلم را ببینید و تأیید کنید</div>`}${vNorm(it)}</div>` : vStructSum(it, mini);
 
-    if (!d) return `<div class="pad hx">${head}${models}${norm}${vTerms(it)}${vPicks(it)}${ok ? `<div class="hx-none">${TP.ui.ICON.search}<b>سوابق هنوز خوانده نشده</b><span>حالت جستجو را بزنید و «بررسی سوابق»</span></div>` : ""}</div>`;
-    if (d.available === false) return `<div class="pad hx">${head}${models}${norm}${vTerms(it)}${vPicks(it)}<div class="chip warn">${esc(d.message)}</div></div>`;
+    if (!d) return `<div class="pad hx">${head}${models}${norm}${vTerms(it)}${vPicks(it)}${inviteTools}${ok ? `<div class="hx-none">${TP.ui.ICON.search}<b>سوابق هنوز خوانده نشده</b><span>حالت جستجو را بزنید و «بررسی سوابق»</span></div>` : ""}</div>`;
+    if (d.available === false) return `<div class="pad hx">${head}${models}${norm}${vTerms(it)}${vPicks(it)}${inviteTools}<div class="chip warn">${esc(d.message)}</div></div>`;
     const st = d.struct || {}, mt = d.match || {};
     const unit = d.item && d.item.unit ? ` ${esc(d.item.unit)}` : "";
     const exc = d.excluded || [];
@@ -1967,7 +1972,7 @@
       ${norm}
       ${vTerms(it)}${vPicks(it)}
       ${sum}
-      ${manualA() ? '<div class="toolrow" style="justify-content:flex-end"><button class="tp-btn" style="background:white;color:#18233a" data-hx-template>قالب پیام</button><button class="tp-btn primary" data-hx-send disabled>ارسال پیام</button></div>' : ""}
+      ${inviteTools}
       <div class="tp-scroll hx-table" data-keep-scroll style="max-height:56vh"><table class="tp-table grid"><thead><tr>
         <th>انتخاب</th><th class="rt">تأمین‌کننده</th>${th("n", "دفعات")}${th("qty", `مقدار${unit ? ` (${unit.trim()})` : ""}`)}${th("m", "گشتاوری", "مقدارِ وزن‌دار با تازگیِ خرید")}
         <th title="قیمت واحدِ میانگین به ازای واحد مرجع — ${u ? "به قیمت روز با نرخ دلار" : "با تعدیلِ مرکز آمار (زمستان ۱۴۰۴)"}">قیمت واحد</th>${th("v", "ارزش خرید")}${th("f", "امتیاز نهایی", "میانگینِ وزنیِ رتبه‌ها و رده — ترتیبِ دعوتِ کارشناس هوشمند")}<th>خریدها</th></tr></thead><tbody>
@@ -2820,7 +2825,7 @@
         <th${manualA() ? ' title="اختیاری: بی تیک، همهٔ «ثبت موقت»ها به جدول کمیسیون می‌روند؛ اگر برای مدلی تیک بزنید، فقط تیک‌خورده‌های همان مدل"' : ""}>تأیید نهایی${manualA() ? OPTL : ""}</th><th class="rt">تأمین‌کننده</th><th>قلم</th><th>مدل</th>${QF.map((f) => `<th>${f[1]}${f[4] ? OPTL : ""}</th>`).join("")}<th>نوع فاکتور</th><th>شرایط تسویه</th><th>ارزش افزوده</th><th>محل معامله${OPTL}</th><th>محل تحویل${OPTL}</th><th>بدون ارزش افزوده (ریال)</th><th>مالیات ۱۰٪ (ریال)</th><th>جمع نهایی (ریال)</th><th>پیش‌فاکتور</th><th>استخراج</th><th>ثبت موقت</th><th></th></tr></thead><tbody>
         ${Q.map((q) => { const ed = qEditable(q); return `<tr>
           <td><input type="checkbox" data-fin="${q.id}" ${q.final ? "checked" : ""} ${q.ai ? "disabled title=\"خطِ کارشناس هوشمند — تأیید نهایی‌اش با خودِ اوست\"" : ""}></td>
-          <td class="rt">${esc(q.supplier_name)}${ed ? `<input class="tp-input qcode num" data-qf="${q.id}|supplier_code" data-opt="1" value="${esc(q.supplier_code || "")}" placeholder="کد (اختیاری)" title="کد تأمین‌کننده — برای همهٔ خط‌های همین تأمین‌کننده" aria-label="کد تأمین‌کننده">` : q.supplier_code ? `<div class="dim num" style="font-size:.75rem">${esc(q.supplier_code)}</div>` : ""}${q.origin === "supplier" ? `<div><span class="chip ok" title="از پنل تأمین‌کننده، با تأیید نهایی کارشناس">پنل تأمین‌کننده</span></div>` : q.origin === "tender" ? `<div><span class="chip" title="از مناقصهٔ آنلاین">مناقصه</span></div>` : ""}${q.ai_live ? `<div><span class="chip info" title="کارشناس هوشمند همین حالا با این تأمین‌کننده مذاکره می‌کند؛ تا پایانِ مذاکره یا «🚨 باز کردن» دستی عوض نمی‌شود">🤖 در حالِ مذاکره</span></div>` : q.ai ? `<div><span class="chip info" title="کارشناس هوشمند ساخته؛ مذاکره‌اش تمام شده و خانه‌ها دستی هم ویرایش می‌شوند">🤖 کارشناس هوشمند</span></div>` : aiMode() ? `<div><span class="chip warn" title="خطِ دستیِ خودِ کارشناس">✋ دستی</span></div>` : ""}</td>
+          <td class="rt">${esc(q.supplier_name)}${ed ? `<input class="tp-input qcode num" data-qf="${q.id}|supplier_code" data-opt="1" value="${esc(q.supplier_code || "")}" placeholder="کد (اختیاری)" title="کد تأمین‌کننده — برای همهٔ خط‌های همین تأمین‌کننده" aria-label="کد تأمین‌کننده">` : q.supplier_code ? `<div class="dim num" style="font-size:.75rem">${esc(q.supplier_code)}</div>` : ""}${q.origin === "supplier" ? `<div><span class="chip ok" title="از پنل تأمین‌کننده، با تأیید نهایی کارشناس">پنل تأمین‌کننده</span></div>${!q.ai_live ? `<button type="button" class="tp-btn xs" data-renew-quote="${q.id}">استعلام مجدد</button>` : ""}` : q.origin === "tender" ? `<div><span class="chip" title="از مناقصهٔ آنلاین">مناقصه</span></div>` : ""}${q.ai_live ? `<div><span class="chip info" title="کارشناس هوشمند همین حالا با این تأمین‌کننده مذاکره می‌کند؛ تا پایانِ مذاکره یا «🚨 باز کردن» دستی عوض نمی‌شود">🤖 در حالِ مذاکره</span></div>` : q.ai ? `<div><span class="chip info" title="کارشناس هوشمند ساخته؛ مذاکره‌اش تمام شده و خانه‌ها دستی هم ویرایش می‌شوند">🤖 کارشناس هوشمند</span></div>` : aiMode() ? `<div><span class="chip warn" title="خطِ دستیِ خودِ کارشناس">✋ دستی</span></div>` : ""}</td>
           <td class="ro item">${esc(itemTitle(q.item_id))}</td><td>${q.model_no ? `<span class="chip info">مدل ${M(q.model_no)}</span>` : `<span class="dim">—</span>`}</td>
           ${ed ? QF.map(([k, , w, ty, opt]) => edCell(q, k, w, ty, opt)).join("") + edTerms(q) : ro(q)}
           ${quoteAmounts(q.qty, q.unavailable ? null : q.price, q.vat).map((value, i) =>
@@ -3431,6 +3436,38 @@
     const it = item(), aid = A().id, scope = S.expert.id + ":" + aid + ":" + it.id;
     if (!historyMessages.has(scope)) historyMessages.set(scope, { rows: new Map(), template: DEFAULT_TPL[0].body });
     const state = historyMessages.get(scope);
+    const custom = G("[data-hx-custom]");
+    const added = [...state.rows].filter(([,r]) => r.custom);
+    custom.hidden = !added.length;
+    custom.querySelector("tbody").innerHTML = added.map(([key,r]) =>
+      `<tr><td class="rt" colspan="9"><label><input type="checkbox" data-hx-recipient="${esc(key)}"> ${esc(r.name)}</label> <span class="chip info">مخاطب افزوده‌شده</span></td></tr>`).join("");
+    const add = G("[data-hx-add]");
+    add.disabled = !!state.sending;
+    add.onclick = () => {
+      const dialog = TP.modal("افزودن تأمین‌کننده", `<div class="tp-field"><label>نام تأمین‌کننده<input class="tp-input" data-name maxlength="120" autocomplete="off"></label>
+        <label>شماره همراه<input class="tp-input" type="tel" dir="ltr" data-mobile placeholder="09…" autocomplete="off"></label>
+        <label>نام صاحب شماره (اختیاری)<input class="tp-input" data-holder maxlength="100"></label>
+        <label>سمت یا برچسب شماره<input class="tp-input" data-label value="فروش" maxlength="30"></label>
+        <small>بعد از ثبت مخاطب می‌توانید اقلام و متن را انتخاب کنید. هنوز پیامکی ارسال نمی‌شود.</small>
+        <p role="alert" data-error></p></div>`, null, "ثبت و انتخاب");
+      const field = key => dialog.querySelector("[data-" + key + "]");
+      field("name").focus();
+      field("y").onclick = async () => {
+        const name = field("name").value.trim(), phone = field("mobile").value.trim(), label = field("label").value.trim();
+        if (!name || !phone || !label) { field("error").textContent = "نام، شماره و برچسب شماره را وارد کنید."; return; }
+        field("y").disabled = true;
+        try {
+          const existing = [...Q("[data-hx-recipient]")].find(el => TP.nrm((state.rows.get(el.dataset.hxRecipient) || supOf(el.dataset.hxRecipient))?.name || "") === TP.nrm(name));
+          const key = existing?.dataset.hxRecipient || "manual:" + TP.nrm(name);
+          const contact = await TP.api("/sp/x/phones", {body:{ supplier_name:name, phone, label, holder:field("holder").value.trim() || undefined }});
+          const d = await TP.api("/sp/x/phones?name=" + encodeURIComponent(name));
+          const row = state.rows.get(key) || { custom:true, name, ids:[it.id], text:fillTpl(state.template,name,[it.id]) };
+          Object.assign(row, { phones:d.phones, phone:contact.phone.id, on:true, loaded:true, sent:false, edit:null, note:"" });
+          state.rows.set(key,row);
+          dialog.remove(); render();
+        } catch(e) { field("error").textContent = e.message; field("y").disabled = false; }
+      };
+    };
     const ready = r => r.on && r.phone && r.text.trim() && r.text.length<=3000 && !inquiryError(r.ids) && !r.edit && !r.sent && !r.busy;
     const visible = new Set(Array.from(Q("[data-hx-recipient]"),box=>box.dataset.hxRecipient));
     const selected = () => [...state.rows].filter(([key,r])=>visible.has(key)&&r.on&&!r.sent).map(([,r])=>r);
@@ -3445,7 +3482,7 @@
       render();
     } });
     Q("[data-hx-recipient]").forEach(box => {
-      const key = box.dataset.hxRecipient, supplier = supOf(key);
+      const key = box.dataset.hxRecipient, supplier = state.rows.get(key) || supOf(key);
       if (!supplier) return;
       let r = state.rows.get(key);
       if (!r) {
@@ -3879,6 +3916,23 @@
       if (!miss.length) return TP.modal("ثبت موقت انجام نشد", esc(e.message), null, "باشد", "");
       TP.modal("ثبت موقت انجام نشد", `این فیلدهای اجباری خالی‌اند:<br><br><b>${miss.map((f) => LBL[f] || f).join("، ")}</b><br><br>خانه‌های قرمز را همین‌جا در جدول پر کنید. تا ثبت موقت انجام نشود، این ردیف در شمارنده و کمیسیون حساب نمی‌شود.`, null, "باشد", ""); } }));
     Q("[data-del]").forEach((b) => b.onclick = () => TP.modal("حذف استعلام", "این ردیف حذف شود؟", async () => { await TP.api(`/quotes/${b.dataset.del}`, { method: "DELETE" }); await reload(); }, "حذف"));
+    Q("[data-renew-quote]").forEach(b => b.onclick = async () => {
+      const aid = A().id;
+      b.disabled = true;
+      try {
+        const q = await TP.api(`/sp/x/quote/${b.dataset.renewQuote}`);
+        if (q.assignment_id !== aid || A()?.id !== aid) return;
+        TP.modal("استعلام مجدد", `<p>قیمت و پیش‌فاکتور تازه برای <b>${esc(q.title)}</b>${q.model_no ? " · مدل " + M(q.model_no) : ""} از ${esc(q.supplier)} به شماره <bdi dir="ltr">${esc(q.phone)}</bdi> درخواست شود؟</p>
+          <p>تا تأیید پاسخ تازه، قیمت فعلی محفوظ است. برای انتخاب چند قلم از «مکاتبات» استفاده کنید.</p>`, async () => {
+          try {
+            const r = await TP.api("/sp/x/send",{body:{assignment_id:aid, follow_thread:q.thread_id, thread_rev:q.rev,
+              item_ids:[q.item_id], renew_ids:[q.id], text:"لطفاً قیمت و پیش‌فاکتور به‌روز این قلم را ارسال کنید."}});
+            TP.modal("استعلام مجدد ثبت شد", esc(r.sms.note), () => { location.href = `correspond?th=${r.thread_id}`; }, "رفتن به مکاتبات", "بستن");
+          } catch(e) { TP.modal("ثبت نشد",esc(e.message),null,"باشد",""); }
+        }, "ثبت و ارسال پیامک");
+      } catch(e) { TP.modal("استعلام مجدد", esc(e.message),null,"باشد",""); }
+      finally { b.disabled = false; }
+    });
     Q("[data-pf]").forEach((b) => b.onclick = () => {
       const inp = document.createElement("input"); inp.type = "file"; inp.accept = ".pdf,.jpg,.jpeg,.png";
       inp.onchange = async () => {

@@ -27,7 +27,7 @@
 
 ## جدول‌ها
 نوشتن: events، sp_tg، sp_threads، tender_invites، tender_sessions
-خواندن: experts، sp_lines، sp_phones، tender_bids
+خواندن: assignments، experts، items، quotes، sp_lines، sp_phones، tender_bids
 هم‌نویس‌های همین جدول‌ها: engine.tender، support.td، tender.page
 
 ## تست‌ها (6)

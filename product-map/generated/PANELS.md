@@ -23,7 +23,7 @@
     - 🎯 فهرست دعوت → [expert.picks](features/expert.picks.md) — 2 مسیر، 16 تست | کد: expert.js › vPicks، expert.js › paint، expert.js › smPickNote
     - ✉️ قالب پیام → [expert.msgtpl](features/expert.msgtpl.md) — 4 مسیر، 2 تست
   - جستجوی هوشمند `smart` → [expert.smart](features/expert.smart.md) — 2 مسیر، 3 تست | کد: expert.js › dcBlock، expert.js › vSmart
-  - استعلامات `quotes` → [expert.quotes](features/expert.quotes.md) — 10 مسیر، 12 تست | کد: expert.js › ro، expert.js › vGuard
+  - استعلامات `quotes` → [expert.quotes](features/expert.quotes.md) — 11 مسیر، 13 تست | کد: expert.js › ro، expert.js › vGuard
   - جدول کمیسیون `comm` → [expert.comm](features/expert.comm.md) — 5 مسیر، 12 تست | کد: expert.js › vComm
     - 📨 فراخوان پیش‌فاکتور رسمی و 📦 بستهٔ کمیسیون → [expert.finalcall](features/expert.finalcall.md) — 7 مسیر، 2 تست | کد: expert.js › vFinalCall
   - نامهٔ کمیسیون `letter` → [expert.letter](features/expert.letter.md) — 8 مسیر، 6 تست | کد: expert.js › vLetterIntro، expert.js › vLetterAsk، expert.js › vLetterDone، expert.js › st
@@ -90,7 +90,7 @@
 صفحه: `frontend/tamin-poshtibani/supplier.html` | کاربر: تأمین‌کننده (لینک پیامک یا بات)
 
 - ورود با رمز پیامکی → [login.supplier](features/login.supplier.md) — 4 مسیر، 4 تست | کد: supplier.js › renderLogin
-- پاسخ به استعلام: قیمت و شرایط هر قلم، گفت‌وگو → [sup.panel](features/sup.panel.md) — 26 مسیر، 28 تست | کد: supplier.js › renderAll
+- پاسخ به استعلام، فرم دستی، بارگذاری پیش‌فاکتور و پیام به کارشناس → [sup.panel](features/sup.panel.md) — 26 مسیر، 28 تست | کد: supplier.js › renderAll
 
 ## مناقصهٔ خرید (p.tender)
 

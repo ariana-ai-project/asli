@@ -39,12 +39,13 @@
 | `POST /sp/x/thread/{}/remind` | w/sp-api.js › spRoute | w/sp-core.js#maskPhone، w/sp-core.js#reminderSms، w/sp-core.js#threadFor، w/sp-sms.js#deliverSms، w/sp-sms.js#smsNote | — |
 | `POST /sp/x/thread/{}/takeover` | w/sp-api.js › spRoute | w/ai-takeover.js#takeoverThread، w/sp-core.js#threadFor | ✓ |
 
-## فراخوان در پنل‌ها (27)
+## فراخوان در پنل‌ها (30)
 - correspond.js › act → `POST /sp/x/bundle/{}/ai`، `POST /sp/x/bundle/{}/accept`، `POST /sp/x/bundle/{}/decide` (صفحه: correspond.html)
 - correspond.js › bind → `POST /sp/x/thread/{}/hide`، `POST /sp/x/bundle/{}/accept` (صفحه: correspond.html)
 - correspond.js › connectTg → `POST /sp/x/tglink` (صفحه: correspond.html)
 - correspond.js › decide → `POST /sp/x/bundle/{}/decide` (صفحه: correspond.html)
 - correspond.js › dueTick → `POST /sp/x/prop/{}` (صفحه: correspond.html)
+- correspond.js › followDialog → `GET /sp/x/items`، `POST /sp/x/send` (صفحه: correspond.html)
 - correspond.js › go → `POST /sp/x/bundle/{}/decide` (صفحه: correspond.html)
 - correspond.js › handbackDialog → `POST /sp/x/thread/{}/handback` (صفحه: correspond.html)
 - correspond.js › holdProp → `POST /sp/x/prop/{}` (صفحه: correspond.html)
@@ -60,6 +61,7 @@
 - expert.js › addSpPhone → `POST /sp/x/phones` (صفحه: expert.html)
 - expert.js › dcPhoneUI → `POST /sp/x/phones` (صفحه: expert.html)
 - expert.js › dcPickUI → `POST /sp/x/phones` (صفحه: expert.html)
+- expert.js › field → `POST /sp/x/phones`، `GET /sp/x/phones` (صفحه: expert.html)
 - expert.js › loadSpPhones → `GET /sp/x/phones` (صفحه: expert.html)
 - expert.js › pkPhoneUI → `POST /sp/x/phones` (صفحه: expert.html)
 - expert.js › reqCommentUI → `POST /sp/x/rate` (صفحه: expert.html)
@@ -67,12 +69,13 @@
 - expert.js › showNew → `GET /sp/x/phones`، `POST /sp/x/send` (صفحه: expert.html)
 - expert.js › smPickUI → `POST /sp/x/phones` (صفحه: expert.html)
 - expert.js › update → `GET /sp/x/phones`، `POST /sp/x/phones`، `POST /sp/x/contact`، `POST /sp/x/send` (صفحه: expert.html)
+- expert.js › wire → `POST /sp/x/send` (صفحه: expert.html)
 
 جای راهنما در کد: correspond.js › render، correspond.js › askNote، correspond.js › capNote، correspond.js › negHtml، correspond.js › propCard، correspond.js › manualCard، correspond.js › watchNote، correspond.js › autoNote، correspond.js › rateNote، correspond.js › bundleCard
 
 ## جدول‌ها
-نوشتن: ai_log، ai_props، ai_rates، ai_runs، ai_threads، events، settings، sp_bundles، sp_contact_names، sp_lines، sp_links، sp_passes، sp_phones، sp_sessions، sp_sms، sp_tg، sp_threads
-خواندن: ai_agents، assignments، cr_facts، cr_turns، items، letters، proformas، quotes، requests، sp_msgs، sp_suppliers
+نوشتن: ai_log، ai_props، ai_rates، ai_runs، ai_threads، events، settings، sp_bundles، sp_contact_names، sp_draft_reads، sp_line_history، sp_lines، sp_links، sp_passes، sp_phones، sp_sessions، sp_sms، sp_tg، sp_threads
+خواندن: ai_agents، assignments، cr_facts، cr_turns، final_calls، items، letters، proformas، quotes، requests، sp_msgs، sp_suppliers
 هم‌نویس‌های همین جدول‌ها: bot.sp، engine.ai، engine.structure، expert.ai، expert.finalcall، infra.core، login.supplier، notify.sms، sup.panel، support.ai، support.fb
 
 ## تست‌ها (24)

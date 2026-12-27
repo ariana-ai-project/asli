@@ -340,7 +340,7 @@ async function bundleCardSend(env, row, ex, bid, mid, head) {
   const b = await env.DB.prepare("SELECT * FROM sp_bundles WHERE id=?").bind(bid).first();
   if (!b) return { ok: true };
   const th = await C.threadFor(env, b.thread_id, { expert: ex });
-  const L = (await env.DB.prepare("SELECT * FROM sp_lines WHERE bundle_id=? ORDER BY id").bind(bid).all()).results || [];
+  const L = await C.bundleLines(env, bid);
   const c = P.bundleCard(th, b, L, { pfRead: await pfReadOn(env) });
   await P.show(env, row, mid, `${head ? `${head}\n\n` : ""}${c.text}`, c.kb);
   return { ok: true };

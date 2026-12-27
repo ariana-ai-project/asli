@@ -56,7 +56,7 @@
 ## گام 6 — استعلام و مکاتبه؛ پاسخ تأمین‌کننده در پنل یا بات
 
 کننده: کارشناس ↔ تأمین‌کننده
-محل: مکاتبات با تأمین‌کنندگان › درخواست‌ها | مکاتبات با تأمین‌کنندگان › تأمین‌کنندگانِ یک درخواست | مکاتبات با تأمین‌کنندگان › گفت‌وگو | مکاتبات با تأمین‌کنندگان › گفت‌وگو › اقلام، پیش‌فاکتور و تأیید بسته | پنل تأمین‌کنندگان › ورود با رمز پیامکی | پنل تأمین‌کنندگان › پاسخ به استعلام: قیمت و شرایط هر قلم، گفت‌وگو | …
+محل: مکاتبات با تأمین‌کنندگان › درخواست‌ها | مکاتبات با تأمین‌کنندگان › تأمین‌کنندگانِ یک درخواست | مکاتبات با تأمین‌کنندگان › گفت‌وگو | مکاتبات با تأمین‌کنندگان › گفت‌وگو › اقلام، پیش‌فاکتور و تأیید بسته | پنل تأمین‌کنندگان › ورود با رمز پیامکی | پنل تأمین‌کنندگان › پاسخ به استعلام، فرم دستی، بارگذاری پیش‌فاکتور و پیام به کارشناس | …
 
 | قابلیت | عنوان | مسیر | تست |
 |---|---|---|---|
@@ -73,7 +73,7 @@
 
 | قابلیت | عنوان | مسیر | تست |
 |---|---|---|---|
-| [expert.quotes](../features/expert.quotes.md) | استعلامات | 10 | 12 |
+| [expert.quotes](../features/expert.quotes.md) | استعلامات | 11 | 13 |
 
 ## گام 8 — جدول کمیسیون و نامهٔ کمیسیون
 
@@ -97,7 +97,7 @@
 
 ## جدول‌هایی که این جریان می‌نویسد
 
-ai_log، ai_props، ai_rates، ai_runs، ai_threads، alerts، assignments، commission_notes، commission_results، counters، decisions، events، final_call_sups، fm_choice، imports، item_changes، item_edits، item_models، items، letters، norm_cache، offpf، outbox، phone_channel_log، phone_channels، proformas، quote_edits، quotes، req_hist، requests، settings، smart_jobs، smart_searches، sp_bundles، sp_contact_names، sp_draft_reads، sp_files، sp_fixed_pins، sp_lines، sp_links، sp_msgs، sp_passes، sp_phones، sp_phones_x، sp_sessions، sp_sms، sp_suppliers، sp_tg، sp_threads، templates، tenders، tg_flows، tg_nav، tg_seen، tg_uploads، voice_jobs
+ai_log، ai_props، ai_rates، ai_runs، ai_threads، alerts، assignments، commission_notes، commission_results، counters، decisions، events، final_call_sups، fm_choice، imports، item_changes، item_edits، item_models، items، letters، norm_cache، offpf، outbox، phone_channel_log، phone_channels، proformas، quote_edits، quotes، req_hist، requests، settings، smart_jobs، smart_searches، sp_bundles، sp_contact_names، sp_draft_reads، sp_files، sp_fixed_pins، sp_line_history، sp_lines، sp_links، sp_msgs، sp_passes، sp_phones، sp_phones_x، sp_sessions، sp_sms، sp_suppliers، sp_tg، sp_threads، templates، tenders، tg_flows، tg_nav، tg_seen، tg_uploads، voice_jobs
 
 ## همهٔ تست‌های این جریان (63)
 

@@ -318,6 +318,8 @@
      "settings",
      "sp_bundles",
      "sp_contact_names",
+     "sp_draft_reads",
+     "sp_line_history",
      "sp_lines",
      "sp_links",
      "sp_passes",
@@ -335,6 +337,7 @@
      "assignments",
      "cr_facts",
      "cr_turns",
+     "final_calls",
      "items",
      "letters",
      "proformas",
@@ -343,6 +346,7 @@
      "settings",
      "sp_bundles",
      "sp_contact_names",
+     "sp_draft_reads",
      "sp_lines",
      "sp_links",
      "sp_msgs",
@@ -1356,6 +1360,7 @@
     "DELETE /quotes/{}",
     "GET /phones/channels",
     "GET /proformas/{}/file",
+    "GET /sp/x/quote/{}",
     "POST /proformas",
     "POST /proformas/upload",
     "POST /proformas/{}/apply",
@@ -1373,6 +1378,7 @@
     "backend/tamin-poshtibani/tests/extract.test.mjs",
     "backend/tamin-poshtibani/tests/final-call.test.mjs",
     "backend/tamin-poshtibani/tests/item-models.test.mjs",
+    "backend/tamin-poshtibani/tests/phase4.test.mjs",
     "backend/tamin-poshtibani/tests/quote-rules.test.mjs",
     "backend/tamin-poshtibani/tests/review-fixes.test.mjs",
     "backend/tamin-poshtibani/tests/supplier.test.mjs",
@@ -1394,7 +1400,9 @@
      "phone_channels",
      "proformas",
      "quotes",
-     "requests"
+     "requests",
+     "sp_lines",
+     "sp_threads"
     ]
    },
    "related": [
@@ -1714,6 +1722,7 @@
      "smart_searches",
      "sp_bundles",
      "sp_files",
+     "sp_line_history",
      "sp_lines",
      "sp_msgs",
      "sp_sms",
@@ -1763,6 +1772,7 @@
      "smart_jobs",
      "sp_bundles",
      "sp_files",
+     "sp_line_history",
      "sp_lines",
      "sp_msgs",
      "sp_threads",
@@ -2126,7 +2136,10 @@
      "tender_sessions"
     ],
     "r": [
+     "assignments",
      "experts",
+     "items",
+     "quotes",
      "sp_lines",
      "sp_phones",
      "sp_tg",
@@ -2680,7 +2693,7 @@
    "title": "پاسخ به استعلام",
    "help": true,
    "places": [
-    "پنل تأمین‌کنندگان › پاسخ به استعلام: قیمت و شرایط هر قلم، گفت‌وگو"
+    "پنل تأمین‌کنندگان › پاسخ به استعلام، فرم دستی، بارگذاری پیش‌فاکتور و پیام به کارشناس"
    ],
    "files": [
     "frontend/tamin-poshtibani/sp.css",
@@ -2766,6 +2779,7 @@
      "sp_draft_reads",
      "sp_files",
      "sp_fixed_pins",
+     "sp_line_history",
      "sp_lines",
      "sp_links",
      "sp_msgs",
@@ -2801,6 +2815,7 @@
      "sp_draft_reads",
      "sp_files",
      "sp_fixed_pins",
+     "sp_line_history",
      "sp_lines",
      "sp_links",
      "sp_msgs",
@@ -3845,7 +3860,10 @@
      "tender_sessions"
     ],
     "r": [
+     "assignments",
      "experts",
+     "items",
+     "quotes",
      "sp_lines",
      "sp_phones",
      "sp_tg",
@@ -4501,7 +4519,7 @@
     },
     {
      "key": null,
-     "title": "پاسخ به استعلام: قیمت و شرایط هر قلم، گفت‌وگو",
+     "title": "پاسخ به استعلام، فرم دستی، بارگذاری پیش‌فاکتور و پیام به کارشناس",
      "f": "sup.panel",
      "sections": []
     }
@@ -7335,6 +7353,28 @@
    }
   },
   {
+   "key": "GET /sp/x/quote/{}",
+   "file": "worker/sp-api.js",
+   "fn": "spRoute",
+   "features": [
+    "expert.quotes"
+   ],
+   "uses": [
+    "worker/http.js#HttpError",
+    "worker/sp-core.js#threadFor"
+   ],
+   "tables": {
+    "r": [
+     "assignments",
+     "items",
+     "quotes",
+     "sp_lines",
+     "sp_threads"
+    ],
+    "w": []
+   }
+  },
+  {
    "key": "GET /sp/x/thread/{}/neg",
    "file": "worker/sp-api.js",
    "fn": "spRoute",
@@ -9900,6 +9940,7 @@
    ],
    "uses": [
     "worker/pfdoc.js#PROFORMA_CSS",
+    "worker/pfdoc.js#proformaData",
     "worker/pfdoc.js#proformaHtml",
     "worker/pfdoc.js#renderProformaDoc",
     "worker/sp-core.js#DOCX_MIME",
@@ -11718,6 +11759,20 @@
    ]
   },
   {
+   "from": "frontend/tamin-poshtibani/correspond.js#followDialog",
+   "path": "/sp/x/items",
+   "routes": [
+    "GET /sp/x/items"
+   ]
+  },
+  {
+   "from": "frontend/tamin-poshtibani/correspond.js#followDialog",
+   "path": "/sp/x/send",
+   "routes": [
+    "POST /sp/x/send"
+   ]
+  },
+  {
    "from": "frontend/tamin-poshtibani/correspond.js#go",
    "path": "/sp/thread/{}/msg",
    "routes": [
@@ -12196,6 +12251,14 @@
    "path": "/assignments/{}/decision",
    "routes": [
     "POST /assignments/{}/decision"
+   ]
+  },
+  {
+   "from": "frontend/tamin-poshtibani/expert.js#field",
+   "path": "/sp/x/phones",
+   "routes": [
+    "GET /sp/x/phones",
+    "POST /sp/x/phones"
    ]
   },
   {
@@ -12701,6 +12764,20 @@
    "path": "/requests/{}/head",
    "routes": [
     "PUT /requests/{}/head"
+   ]
+  },
+  {
+   "from": "frontend/tamin-poshtibani/expert.js#wire",
+   "path": "/sp/x/quote/{}",
+   "routes": [
+    "GET /sp/x/quote/{}"
+   ]
+  },
+  {
+   "from": "frontend/tamin-poshtibani/expert.js#wire",
+   "path": "/sp/x/send",
+   "routes": [
+    "POST /sp/x/send"
    ]
   },
   {
@@ -13299,6 +13376,13 @@
    ]
   },
   {
+   "from": "frontend/tamin-poshtibani/supplier.js#prepareResponse",
+   "path": "/sp/line/{}/ready",
+   "routes": [
+    "POST /sp/line/{}/ready"
+   ]
+  },
+  {
    "from": "frontend/tamin-poshtibani/supplier.js#previewDialog",
    "path": "/sp/thread/{}/preview",
    "routes": [
@@ -13310,13 +13394,6 @@
    "path": "/sp/line/{}/availability",
    "routes": [
     "POST /sp/line/{}/availability"
-   ]
-  },
-  {
-   "from": "frontend/tamin-poshtibani/supplier.js#Q",
-   "path": "/sp/line/{}/ready",
-   "routes": [
-    "POST /sp/line/{}/ready"
    ]
   },
   {
@@ -13348,13 +13425,6 @@
    ]
   },
   {
-   "from": "frontend/tamin-poshtibani/supplier.js#reviewPdf",
-   "path": "/sp/line/{}/ready",
-   "routes": [
-    "POST /sp/line/{}/ready"
-   ]
-  },
-  {
    "from": "frontend/tamin-poshtibani/supplier.js#reviseLine",
    "path": "/sp/line/{}/revise",
    "routes": [
@@ -13380,34 +13450,6 @@
    "path": "/sp/thread/{}/voice",
    "routes": [
     "POST /sp/thread/{}/voice"
-   ]
-  },
-  {
-   "from": "frontend/tamin-poshtibani/supplier.js#submitBot",
-   "path": "/sp/thread/{}/submit",
-   "routes": [
-    "POST /sp/thread/{}/submit"
-   ]
-  },
-  {
-   "from": "frontend/tamin-poshtibani/supplier.js#submitBot",
-   "path": "/sp/thread/{}/submit-pf",
-   "routes": [
-    "POST /sp/thread/{}/submit-pf"
-   ]
-  },
-  {
-   "from": "frontend/tamin-poshtibani/supplier.js#submitDialog",
-   "path": "/sp/thread/{}/submit",
-   "routes": [
-    "POST /sp/thread/{}/submit"
-   ]
-  },
-  {
-   "from": "frontend/tamin-poshtibani/supplier.js#submitDialog",
-   "path": "/sp/thread/{}/submit-pf",
-   "routes": [
-    "POST /sp/thread/{}/submit-pf"
    ]
   },
   {
@@ -14976,6 +15018,7 @@
     "engine.ai",
     "expert.ai",
     "expert.comm",
+    "expert.quotes",
     "login.supplier",
     "login.support",
     "sup.panel",

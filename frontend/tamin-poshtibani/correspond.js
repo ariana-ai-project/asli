@@ -139,7 +139,8 @@
     if (!inTg && !(ses && ses.code)) return renderLogin();
     try {
       await loadList();
-      if (S.th && !findThread(S.th)) S.th = null;
+      if (S.th && (!findThread(S.th) || (!qTh && S.aid && findThread(S.th).g.assignment_id !== S.aid))) S.th = null;
+      if (S.th) S.aid = findThread(S.th).g.assignment_id;
       if (S.aid && !S.reqs.some((g) => g.assignment_id === S.aid)) S.aid = null;
       if (!S.aid) { const g = S.reqs.find((x) => x.threads.length); if (g) S.aid = g.assignment_id; }
       if (S.th) { S.view = "chat"; await loadThread(); } else { S.view = S.aid ? "sup" : "req"; render(); }
@@ -170,11 +171,25 @@
     try { await loadThread(); } catch (e) { if (e.status === 423) await shut(e.message); }
   }
   /** باز کردنِ یک گفت‌وگو — از فهرستِ تأمین‌کنندگان یا از اعلانِ گوشهٔ صفحه؛ پیش‌نویسِ گفت‌وگوی قبلی می‌ماند */
+  function clearSelection(aid) {
+    Object.assign(S, { aid, th: null, d: null, lastMsg: 0, rev: -1, pane: null, goto: null,
+      unseen: 0, mainScroll: 0, chatPos: null, view: "sup", tab: "chat", sq: "",
+      trate: null, trateNote: "", trateEdit: false, tboxes: null });
+    ss.set("sp.th.e", ""); ss.set("sp.aid", String(aid || ""));
+    if (location.search && new URLSearchParams(location.search).has("th")) {
+      const url = new URL(location.href); url.searchParams.delete("th");
+      history.replaceState(history.state, "", url);
+    }
+  }
   function openThread(id) {
     S.pane = null;
     const was = $("#msgIn"); if (was && was.dataset.draft) S.drafts[was.dataset.draft] = was.value;
+    const owner = findThread(id)?.g.assignment_id;
+    if (owner !== S.aid) clearSelection(owner || null);
+    S.d = null;
     S.th = id; S.view = "chat"; S.tab = "chat"; S.mainScroll = 0; S.unseen = 0;
-    loadThread().catch((e) => (e.status === 423 ? shut(e.message) : say(e.message)));
+    render();
+    loadThread().catch(e => { if (S.th === id) shut(e.message, "باز کردن گفت‌وگو"); });
   }
   /** گفت‌وگوی بستهٔ کارشناس هوشمند (۴۲۳): از صفحه بیرون می‌رود و فهرست تازه می‌شود */
   async function shut(msg, title) {
@@ -216,8 +231,11 @@
   }
   async function loadThread() {
     const tid = S.th;
+    if (!tid) return;
     const d = await api(`/sp/thread/${tid}`);
-    if (tid !== S.th) return;
+    if (tid !== S.th || tid !== d.thread.id) return;
+    if (S.aid && S.aid !== d.thread.assignment_id) return;
+    S.aid = d.thread.assignment_id;
     S.d = d; S.rev = d.thread.rev; S.lastMsg = d.msgs.length ? d.msgs[d.msgs.length - 1].id : 0;
     /* «⏱ با مهلت»: شمارش با ساعتِ سرور، نه ساعتِ دستگاه */
     S.skew = d.watch && d.watch.now ? d.watch.now - Date.now() : 0;
@@ -363,6 +381,10 @@
     if (S.crReg === undefined && TP.supProfile) { S.crReg = null; TP.supProfile.enabled().then((v) => { S.crReg = v; if (v) render(); }); }
     return `<div class="sp-conv"><div class="sp-head sp-head2 ${phoneMode ? "" : "sp-sticky"}">${av}<div class="hd"><h3>${esc(th.supplier)}${S.crReg ? ` ${TP.supProfile.btn(th.supplier)}` : ""}${propChip("sp-badge prop sp-pjump")}</h3>
         <span class="sp-muted">📞 <span dir="ltr">${esc(th.phone || "—")}</span>${th.phone_label ? ` (${esc(th.phone_label)})` : ""} · درخواست <bdi dir="ltr">${esc(th.request_id)}</bdi> · <span data-visit>‌${visitLabel(th)}</span></span></div>${back}</div>
+      ${!th.ai?.locked && !th.ai?.watch && !th.ai?.ask && findThread(th.id)?.g.open_items ? `<div class="sp-row" style="margin-block:10px">
+        <button class="tp-btn sm" data-follow="add">＋ افزودن قلم به استعلام</button>
+        ${S.d.lines.some(l => l.state === "final") ? '<button class="tp-btn sm primary" data-follow="renew">استعلام مجدد</button>' : ""}
+      </div>` : ""}
       <div class="sp-kpis">${TP.ui.stat({ label: "اقلام", value: fa(S.d.lines.length), icon: "box", sub: `${fa(priced)} با قیمت` })}
         ${TP.ui.stat({ label: "منتظر تصمیم", value: fa(waitingCount()), icon: "flag", tone: waitingCount() ? "warn" : "ok" })}
         ${TP.ui.stat({ label: "جمع پیشنهادها", value: sum ? short(sum)[0] : "—", icon: "file", tone: "sum", sub: sum ? short(sum)[1] : "", attrs: sum ? `title="${money(sum)} ریال"` : "" })}</div>
@@ -698,7 +720,7 @@
     return n;
   }
   function itemsPane(pane) {
-    const d = S.d, byId = new Map(d.lines.map((l) => [l.id, l]));
+    const d = S.d, byId = new Map(d.lines.concat(d.archived || []).map((l) => [l.id, l]));
     const open = d.bundles.filter((b) => OPEN_ST.includes(b.state)).reverse();
     const done = d.bundles.filter((b) => !OPEN_ST.includes(b.state)).reverse();
     const none = (t) => `<div class="sp-none">${TP.ui.ICON.check}<span>${t}</span></div>`;
@@ -736,7 +758,7 @@
     /* جستجوی فهرست‌ها: فقط همان ستون دوباره رسم می‌شود تا فوکوسِ کادر نپرد */
     const rq = $("[data-rq]"); if (rq) rq.oninput = () => { S.rq = rq.value; const a = $("[data-reqs]"); if (a) { a.innerHTML = reqList(); bind(); } };
     const sq = $("[data-sq]"); if (sq) sq.oninput = () => { S.sq = sq.value; const b = $("[data-sups]"); if (b) { b.innerHTML = supList(); bind(); } };
-    $$("[data-aid]").forEach((b) => { b.onclick = () => { S.aid = +b.dataset.aid; S.view = "sup"; S.sq = ""; ss.set("sp.aid", String(S.aid)); render(); }; });
+    $$("[data-aid]").forEach((b) => { b.onclick = () => { if (S.aid !== +b.dataset.aid) clearSelection(+b.dataset.aid); S.view = "sup"; render(); }; });
     $$("[data-th]").forEach((b) => { b.onclick = () => openThread(+b.dataset.th); });
     $$("[data-hide-thread]").forEach(b=>b.onclick=()=>{
       const id = Number(b.dataset.hideThread), found = findThread(id);
@@ -761,6 +783,7 @@
     $$("[data-tab]").forEach((b) => { b.onclick = () => { S.tab = b.dataset.tab; S.mainScroll = 0; render(); }; });
     $$("[data-pane]").forEach((b) => { b.onclick = () => { S.pane = b.dataset.pane; S.mainScroll = 0; render(); }; });
     const tg = $("[data-tg]"); if (tg) tg.onclick = connectTg;
+    $$("[data-follow]").forEach(b => b.onclick = () => followDialog(b.dataset.follow === "renew").catch(e => say(e.message)));
     const snd = $("[data-send]"); if (snd) snd.onclick = () => sendDialog().catch((e) => say(e.message));
     $$("[data-file]").forEach((b) => { b.onclick = () => openUrl(`/sp/file/${b.dataset.file}/url`); });
     $$("[data-pf]").forEach((b) => { b.onclick = () => openUrl(`/sp/bundle/${b.dataset.pf}/pf-url`); });
@@ -828,9 +851,11 @@
         try {
           const r = await api(`/sp/thread/${th}/msg`, { body: { text } });
           S.outbox = S.outbox.filter((x) => x !== p);
+          if (th !== S.th) return;
           const last = S.lastMsg; addMsgs(r.msgs); if (S.lastMsg === last) paint();
         } catch (e) {
           S.outbox = S.outbox.filter((x) => x !== p); paint();
+          if (th !== S.th) { S.drafts[th] ||= text; return; }
           if (!inp.value) inp.value = text;
           if (e.status === 423 && !(e.data && e.data.ai_watch)) return shut(e.message); say(e.message); if (e.data && e.data.ai_watch) await loadThread().catch(() => {});
         }
@@ -1131,9 +1156,35 @@
   }
 
   /* --- «ارسال استعلام» از همین صفحه: فقط تأمین‌کنندهٔ واقعی با نام و شماره — «🧪 تأمین‌کنندهٔ فرضی» برداشته شد (مهر ۱۴۰۵) --- */
+  async function followDialog(renew) {
+    const { thread: th, lines } = S.d;
+    const items = (await api(`/sp/x/items?aid=${th.assignment_id}`)).items || [];
+    if (S.th !== th.id) return;
+    const choices = renew
+      ? lines.filter(l => l.state === "final" && items.some(i => i.id === l.item_id))
+      : items.filter(i => !lines.some(l => l.item_id === i.id));
+    if (!choices.length) return say(renew ? "پاسخ نهایی برای اقلام باز وجود ندارد." : "همهٔ اقلام باز این درخواست قبلاً برای این تأمین‌کننده فرستاده شده‌اند.");
+    const title = renew ? "استعلام مجدد" : "افزودن قلم به استعلام";
+    dlg(title, `<p><b>${esc(th.supplier)}</b> · <bdi dir="ltr">${esc(th.phone)}</bdi> · درخواست ${esc(th.request_id)}</p>
+      <p>${renew ? "تا تأیید نهایی پاسخ جدید، قیمت قبلی در استعلامات می‌ماند. سوابق قبلی در تصمیم‌های قبلی قابل مشاهده است." : "اقلام انتخابی به همین استعلام اضافه می‌شوند. پاسخ‌های قبلی تغییری نمی‌کنند."}</p>
+      <div class="sp-modal-list">${choices.map((x,i) => `<label><input type="checkbox" data-follow-id="${i}"> ${esc(x.title)}${x.model_no ? " · مدل " + fa(x.model_no) : ""} — ${qty(renew ? x.req_qty : x.qty)} ${esc((renew ? x.req_unit : x.unit) || "")}</label>`).join("")}</div>
+      <label>پیام در پنل تأمین‌کننده<textarea class="tp-input tp-textarea" maxlength="3000" data-intro>${renew ? "لطفاً قیمت و پیش‌فاکتور به‌روز اقلام مشخص‌شده را ارسال کنید." : "لطفاً قیمت و شرایط اقلام جدید را نیز اعلام کنید."}</textarea></label>
+      <div class="sp-err" data-err></div>`, [{ label: "ثبت و ارسال پیامک", cls: "primary", fn: async d => {
+        const picks = $$("[data-follow-id]:checked",d).map(c => choices[+c.dataset.followId]);
+        if (!picks.length) throw new Error("دست‌کم یک قلم را انتخاب کنید.");
+        if (S.th !== th.id) throw new Error("گفت‌وگو تغییر کرده است.");
+        const r = await api("/sp/x/send", { body: { assignment_id: th.assignment_id, follow_thread: th.id,
+          thread_rev: th.rev, item_ids: picks.map(x => renew ? x.item_id : x.id),
+          ...(renew ? { renew_ids: picks.map(x => x.id) } : {}), text: $("[data-intro]",d).value } });
+        smsDialog(r);
+        if (S.th === th.id) { S.pane = "items"; await refreshLists(); if (S.th === th.id) await loadThread(); }
+      } }, { label: "انصراف" }]);
+  }
+
   async function sendDialog() {
     const g = S.reqs.find((x) => x.assignment_id === S.aid);
     const items = (await api(`/sp/x/items?aid=${S.aid}`)).items || [];
+    if (!g || g.assignment_id !== S.aid) return;
     if (!items.length) return say("در این درخواست قلم بازی نمانده است.");
     const body = `<p class="sp-muted">درخواست ${esc(g.request_id)} — ${esc(g.party || "")}</p>
       <b>اقلام</b><div class="sp-modal-list">${items.map((i, n) => `<label><input type="checkbox" data-it="${i.id}" ${n === 0 ? "checked" : ""}> ${esc(i.title)} — ${qty(i.qty)} ${esc(i.unit || "")}${i.locked ? ` <span title="قبلاً برای تأمین‌کنندهٔ دیگری رفته؛ عنوان، لایه‌ها، مقدار و واحدش قفل است و عیناً همان می‌رود">🔒</span>` : ""}</label>`).join("")}</div>
@@ -1151,9 +1202,8 @@
       const name = $("[data-n]", dd).value.trim(), phone = $("[data-p]", dd).value.trim();
       if (!name) throw new Error("نام تأمین‌کننده را بنویسید.");
       if (!phone) throw new Error("شمارهٔ تأمین‌کننده را بنویسید (مثل 09121234567).");
-      const r = await api("/sp/x/send", { body: { assignment_id: S.aid, item_ids: ids, text: $("[data-t]", dd).value, supplier_name: name, phone, label: $("[data-l]", dd).value } });
-      S.th = r.thread_id; S.view = "chat"; S.tab = "chat";
-      await loadList(); await loadThread();
+      const r = await api("/sp/x/send", { body: { assignment_id: g.assignment_id, item_ids: ids, text: $("[data-t]", dd).value, supplier_name: name, phone, label: $("[data-l]", dd).value } });
+      await loadList(); if (g.assignment_id === S.aid) openThread(r.thread_id);
       smsDialog(r);
     } }, { label: "انصراف" }]);
     $("[data-n]", d).focus();
@@ -1187,7 +1237,8 @@
 
   /* ---------- تازه‌سازی ---------- */
   function addMsgs(list) {
-    const fresh = (list || []).filter((m) => m.id > S.lastMsg);
+    if (!S.d) return;
+    const fresh = (list || []).filter((m) => (!m.thread_id || m.thread_id === S.th) && m.id > S.lastMsg);
     if (!fresh.length) return;
     S.d.msgs.push(...fresh); S.lastMsg = fresh[fresh.length - 1].id;
     const c = $("#chat");
@@ -1210,6 +1261,7 @@
     if (document.hidden || S.busy || document.querySelector(".tp-modal-bg")) return;
     onPhoneMode(); /* پشتیبانِ رویدادِ change در جاهایی که نمی‌رسد (پنجرهٔ پس‌زمینه) */
     S.busy = true;
+    const polling = S.th;
     try {
       if (S.th && S.d) {
         const tid = S.th;
@@ -1231,7 +1283,7 @@
       if (++tick % 4 === 0) await refreshLists();
     } catch (e) {
       if (e.status === 401 && !inTg) { clearInterval(timer); TP.session.clear(); renderLogin("نشست شما تمام شده است؛ دوباره وارد شوید."); }
-      else if (e.status === 423 && S.th) await shut(e.message);
+      else if (e.status === 423 && S.th && S.th === polling) await shut(e.message);
     } finally { S.busy = false; }
   }
 

@@ -65,6 +65,9 @@ CREATE INDEX IF NOT EXISTS ix_spph_phone ON sp_phones(phone);
 CREATE TABLE IF NOT EXISTS sp_threads (id INTEGER PRIMARY KEY, assignment_id INTEGER NOT NULL, request_id TEXT, supplier_id INTEGER NOT NULL, phone_id INTEGER, created_by INTEGER, e_seen INTEGER NOT NULL DEFAULT 0, s_seen INTEGER NOT NULL DEFAULT 0, rev INTEGER NOT NULL DEFAULT 0, last_at INTEGER NOT NULL, created_at INTEGER NOT NULL, e_clear INTEGER, s_clear INTEGER, terms_json TEXT, UNIQUE(assignment_id, supplier_id));
 CREATE INDEX IF NOT EXISTS ix_spth_sup ON sp_threads(supplier_id);
 CREATE TABLE IF NOT EXISTS sp_draft_reads (supplier_id INTEGER NOT NULL, request_key TEXT NOT NULL, used_at INTEGER NOT NULL, PRIMARY KEY (supplier_id, request_key)) WITHOUT ROWID;
+CREATE TABLE IF NOT EXISTS sp_line_history (line_id INTEGER PRIMARY KEY, thread_id INTEGER NOT NULL, bundle_id INTEGER NOT NULL, row_json TEXT NOT NULL);
+CREATE INDEX IF NOT EXISTS ix_splh_thread ON sp_line_history(thread_id);
+CREATE INDEX IF NOT EXISTS ix_splh_bundle ON sp_line_history(bundle_id);
 CREATE TABLE IF NOT EXISTS sp_lines (id INTEGER PRIMARY KEY, thread_id INTEGER NOT NULL, item_id INTEGER NOT NULL, title TEXT NOT NULL, head TEXT, layers_json TEXT, extra_json TEXT, req_qty REAL, req_unit TEXT, qty REAL, unit TEXT, price REAL, note TEXT, state TEXT NOT NULL DEFAULT 'new', bundle_id INTEGER, quote_id INTEGER, no INTEGER, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL, locks_json TEXT, s_json TEXT, prices_json TEXT, model_id INTEGER NOT NULL DEFAULT 0, model_no INTEGER NOT NULL DEFAULT 0, terms_json TEXT, unavailable INTEGER NOT NULL DEFAULT 0, UNIQUE(thread_id, item_id, model_id));
 CREATE TABLE IF NOT EXISTS sp_bundles (id INTEGER PRIMARY KEY, thread_id INTEGER NOT NULL, line_ids TEXT NOT NULL, state TEXT NOT NULL DEFAULT 'pending', comment TEXT, pf_key TEXT, pf_name TEXT, pf_mime TEXT, pf_size INTEGER, pf_at INTEGER, ai_json TEXT, ai_at INTEGER, manual_ok INTEGER, accept_json TEXT, terms_json TEXT, created_at INTEGER NOT NULL, decided_at INTEGER);
 CREATE INDEX IF NOT EXISTS ix_spb_thread ON sp_bundles(thread_id);
@@ -632,7 +635,7 @@ export async function editContact(env, by, b) {
 /**
  * ارسال استعلام: گفت‌وگو (درخواست × تأمین‌کننده)، خطِ مشخصات برای هر قلمِ تازه، پیام کارشناس، رمز تازه
  * و متن پیامک. قلمی که قبلاً برای همین تأمین‌کننده رفته دوباره ساخته نمی‌شود؛ ولی پیامک (با رمز تازه)
- * باز هم می‌رود — «ارسال» دوباره یعنی یادآوری.
+ * باز هم می‌رود. فقط renew_ids پاسخ‌های نهایی انتخابی را با حفظ نسخهٔ قبلی از نو باز می‌کند.
  *
  * b: {assignment_id, item_ids, text} + {supplier_id|supplier_name, phone_id | phone+label}
  *    demo (درخواستِ صفحه یا باتِ قدیمی): «تأمین‌کنندهٔ فرضی» برداشته شده — ۴۱۰، هیچ چیز ساخته نمی‌شود.
@@ -643,8 +646,21 @@ export async function spSend(env, ex, b) {
   if (b.demo) throw new HttpError(DEMO_GONE, 410);
   if (b.manual_sms && T(b.text).length > 3000) throw new HttpError("متن پیام حداکثر ۳۰۰۰ نویسه باشد.",422);
   const aid = int(b.assignment_id);
-  const asg = aid ? await env.DB.prepare("SELECT a.id, a.request_id, a.expert_id, a.dispatched_at, r.party FROM assignments a JOIN requests r ON r.id=a.request_id WHERE a.id=?").bind(aid).first() : null;
+  const asg = aid ? await env.DB.prepare("SELECT a.id, a.request_id, a.expert_id, a.dispatched_at, a.closed_at, r.party FROM assignments a JOIN requests r ON r.id=a.request_id WHERE a.id=?").bind(aid).first() : null;
   if (!asg || asg.expert_id !== ex.id) throw new HttpError("این درخواست متعلق به شما نیست.", 403);
+  const follow = b.follow_thread != null;
+  const renewal = b.renew_ids != null;
+  if (renewal && (!follow || !Array.isArray(b.renew_ids) || !b.renew_ids.length || b.renew_ids.length > 40))
+    throw new HttpError("خطوط استعلام مجدد معتبر نیستند.", 422);
+  if (follow) {
+    const current = await threadFor(env, b.follow_thread, { expert: ex });
+    if (current.assignment_id !== aid || current.request_id !== asg.request_id || asg.closed_at || !current.phone_id ||
+        current.ai?.watch || current.ai?.ask || current.rev !== b.thread_rev)
+      throw new HttpError("این گفت‌وگو تغییر کرده یا قابل ویرایش نیست. صفحه را تازه کنید.", 409);
+    const call = await env.DB.prepare("SELECT state FROM final_calls WHERE assignment_id=? ORDER BY id DESC LIMIT 1").bind(aid).first();
+    if (call && call.state !== "cancelled") throw new HttpError("این درخواست به فراخوان نهایی رسیده است.", 409);
+    b = { ...b, supplier_id: current.supplier_id, phone_id: current.phone_id, label: "", silent: false, manual_sms: false, ai: false };
+  }
   const want = [...new Set((Array.isArray(b.item_ids) ? b.item_ids : []).map(int).filter(Boolean))];
   if (want.length > 40) throw new HttpError("در هر ارسال حداکثر ۴۰ قلم انتخاب کنید.",422);
   if (!want.length) throw new HttpError("دست‌کم یک قلم را انتخاب کنید.");
@@ -683,10 +699,17 @@ export async function spSend(env, ex, b) {
       .bind(aid, asg.request_id, sup.id, ph.id, ex.id, t, t).run();
     th = { id: r.meta.last_row_id };
   }
-  const targets = await modelTargets(env, its);
-  const oldRows = (await env.DB.prepare("SELECT item_id, model_id, model_no, no, title, head, layers_json, req_qty, req_unit FROM sp_lines WHERE thread_id=?").bind(th.id).all()).results || [];
-  const old = new Map(oldRows.map((x) => [modelKey(x.item_id, x.model_id), x.no]));
+  if (follow && th.id !== int(b.follow_thread)) throw new HttpError("گفت‌وگو تغییر کرده است.", 409);
+  const oldRows = (await env.DB.prepare("SELECT * FROM sp_lines WHERE thread_id=?").bind(th.id).all()).results || [];
   const oldById = new Map(oldRows.map((x) => [modelKey(x.item_id, x.model_id), x]));
+  const old = new Map([...oldById].map(([key, x]) => [key, x.no]));
+  const renew = renewal ? oldRows.filter(l => b.renew_ids.includes(l.id) && l.state === "final" && l.bundle_id && want.includes(l.item_id)) : [];
+  if (renewal && (renew.length !== b.renew_ids.length || want.some(id => !renew.some(l => l.item_id === id))))
+    throw new HttpError("فقط پاسخ‌های نهایی همین گفت‌وگو را می‌توانید دوباره استعلام کنید.", 409);
+  if (follow && !renewal && oldRows.some(l => want.includes(l.item_id)))
+    throw new HttpError("این قلم قبلاً ارسال شده است.", 409);
+  const targets = renewal ? renew.map(l => ({ item: its.find(i => i.id === l.item_id), model_id: l.model_id, model_no: l.model_no }))
+    : await modelTargets(env, its);
   const fresh = targets.filter((x) => !old.has(modelKey(x.item.id, x.model_id)));
   const baseFresh = fresh.filter((x) => !x.model_id);
   const locks = await itemLocks(env, baseFresh.map((x) => x.item.id));
@@ -705,6 +728,18 @@ export async function spSend(env, ex, b) {
   const stmts = fresh.map((x, n) => env.DB.prepare(
     "INSERT INTO sp_lines (thread_id,item_id,title,head,layers_json,locks_json,req_qty,req_unit,qty,unit,state,no,created_at,updated_at,model_id,model_no) VALUES (?,?,?,?,?,?,?,?,?,?,'new',?,?,?,?,?)",
   ).bind(th.id, x.item.id, pack[n].title, pack[n].head, JSON.stringify(pack[n].layers), JSON.stringify(pack[n].locks), pack[n].qty, pack[n].unit, pack[n].qty, pack[n].unit, nos.get(modelKey(x.item.id, x.model_id)), t, t, x.model_id, x.model_no));
+  // آرشیو و جایگزینی در همان تراکنش دعوت. شناسهٔ جدید جلوی ویرایش از تب قدیمی
+  // و انتقال پیوست قبلی را می‌گیرد. کد قلم و قفل‌های درخواست ثابت می‌مانند.
+  for (const l of renew) {
+    stmts.push(env.DB.prepare(`INSERT INTO sp_line_history(line_id,thread_id,bundle_id,row_json)
+      VALUES (?,?,(SELECT bundle_id FROM sp_lines WHERE id=? AND thread_id=? AND state='final' AND updated_at=?),?)`)
+      .bind(l.id, th.id, l.id, th.id, l.updated_at, JSON.stringify(l)));
+    stmts.push(env.DB.prepare(`UPDATE sp_lines SET id=(SELECT MAX(id)+1 FROM sp_lines), state='new', qty=req_qty, unit=req_unit,
+      extra_json=NULL, price=NULL, note=NULL, bundle_id=NULL, quote_id=NULL, s_json=NULL, prices_json=NULL,
+      terms_json=NULL, unavailable=0, updated_at=? WHERE id=? AND thread_id=?`).bind(t, l.id, th.id));
+  }
+  if (follow) stmts.push(env.DB.prepare("DELETE FROM sp_draft_reads WHERE supplier_id=? AND request_key=?")
+    .bind(sup.id, draftReadKey(th)));
   const { pass, stmts: passStmts } = await newPassword(env, ph.id);
   const silent = !!b.silent && oldRows.length > 0 && !fresh.length;
   stmts.push(...passStmts, silent ? env.DB.prepare("UPDATE sp_threads SET last_at=? WHERE id=?").bind(t, th.id)
@@ -722,14 +757,14 @@ export async function spSend(env, ex, b) {
   const freshHead = modelFresh.length
     ? `📦 این بسته ${faN(fresh.length)} خط و ${faN(modelFresh.length)} مدل از ${faN(new Set(modelFresh.map((x) => x.item.id)).size)} قلم دارد؛ برای هر مدل جداگانه «دارم/ندارم»، قیمت و شرایط بفرستید:`
     : `📦 استعلام ${faN(fresh.length)} قلم:`;
-  const invitationHead = b.manual_sms ? `📦 استعلام ${faN(its.length)} قلم:` : fresh.length ? freshHead : "🔁 یادآوری استعلام:";
+  const invitationHead = renewal ? "استعلام مجدد قیمت و پیش‌فاکتور:" : b.manual_sms ? `📦 استعلام ${faN(its.length)} قلم:` : fresh.length ? freshHead : "🔁 یادآوری استعلام:";
   const evBody = `${invitationHead}\n${evLines.map((l) => itemBlock(l, false)).join("\n")}`;
   const msgs = [];
   const mark = b.ai ? { ai: true } : null;
   if (!silent) {
     /* متنِ دعوتِ کارشناس هوشمند قالبِ ثابت است — امتیاز نمی‌خواهد (ai-rates.js: meta.tpl) */
     if (text) msgs.push(["e", "text", text, mark ? { ...mark, tpl: "invite" } : null]);
-    msgs.push(["e", "event", evBody, { ev: fresh.length ? "rfq" : "remind", items: evLines.map((l) => itemSnap(l, false)), ...(mark || {}) }]);
+    msgs.push(["e", "event", evBody, { ev: renewal || fresh.length ? "rfq" : "remind", items: evLines.map((l) => itemSnap(l, false)), ...(mark || {}) }]);
   }
   const msgAt = stmts.length;
   for (const [who, kind, body, meta] of msgs) stmts.push(msgStmt(env, th.id, who, kind, body, meta, t));
@@ -742,7 +777,7 @@ export async function spSend(env, ex, b) {
   const out = msgs.map(([who, kind, body, meta], n) => msgObj(res[msgAt + n].meta.last_row_id, th.id, who, kind, body, meta, t));
   await markModelsSent(env, fresh.map((x) => x.model_id).filter(Boolean), t);
   return {
-    ok: true, thread_id: th.id, request_id: asg.request_id, added: fresh.length, skipped: targets.length - fresh.length,
+    ok: true, thread_id: th.id, request_id: asg.request_id, added: fresh.length, renewed: renew.length, skipped: targets.length - fresh.length - renew.length,
     lines: targets.map((x) => ({ item_id: x.item.id, model_id: x.model_id, model_no: x.model_no })),
     supplier: { id: sup.id, name: sup.name }, phone: { id: ph.id, phone: ph.phone, label: ph.label, k: ph.k },
     /* pattern رمز را دارد: فقط برای فرستادن (sp-sms.js)، هرگز در پاسخِ پنل */
@@ -880,25 +915,31 @@ export async function draftReadUsed(env, th) {
 
 /** همهٔ یک گفت‌وگو: خط‌ها، بسته‌ها، پیوست‌ها و ۲۰۰ پیام آخر (بعد از «پاک کردن» همین طرف) — و خوانده‌شدن */
 export async function threadFull(env, th, side) {
-  const [lines, bundles, msgs, files] = await Promise.all([
+  const [lines, bundles, msgs, files, history, specs] = await Promise.all([
     env.DB.prepare("SELECT * FROM sp_lines WHERE thread_id=? ORDER BY id").bind(th.id).all(),
     env.DB.prepare("SELECT * FROM sp_bundles WHERE thread_id=? ORDER BY id").bind(th.id).all(),
     env.DB.prepare(`SELECT * FROM (SELECT * FROM sp_msgs WHERE thread_id=? AND id>?${side === "s" ? " AND kind!='note'" : ""} ORDER BY id DESC LIMIT 200) ORDER BY id`).bind(th.id, clearedUpTo(th, side)).all(),
     env.DB.prepare("SELECT id, line_id, label, note, filename, mime, size, at FROM sp_files WHERE thread_id=? ORDER BY id").bind(th.id).all(),
+    env.DB.prepare("SELECT row_json FROM sp_line_history WHERE thread_id=?").bind(th.id).all(),
+    env.DB.prepare("SELECT id, spec, note FROM items WHERE assignment_id=? AND request_id=?").bind(th.assignment_id, th.request_id).all(),
   ]);
   await markSeen(env, th.id, side);
   const pfRead = await pfReadOn(env);
   /* فاز ۴ب گام ۳: شرایطِ 🔒/🔓ِ هر قلم و قیدِ مشترکِ اقلامِ قابلِ ویرایش (فرمِ شرایط فقط همین‌ها را می‌پذیرد)؛ revise: پیشنهادِ
      تأییدنهایی‌شده در کارِ زندهٔ کارشناس هوشمند اصلاح‌پذیر است */
   const ls = lines.results || [];
+  const archived = (history.results || []).map(r => JSON.parse(r.row_json));
+  const allLines = [...ls, ...archived];
+  const requested = new Map((specs.results || []).map(i => [i.id, i]));
   const lim = await limitsOfLines(env, ls);
   return {
     thread: threadOut(th, side),
     ...(side === "s" ? { draft_read_used: await draftReadUsed(env, th) } : {}),
-    lines: ls.map((l) => ({ ...lineOut(l), terms_lock: lockOfLines([l], lim), limits: lim.get(l.item_id) || null, limits_txt: limitsTxt(lim.get(l.item_id)) || null })),
+    archived: archived.map(lineOut),
+    lines: ls.map((l) => ({ ...lineOut(l), spec: requested.get(l.item_id)?.spec || null, request_note: requested.get(l.item_id)?.note || null, terms_lock: lockOfLines([l], lim), limits: lim.get(l.item_id) || null, limits_txt: limitsTxt(lim.get(l.item_id)) || null })),
     terms_lock: lockOfLines(ls.filter((l) => LINE_EDITABLE.includes(l.state)), lim),
     revise: side === "s" && ls.some((l) => l.state === "final") ? await revisable(env, th.id) : false,
-    bundles: (bundles.results || []).map((b) => bundleOut(b, side, { pfRead, lines: lines.results || [] })),
+    bundles: (bundles.results || []).map((b) => bundleOut(b, side, { pfRead, lines: allLines })),
     msgs: (msgs.results || []).map((m) => msgFor(msgOut(m), side)),
     files: files.results || [],
     labels: FILE_LABELS,
@@ -1419,13 +1460,19 @@ export async function submitLines(env, sup, thId, lineIds, pf) {
     const tv = violations(withPay(lineTermsOf(l, terms), payModes(lim0.get(l.item_id)), l), lockOfLines([l], lim0).lock);
     if (tv.length) throw violationError(tv, `شرایطِ «${lineTitle(l)}»`);
   }
-  const lineTerms = Object.fromEntries(lines.map((l) => [l.id, lineTermsOf(l, terms)]));
+  const lineTerms = Object.fromEntries(lines.map(l => [l.id, withPay(lineTermsOf(l, terms), payModes(lim0.get(l.item_id)), l)]));
   const t = now();
   const state = pf && pfRead ? "proforma" : "pending";
-  const r = await env.DB.prepare(`INSERT INTO sp_bundles (thread_id,line_ids,state,terms_json,line_terms_json,pf_key,pf_name,pf_mime,pf_size,pf_at,created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?)`)
-    .bind(th.id, JSON.stringify(lines.map((l) => l.id)), state, JSON.stringify(terms), JSON.stringify(lineTerms), pf ? pf.skey : null, pf ? T(pf.filename).slice(0, 120) || "proforma" : null,
-      pf ? pf.mime || null : null, pf ? pf.size || null : null, pf ? t : null, t).run();
-  const bid = r.meta.last_row_id;
+  // دو تب ممکن است هم‌زمان همان ردیف‌های آماده را بخوانند. شرط زیر داخل تراکنش
+  // نسخهٔ ردیف‌ها را می‌سنجد. line_ids هرگز NULL نیست، پس تعارض کل دسته را برمی‌گرداند.
+  const versions = JSON.stringify(lines.map(l => [l.id, l.updated_at]));
+  const create = env.DB.prepare(`INSERT INTO sp_bundles
+    (thread_id,line_ids,state,terms_json,line_terms_json,pf_key,pf_name,pf_mime,pf_size,pf_at,created_at)
+    VALUES (?, (SELECT ? WHERE (SELECT COUNT(*) FROM json_each(?) v JOIN sp_lines l
+      ON l.id=json_extract(v.value,'$[0]') AND l.updated_at=json_extract(v.value,'$[1]')
+      WHERE l.thread_id=? AND l.state='ready')=?), ?,?,?,?,?,?,?,?,?)`)
+    .bind(th.id, JSON.stringify(lines.map(l => l.id)), versions, th.id, lines.length, state, JSON.stringify(terms), JSON.stringify(lineTerms),
+      pf ? pf.skey : null, pf ? T(pf.filename).slice(0, 120) || "proforma" : null, pf ? pf.mime || null : null, pf ? pf.size || null : null, pf ? t : null, t);
   const sum = active.reduce((s, l) => s + Number(l.qty) * Number(l.price), 0);
   const pfName = pf ? T(pf.filename) || "پیش‌فاکتور" : null;
   const body = (!active.length ? "اعلام عدم تأمین:\n" : pfRead
@@ -1434,14 +1481,28 @@ export async function submitLines(env, sup, thId, lineIds, pf) {
     + lines.map((l) => itemBlock(l, true)).join("\n")
     + (active.length ? `\nجمع: ${moneyTxt(sum)} ریال\nشرایط: ${termsLine(terms)}` : "");
   /* gen: پیش‌فاکتورِ این بسته را سامانه می‌سازد (/sp/bundle/:id/proforma) — صفحه‌ها دکمهٔ «👁 پیش‌فاکتور» را از همین می‌گذارند */
-  const meta = { ev: "submit", bundle: bid, pf: pfName, items: lines.map((l) => itemSnap(l, true)), terms, line_terms: lineTerms, sum, ...(!active.length ? { declined: true } : pfRead ? {} : { gen: true }) };
-  const res = await env.DB.batch([
-    env.DB.prepare(`UPDATE sp_lines SET state=?, bundle_id=?, updated_at=? WHERE id IN (${lines.map(() => "?").join(",")})`).bind(pf && pfRead ? "proforma" : "submitted", bid, t, ...lines.map((l) => l.id)),
-    msgStmt(env, th.id, "s", "event", body, meta, t),
-    touchStmt(env, th.id, t),
-  ]);
+  const meta = { ev: "submit", pf: pfName, items: lines.map((l) => itemSnap(l, true)), terms, line_terms: lineTerms, sum, ...(!active.length ? { declined: true } : pfRead ? {} : { gen: true }) };
+  let res;
+  try {
+    // هیچ نویسندهٔ دیگری بین INSERT و دو ارجاع به آخرین بسته وارد تراکنش نمی‌شود.
+    res = await env.DB.batch([
+      create,
+      env.DB.prepare(`UPDATE sp_lines SET state=?, bundle_id=(SELECT MAX(id) FROM sp_bundles), updated_at=?
+        WHERE id IN (SELECT json_extract(value,'$[0]') FROM json_each(?))`).bind(pf && pfRead ? "proforma" : "submitted", t, versions),
+      env.DB.prepare(`INSERT INTO sp_msgs (thread_id,who,kind,body,meta_json,at)
+        VALUES (?,'s','event',?,json_set(?,'$.bundle',(SELECT MAX(id) FROM sp_bundles)),?)`)
+        .bind(th.id, body, JSON.stringify(meta), t),
+      touchStmt(env, th.id, t),
+    ]);
+  } catch (e) {
+    if (/NOT NULL constraint failed: sp_bundles\.line_ids/i.test(e.message))
+      throw new HttpError("این پاسخ قبلاً ارسال شده یا تغییر کرده است. صفحه را تازه کنید.", 409);
+    throw e;
+  }
+  const bid = res[0].meta.last_row_id;
+  meta.bundle = bid;
   await markModelsSubmitted(env, lines.map((l) => l.model_id).filter(Boolean), t);
-  return { ok: true, bundle_id: bid, state, msgs: [msgObj(res[1].meta.last_row_id, th.id, "s", "event", body, meta, t)], thread: th };
+  return { ok: true, bundle_id: bid, state, msgs: [msgObj(res[2].meta.last_row_id, th.id, "s", "event", body, meta, t)], thread: th };
 }
 
 /**
@@ -1529,7 +1590,13 @@ async function bundleFor(env, who, bundleId) {
   const th = await threadFor(env, b.thread_id, who);
   return { b, th };
 }
-const bundleLines = async (env, bid) => (await env.DB.prepare("SELECT * FROM sp_lines WHERE bundle_id=? ORDER BY id").bind(bid).all()).results || [];
+export async function bundleLines(env, bid) {
+  const [active, history] = await Promise.all([
+    env.DB.prepare("SELECT * FROM sp_lines WHERE bundle_id=?").bind(bid).all(),
+    env.DB.prepare("SELECT row_json FROM sp_line_history WHERE bundle_id=?").bind(bid).all(),
+  ]);
+  return [...(active.results || []), ...(history.results || []).map(r => JSON.parse(r.row_json))].sort((a,b) => a.id - b.id);
+}
 
 /**
  * بارگذاریِ پیش‌فاکتورِ خودِ تأمین‌کننده روی یک بسته. خوانش هوشمند روشن: فقط وقتی خواسته شده (approved) یا عوض کردنش.
@@ -1626,6 +1693,11 @@ export async function previewTarget(env, sup, thId, lineIds) {
   if (!lines.length || lines.some((l) => l.state === "new")) throw new HttpError("قلم بی‌پاسخ پیش‌فاکتور ندارد. ابتدا تیک قیمت را بزنید.", 422);
   if (!lines.some((l) => !l.unavailable)) throw new HttpError("اعلام عدم تأمین پیش‌فاکتور ندارد.", 422);
   const terms = await companyTerms(env, lines, termsOf(th));
+  const limits = await limitsOfLines(env, lines);
+  for (const l of lines) {
+    const mode = payModes(limits.get(l.item_id));
+    if (mode && !l.unavailable) l.terms_json = JSON.stringify(withPay(lineTermsOf(l, terms), mode, l));
+  }
   return { th, lines, terms, missing: proformaMissing(lines, terms) };
 }
 /** «📋 شرایط خرید»: محل تحویل، محل معامله و روش حمل از شرطِ شرکتِ نخستین قلمی که دارد، جایی که تأمین‌کننده خالی گذاشته */
@@ -1655,6 +1727,19 @@ async function genProforma(env, th, b, lines) {
     FROM sp_lines l LEFT JOIN sp_bundles b ON b.id=l.bundle_id
     WHERE l.thread_id=? AND l.state='final' ORDER BY l.id`).bind(th.id).all()).results || [])
     .filter((l) => !lines.some((x) => x.id === l.id));
+  // مبلغ معتبر دور قبل سایر اقلام تا تأیید جایگزین در پیش‌فاکتور تجمیعی باقی می‌ماند.
+  const prior = await env.DB.prepare(`SELECT h.row_json, b.terms_json, b.line_terms_json
+    FROM sp_line_history h JOIN sp_bundles b ON b.id=h.bundle_id
+    JOIN quotes q ON q.id=json_extract(h.row_json,'$.quote_id') AND q.origin_ref=b.id
+    WHERE h.thread_id=? AND q.assignment_id=? AND q.origin='supplier' AND q.final=1 AND q.unavailable=0`)
+    .bind(th.id, th.assignment_id).all();
+  const current = new Set([...done, ...lines].map(l => modelKey(l.item_id,l.model_id)));
+  for (const row of prior.results || []) {
+    const l = JSON.parse(row.row_json);
+    if (current.has(modelKey(l.item_id,l.model_id))) continue;
+    const terms = parse(row.line_terms_json, {})[l.id];
+    done.push({ ...l, previous_line_terms: terms && JSON.stringify(terms), previous_terms: row.terms_json });
+  }
   for (const l of done) l.terms_json = l.previous_line_terms || l.terms_json || l.previous_terms || "{}";
   const all = [...done, ...lines].sort((x, y) => (x.no || 0) - (y.no || 0) || x.id - y.id);
   const snapshots = parse(b.line_terms_json, {});
@@ -1841,7 +1926,8 @@ async function quoteStmts(env, th, b, lines, res, t, gen = null, ownPf = true) {
     stmts.push(env.DB.prepare(`INSERT INTO proformas (assignment_id,supplier_name,filename,storage_key,mime,size_bytes,source,uploaded_at,item_ids)
       VALUES (?,?,?,?,?,?,'supplier',?,?)
       ON CONFLICT(assignment_id,supplier_name) DO UPDATE SET filename=excluded.filename, storage_key=excluded.storage_key, mime=excluded.mime,
-        size_bytes=excluded.size_bytes, source='supplier', uploaded_at=excluded.uploaded_at, item_ids=excluded.item_ids`)
+        size_bytes=excluded.size_bytes, source='supplier', uploaded_at=excluded.uploaded_at, item_ids=excluded.item_ids,
+        extracted_json=NULL, extract_state=NULL, extract_at=NULL`)
       .bind(th.assignment_id, th.supplier_name, b.pf_name, b.pf_key, b.pf_mime, b.pf_size, t, JSON.stringify(lines.map((l) => l.item_id))));
   }
   return stmts;

@@ -48,7 +48,7 @@ export const FEATURES = [
   { id: "expert.smart", files: [`${W}discovered.js`, `${W}discovery.js`], endpoints: ["/search/smart"] },
   { id: "expert.picks", files: [`${W}ai-picks.js`], endpoints: ["/items/{}/picks", "GET /items/{}/invite-preview"] },
   { id: "expert.ai", files: [`${W}first-msg.js`], endpoints: ["POST /items/{}/ai-start", "/items/{}/first-msg", "POST /assignments/{}/handoff", "/me/supervise"] },
-  { id: "expert.quotes", files: [`${W}proforma.js`, `${W}extract.js`, `${W}quote-src.js`, `${W}quote-rules.js`], endpoints: ["/quotes*", "/proformas*", "/phones/channels"] },
+  { id: "expert.quotes", files: [`${W}proforma.js`, `${W}extract.js`, `${W}quote-src.js`, `${W}quote-rules.js`], endpoints: ["GET /sp/x/quote/{}", "/quotes*", "/proformas*", "/phones/channels"] },
   { id: "expert.comm", files: [`${W}bundle.js`, `${W}sheets.js`], endpoints: ["POST /assignments/{}/commission", "POST /items/{}/commission", "GET /assignments/{}/sheet/*", "GET /assignments/{}/bundle"] },
   { id: "expert.finalcall", files: [`${W}final-call.js`], endpoints: ["/assignments/{}/final-call*"] },
   { id: "expert.letter", files: [`${W}letter.js`], endpoints: ["/assignments/{}/letter*", "GET /support/assignments/{}/letter/file"] },
@@ -237,7 +237,7 @@ export const PANELS = [
   ] },
   { id: "p.supplier", page: `${F}supplier.html`, title: "پنل تأمین‌کنندگان", who: "تأمین‌کننده (لینک پیامک یا بات)", sections: [
     { title: "ورود با رمز پیامکی", f: "login.supplier" },
-    { title: "پاسخ به استعلام: قیمت و شرایط هر قلم، گفت‌وگو", f: "sup.panel" },
+    { title: "پاسخ به استعلام، فرم دستی، بارگذاری پیش‌فاکتور و پیام به کارشناس", f: "sup.panel" },
   ] },
   { id: "p.tender", page: `${F}tender.html`, title: "مناقصهٔ خرید", who: "تأمین‌کنندهٔ دعوت‌شده", sections: [
     { title: "ورود به مناقصه", f: "login.tender" },

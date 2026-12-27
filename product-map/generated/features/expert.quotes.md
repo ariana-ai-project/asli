@@ -13,12 +13,13 @@
 - `worker/quote-rules.js` — ENUMS، INVOICE_AI، INVOICE_DEFAULT، LABELS، OPTIONAL، PER_LINE، PER_SUPPLIER، REQUIRED، VAT_RATE، canSave، emptyOptional، missingRequired، netOf، normalizeDtime، toNumber، validDtime، validateQuote
 - `worker/quote-src.js` — EXTERNAL، PLACEHOLDER_SRC، QUOTE_EDITS_DDL، SRC_FA، SRC_FIELDS، legacyOf، manualStamp، mergeSrc، overrides، srcMap، srcView، stamp
 
-## مسیرهای سرور (10)
+## مسیرهای سرور (11)
 | مسیر | پاسخ‌گو | ماژول‌هایی که صدا می‌زند | در تست |
 |---|---|---|---|
 | `DELETE /quotes/{}` | w/api.js › route | — | ✓ |
 | `GET /phones/channels` | w/api.js › route | w/records.js#phoneChannels | ✓ |
 | `GET /proformas/{}/file` | w/api.js › route | w/storage.js#storage | — |
+| `GET /sp/x/quote/{}` | w/sp-api.js › spRoute | w/sp-core.js#threadFor | ✓ |
 | `POST /proformas` | w/api.js › route | — | — |
 | `POST /proformas/{}/apply` | w/api.js › route | w/proforma.js#applyExtraction، w/proforma.js#proformaOf | ✓ |
 | `POST /proformas/{}/extract` | w/api.js › route | w/proforma.js#proformaOf، w/proforma.js#runExtraction، w/storage.js#storage | — |
@@ -34,7 +35,7 @@
 - expert.js › saveField → `PUT /quotes/{}` (صفحه: expert.html)
 - expert.js › showExtract → `POST /proformas/{}/extract`، `POST /proformas/{}/apply` (صفحه: expert.html)
 - expert.js › toggleChannel → `PUT /phones/channels` (صفحه: expert.html)
-- expert.js › wire → `POST /quotes`، `PUT /quotes/{}`، `DELETE /quotes/{}` (صفحه: expert.html)
+- expert.js › wire → `POST /quotes`، `PUT /quotes/{}`، `DELETE /quotes/{}`، `GET /sp/x/quote/{}` (صفحه: expert.html)
 
 جای راهنما در کد: expert.js › ro، expert.js › vGuard
 
@@ -42,10 +43,10 @@
 
 ## جدول‌ها
 نوشتن: events، phone_channel_log، phone_channels، proformas، quote_edits، quotes
-خواندن: assignments، experts، items، requests
+خواندن: assignments، experts، items، requests، sp_lines، sp_threads
 هم‌نویس‌های همین جدول‌ها: bot.team، engine.records، expert.finalcall، infra.core، manager.desk، sup.panel
 
-## تست‌ها (12)
+## تست‌ها (13)
 - ai-phase2.test.mjs
 - ai-phase3.test.mjs
 - apply.test.mjs
@@ -54,13 +55,14 @@
 - extract.test.mjs
 - final-call.test.mjs
 - item-models.test.mjs
+- phase4.test.mjs
 - quote-rules.test.mjs
 - review-fixes.test.mjs
 - supplier.test.mjs
 - support.test.mjs
 
 ```
-node --test backend/tamin-poshtibani/tests/ai-phase2.test.mjs backend/tamin-poshtibani/tests/ai-phase3.test.mjs backend/tamin-poshtibani/tests/apply.test.mjs backend/tamin-poshtibani/tests/discovered.test.mjs backend/tamin-poshtibani/tests/execution-ready.test.mjs backend/tamin-poshtibani/tests/extract.test.mjs backend/tamin-poshtibani/tests/final-call.test.mjs backend/tamin-poshtibani/tests/item-models.test.mjs backend/tamin-poshtibani/tests/quote-rules.test.mjs backend/tamin-poshtibani/tests/review-fixes.test.mjs backend/tamin-poshtibani/tests/supplier.test.mjs backend/tamin-poshtibani/tests/support.test.mjs
+node --test backend/tamin-poshtibani/tests/ai-phase2.test.mjs backend/tamin-poshtibani/tests/ai-phase3.test.mjs backend/tamin-poshtibani/tests/apply.test.mjs backend/tamin-poshtibani/tests/discovered.test.mjs backend/tamin-poshtibani/tests/execution-ready.test.mjs backend/tamin-poshtibani/tests/extract.test.mjs backend/tamin-poshtibani/tests/final-call.test.mjs backend/tamin-poshtibani/tests/item-models.test.mjs backend/tamin-poshtibani/tests/phase4.test.mjs backend/tamin-poshtibani/tests/quote-rules.test.mjs backend/tamin-poshtibani/tests/review-fixes.test.mjs backend/tamin-poshtibani/tests/supplier.test.mjs backend/tamin-poshtibani/tests/support.test.mjs
 ```
 
 ## مرتبط

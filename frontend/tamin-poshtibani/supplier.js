@@ -78,7 +78,7 @@
      گامِ نیمه‌کارهٔ بات (مقدار، قیمت، شرط، برچسب پیوست) که متنِ بعدیِ کادرِ پیام جوابِ آن است. pending: صوتی‌های در راه. */
   /* pfRead: «خوانش هوشمند پیش‌فاکتور» (پنل پشتیبانی). خاموش (پیش‌فرضِ فاز ۴ طرح «خرید هوشمند، کارشناس ناظر»): پیش‌فاکتور را
      سامانه از همین فیلدها می‌سازد — «👁 پیش‌نمایش پیش‌فاکتور» و بعد «ارسال»؛ پیش‌فاکتورِ خودِ تأمین‌کننده اختیاری و فقط پیوست است. */
-  const S = { session: store.get("sp.session"), me: null, threads: [], th: null, d: null, tab: "spec", dirty: new Set(), extra: {}, lastMsg: 0, rev: -1,
+  const S = { session: store.get("sp.session"), me: null, threads: [], th: null, d: null, tab: "home", chatting: false, preparing: false, submitting: false, dirty: new Set(), extra: {}, lastMsg: 0, rev: -1,
     company: "تونل سد آریانا", labels: [], botLogin: null, busy: false, enums: {}, termFa: {}, termsDraft: null, termsDirty: false, pfFile: null,
     bot: [], seq: 0, flow: null, pending: [], outbox: [], drafts: {}, pfRead: false,
     /* wz: کارت‌های نوبتیِ «📝 پر کردن اطلاعات» ({line, steps, i, cardId}) · kbFull: کارتِ قلمی که «ویرایش یک مورد» را باز کرده ·
@@ -106,7 +106,7 @@
     } catch (_) { return { y: 1405, m: 1, d: 1 }; }
   }
 
-  /* دسکتاپ: گوشی + فرم؛ زیرش فقط گفت‌وگو */
+  /* گفت‌وگو فقط با انتخاب «پیام به کارشناس» باز می‌شود. */
   const PHONE = window.matchMedia("(min-width: 961px)");
   let phoneMode = PHONE.matches;
   /* گوشیِ واقعی: صفحهٔ ثابت و هم‌قدِ بخشِ دیدنی (ph-chat.js: PH.lockView) */
@@ -275,7 +275,7 @@
       if (Array.isArray(d.term_required) && d.term_required.length) TERM_REQUIRED = d.term_required;
       S.pfRead = d.pf_read === true;
       if (!S.threads.length) { app.className = ""; lockPhone(false); app.innerHTML = `${top()}<div class="sp-center"><div class="sp-box"><h2>فعلاً استعلامی نیست</h2><p class="lead">وقتی کارشناس خرید استعلامی بفرستد، همین‌جا دیده می‌شود.</p></div></div>`; return; }
-      const want = parseInt(linkThread || store.sget("sp.th"), 10);
+      const want = parseInt(linkThread || (hp.has("k") ? "" : store.sget("sp.th")), 10);
       await openThread(S.threads.some((t) => t.id === want) ? want : S.threads[0].id, true);
       startPoll();
     } catch (e) {
@@ -286,17 +286,16 @@
   }
 
   async function openThread(id, first, noCard) {
-    if (!first && (S.dirty.size || S.termsDirty) && S.th !== id && !confirm("تغییرات ذخیره‌نشده دارید. بی ذخیره بروید؟")) return false;
+    if (!first && (S.dirty.size || S.termsDirty || S.pfFile) && S.th !== id && !confirm("تغییرات ذخیره‌نشده دارید. بی ذخیره بروید؟")) return false;
     const was = $("#msgIn"); if (was && was.dataset.draft) S.drafts[was.dataset.draft] = was.value;
+    S.tab = "home"; S.chatting = false; S.newChat = false; S.formOpen = {}; S.d = null;
+    app.innerHTML = '<div class="sp-center" role="status">در حال دریافت استعلام…</div>';
     S.th = id; store.sset("sp.th", String(id));
     S.excluded = new Set(); S.dirty.clear(); S.extra = {}; S.lineTerms = {}; S.termsDraft = null; S.termsDirty = false; S.pfFile = null; S.bot = []; S.flow = null; S.wz = null; S.pending = []; S.outbox = [];
     await loadThread();
-    /* «📨 فراخوانِ پیش‌فاکتورِ رسمی» باز است: کارتِ بارگذاری همان اول در گفت‌وگوی گوشی (در دسکتاپ نوارِ بالای استعلام هم هست)؛
-       «st» خودش کارتِ اقلام را می‌آورد */
-    if (!noCard && S.d && S.d.final_call && S.d.final_call.can_upload) itemsCard();
-    /* «📝 فرم قیمت و شرایط»ِ بات تلگرام (…?form=1&line=…): مینی‌اپ همان اول فرم را باز می‌کند (یک بار) */
+    if (S.th !== id) return false;
     const qp = new URLSearchParams(location.search);
-    if (qp.get("form") === "1" && !S.formAuto && !phoneMode && S.d && S.d.lines.some((l) => FILLING.includes(l.state))) { S.formAuto = true; openFormSheet(+qp.get("line") || null); }
+    if (qp.get("form") === "1" && !S.formAuto && S.d && S.d.lines.some((l) => FILLING.includes(l.state))) { S.formAuto = true; openFormSheet(+qp.get("line") || null); }
     return true;
   }
   /** خواندنِ دوبارهٔ استعلام؛ quiet: فقط داده (کارِ بات خودش کارت می‌گذارد و یک بار رسم می‌کند) */
@@ -304,11 +303,13 @@
     const tid = S.th;
     const d = await api(`/sp/thread/${tid}`);
     if (tid !== S.th) return;
+    if (!S.d) S.newChat = d.msgs.some(m => m.who === "e" && m.kind !== "event" && m.id > (d.msgs.findLast(x => x.who === "s")?.id || 0));
     S.d = d; S.rev = d.thread.rev; S.lastMsg = d.msgs.length ? d.msgs[d.msgs.length - 1].id : 0;
     if (typeof d.pf_read === "boolean") S.pfRead = d.pf_read;
     for (const l of d.lines) if (!S.dirty.has(l.id)) { S.extra[l.id] = l.extra.slice(); S.lineTerms[l.id] = l.terms ? { ...l.terms } : null; }
     if (!S.termsDirty) S.termsDraft = { ...(d.thread.terms || {}) };
     const t = S.threads.find((x) => x.id === S.th); if (t) t.unread = 0;
+    for (const id of S.excluded) if (!d.lines.some(l => l.id === id && l.state === "ready")) S.excluded.delete(id);
     if (!quiet) renderAll();
   }
   const lineOf = (id) => S.d.lines.find((x) => x.id === +id);
@@ -324,21 +325,27 @@
     const keepSide = keepSideState();
     const chatPos = chatScroll();
     app.className = "sp-app sup-app";
-    lockPhone(!phoneMode);
-    app.innerHTML = phoneMode
-      ? `${top()}<div class="sp-full"><div class="sup-cols"><section class="sup-side" id="side">${sideHtml()}</section>
-          <section class="ph-stage">${PH.frame(screenHtml(true))}</section></div></div>`
-      : `<div class="sp-full sup-mobile">${pdfBar(true)}${screenHtml(false)}</div>`;
-    /* موبایل: «📝 فرم قیمت و شرایط»ِ باز با همان داده‌های تازه دوباره رسم می‌شود (نیمه‌نوشته‌ها را keepSide برمی‌گرداند) */
-    const sheetSide = !phoneMode && $("#spSheet #side"); if (sheetSide) sheetSide.innerHTML = sideHtml();
-    bindSide(); bindChat(); bindPdf(app);
-    /* راهنما: در دسکتاپ گوشی سمت چپ است، پس دکمهٔ «؟» سمت راست؛ در موبایل دکمهٔ «؟» داخلِ نوارِ گفت‌وگوست */
-    UI.help.set("sup.panel", phoneMode ? { side: "right" } : { fab: false });
+    lockPhone(S.chatting && !phoneMode);
+    app.innerHTML = `${top()}<main class="rfq-work" ${S.chatting ? "hidden inert" : ""}>
+      <section class="sup-side" id="side">${sideHtml()}</section>
+      ${S.tab === "home" ? "" : sendBox(S.tab)}</main>
+      ${S.chatting ? `<section class="rfq-chat"><button class="tp-btn" data-chat-close>→ بازگشت به استعلام ${esc(S.d.thread.request_id)}</button>${screenHtml(false)}</section>` : ""}`;
+    bindSide(); bindChat();
+    const back = $("[data-chat-close]");
+    if (back) back.onclick = () => closeChat();
+    UI.help.set("sup.panel", { fab:false });
     keepSide();
     restoreChat(chatPos);
   }
   /** فقط گوشی دوباره رسم می‌شود (پیامِ تازه، کارتِ بات) — فرمِ راست با چیزهای نیمه‌نوشته‌اش دست نمی‌خورد */
+  function closeChat() {
+    const input = $("#msgIn");
+    if (input && !S.flow) S.drafts[S.th] = input.value;
+    S.flow = null; S.wz = null; S.bot = []; S.chatting = false;
+    renderAll();
+  }
   function renderChat(stick) {
+    if (!S.chatting) return;
     const scr = $(".ph-screen");
     if (!scr) return renderAll();
     const pos = chatScroll();
@@ -388,7 +395,7 @@
     const list = S.d.msgs.concat(PH.outboxMsgs(S.outbox, S.d.msgs, "s"), S.pending.map((p, i) => ({ id: -(i + 1), pending: true, who: "s", kind: "voice", at: p.at, meta: { voice: { dur: p.dur } } })));
     const body = PH.feed(list, {
       mine: (m) => m.who === "s",
-      rich: (m) => PH.evCard(m, { mine: m.who === "s", termsLine, goLabel: phoneMode ? "دیدن در فرمِ کنار" : "دیدن و پر کردن", actions: evActions }),
+      rich: (m) => PH.evCard(m, { mine: m.who === "s", termsLine, goLabel: "دیدن در استعلام", actions: evActions }),
       transcript: false, after,
       empty: `<div class="ph-void"><b>گفت‌وگو با کارشناس خرید</b>برای پر کردن اقلام «📦 اقلام» را بزنید.</div>`,
     });
@@ -702,7 +709,7 @@
   function pickFile(accept, fn) {
     const inp = document.createElement("input");
     inp.type = "file"; inp.accept = accept; inp.style.display = "none";
-    inp.onchange = () => { const f = inp.files && inp.files[0]; inp.remove(); if (!f) return; if (f.size > 20 * 1048576) return say2("حجم فایل بیشتر از ۲۰ مگابایت است."); fn(f); };
+    inp.onchange = () => { const f = inp.files && inp.files[0]; inp.remove(); if (!f) return; if (f.size > 20 * 1048576) return say("حجم فایل بیشتر از ۲۰ مگابایت است."); fn(f); };
     document.body.appendChild(inp); inp.click();
   }
 
@@ -798,27 +805,9 @@
       lineCard(lineOf(lineId), `✅ پیوستِ «${esc(label)}» ثبت شد.`);
     } catch (e) { say2(e.message); }
   }
-  async function submitBot(ids, pf, cardId) {
-    /* «پیش‌فاکتورِ رسمی 🔒»: همان مسیرِ پنل — سند، سنجش و بعد ارسال */
-    if (requiresFile(ids) && !offpfLocked(ids)) {
-      if (pf) S.pfFile=pf;
-      return submitDialog(ids);
-    }
-    if (offpfLocked(ids)) return offpfUpload("submit", ids, async (id) => {
-      try {
-        const r = await api(`/sp/thread/${S.th}/submit`, { json: { line_ids: ids, offpf_id: id } });
-        await loadThread(true); refreshSide();
-        itemsCard(`✅ پیشنهادتان با پیش‌فاکتورِ رسمیِ خودتان برای کارشناس فرستاده شد (بستهٔ ${fa(r.bundle_id)}). نتیجهٔ بررسی را همین‌جا خبر می‌دهیم.`, cardId);
-      } catch (e) { say2(e.message); }
-    });
-    try {
-      const r = pf
-        ? await api(`/sp/thread/${S.th}/submit-pf?ids=${ids.join(",")}&filename=${encodeURIComponent(pf.name)}`, { method: "POST", body: pf, headers: { "Content-Type": pf.type || "application/octet-stream" } })
-        : await api(`/sp/thread/${S.th}/submit`, { json: { line_ids: ids } });
-      await loadThread(true); refreshSide();
-      itemsCard(S.pfRead ? `✅ ${pf ? "مشخصات و پیش‌فاکتور با هم" : ""}${pf ? " " : ""}برای کارشناس فرستاده شد (بستهٔ ${fa(r.bundle_id)}). نتیجهٔ بررسی را همین‌جا خبر می‌دهیم.`
-        : `✅ پیشنهادتان با پیش‌فاکتورِ سامانه${pf ? " (و پیوستِ پیش‌فاکتورِ خودتان)" : ""} برای کارشناس فرستاده شد (بستهٔ ${fa(r.bundle_id)}). نتیجهٔ بررسی را همین‌جا خبر می‌دهیم.`, cardId);
-    } catch (e) { say2(e.message); }
+  async function submitBot(ids, pf) {
+    if (pf) S.pfFile = pf;
+    return submitDialog(ids);
   }
   async function pfBot(bid, file) {
     try {
@@ -878,13 +867,15 @@
         const clear = () => { const i = $("#msgIn"); if (i) i.value = ""; S.drafts[S.th] = ""; };
         if (S.flow) { clear(); await flowInput(text); return; }
         /* حباب همان لحظه می‌آید (کادر خالی و آماده)؛ پاسخِ سرور جایش را با پیامِ واقعی عوض می‌کند — شبکهٔ کند دیگر «لگ» به نظر نمی‌رسد */
-        const p = { at: Date.now(), body: text };
+        const thread = S.th, p = { at: Date.now(), body: text };
         S.outbox.push(p); clear(); renderChat(true);
         try {
           const r = await api(`/sp/thread/${S.th}/msg`, { json: { text } });
+          if (S.th !== thread) return;
           S.outbox = S.outbox.filter((x) => x !== p);
           const last = S.lastMsg; addMsgs(r.msgs, true); if (S.lastMsg === last) renderChat(true);
         } catch (e) {
+          if (S.th !== thread) { S.drafts[thread] = text; return; }
           S.outbox = S.outbox.filter((x) => x !== p); renderChat(false);
           const i = $("#msgIn"); if (i && !i.value) { i.value = text; PH.grow(i); }
           say(e.message); throw e;
@@ -902,10 +893,14 @@
     });
     $$("[data-bot]", scr).forEach((b) => { b.onclick = (e) => { e.stopPropagation(); const c = b.closest("[data-card]"); bot(b.dataset.bot, c ? +c.dataset.card : null); }; });
     const chat = $("#chat"); if (chat) PH.bindVoices(chat, loadVoice);
-    /* کلیک روی کارتِ رخداد: دسکتاپ همان بسته یا قلم در فرمِ کنار؛ موبایل کارتِ بات */
-    const go = (sel, fallback) => { if (phoneMode) { S.tab = sel.startsWith("[data-bundle") ? "ready" : "spec"; const side = $("#side"); if (side) { side.innerHTML = sideHtml(); bindSide(); } return jumpTo(sel); } fallback(); };
-    $$("[data-goto-b]", scr).forEach((el) => { el.onclick = () => go(`[data-bundle="${el.dataset.gotoB}"]`, () => bot("ic")); });
-    $$("[data-goto-no]", scr).forEach((el) => { el.onclick = (e) => { e.stopPropagation(); const l = S.d.lines.find((x) => String(x.no) === el.dataset.gotoNo); go(`[data-line-no="${el.dataset.gotoNo}"]`, () => (l ? lineCard(l) : bot("ic"))); }; });
+    $$("[data-goto-b]", scr).forEach(el => el.onclick = () => {
+      S.tab = "ready"; closeChat(); jumpTo(`[data-bundle="${el.dataset.gotoB}"]`);
+    });
+    $$("[data-goto-no]", scr).forEach(el => el.onclick = e => {
+      e.stopPropagation();
+      const l = S.d.lines.find(x => String(x.no) === el.dataset.gotoNo);
+      if (l) openFormSheet(l.id);
+    });
     const clr = $("[data-clear-chat]", scr);
     if (clr) clr.onclick = () => modal("پاک کردن گفت‌وگو", "<p>پیام‌های تا این لحظه از صفحهٔ شما پاک می‌شوند. در سامانه می‌مانند و کارشناس هنوز آن‌ها را می‌بیند.</p>", async () => {
       try { await api(`/sp/thread/${S.th}/clear`, { json: {} }); S.bot = []; S.flow = null; await loadThread(); } catch (e) { say(e.message); }
@@ -967,14 +962,17 @@
     const thread = S.th;
     const upload = async (f) => {
       if (thread !== S.th) return;
-      const w = say("مدل پیش‌فاکتورِ رسمی را با پیشنهادِ شما می‌سنجد — چند لحظه…", "⏳ در حال بررسی");
+      const w = modal("در حال بررسی", "<p>در حال تطبیق پیش‌فاکتور رسمی با پیشنهاد شما…</p>", null, null);
+      w.onclick = null;
       let r;
       try {
         r = await api(`/sp/thread/${S.th}/offpf?stage=${stage}&filename=${encodeURIComponent(f.name)}${ids && ids.length ? `&ids=${ids.join(",")}` : ""}`,
           { method: "POST", body: f, headers: { "Content-Type": f.type || "application/octet-stream" } });
       } catch (e) { w.remove(); return say(e.message); }
       w.remove();
-      if (thread === S.th) offpfVerdict(r, stage, done);
+      if (thread !== S.th) return;
+      if (stage === "submit" && r.state === "ok" && done) return done(r.id);
+      offpfVerdict(r, stage, done);
     };
     if (stage === "submit" && S.pfFile) return upload(S.pfFile);
     pickFile(".pdf,image/*", upload);
@@ -1000,17 +998,17 @@
   }
   const draftReadsPending = new Set();
 
-  function pdfBar(mobile = false) {
-    if (!S.d.lines.some((l) => EDITABLE.includes(l.state))) return "";
-    const required = S.d.lines.filter(l=>EDITABLE.includes(l.state) && requiresFile([l.id]));
-    return `<div class="sp-row sp-pdf-bar">
-      ${required.length ? `<div class="sp-pf-notice"><b>ارسال پیش‌فاکتور الزامی است</b> · ${required.map(l=>esc(tag(l,45))).join("، ")}<br>فایل را برای خوانش هوشمند بارگذاری کنید یا فرم را دستی تکمیل و فایل را هنگام ارسال پیوست کنید.</div>` : ""}
-      <button class="tp-btn primary" data-read-pdf ${S.d.draft_read_used || draftReadsPending.has(S.th) ? "disabled" : ""}>${S.d.draft_read_used ? "خوانش انجام شده" : "بارگذاری و خوانش پیش‌فاکتور"}</button>
-      ${mobile ? '<button class="tp-btn" data-manual-form>فرم اقلام</button>' : '<span class="sp-muted">ورود اطلاعات با تأیید شما</span>'}
-    </div>`;
+  function uploadButton() {
+    const used = S.d.draft_read_used;
+    return `<button type="button" class="tp-btn rfq-choice" ${used ? "data-attach-only" : "data-read-pdf"} ${draftReadsPending.has(S.th) ? "disabled" : ""}>
+      ${rfqIcon("upload")}<span>بارگذاری پیش‌فاکتور<small>${used ? "پیوست فایل و تکمیل دستی" : "خواندن اطلاعات از PDF یا عکس"}</small></span></button>`;
   }
   function bindPdf(root) {
     $$("[data-manual-form]", root).forEach((b) => { b.onclick = () => openFormSheet(); });
+    $$("[data-attach-only]",root).forEach(b => b.onclick = () => pickFile(".pdf,image/*",file => {
+      if (!file.size || file.size > 20 * 1048576) return say("یک فایل تا ۲۰ مگابایت انتخاب کنید.");
+      S.pfFile = file; openFormSheet();
+    }));
     $$("[data-read-pdf]", root).forEach((b) => {
       b.onclick = () => pickFile(".pdf,image/*", (file) => {
         if (!file.size || file.size > 10 * 1048576) return say("یک فایل تا ۱۰ مگابایت انتخاب کنید.");
@@ -1041,10 +1039,8 @@
       draftReadsPending.delete(thread);
       if (S.th === thread) {
         S.d.draft_read_used ||= used;
-        $$("[data-read-pdf]").forEach((b) => {
-          b.disabled = S.d.draft_read_used;
-          if (b.disabled) b.textContent = "خوانش انجام شده";
-        });
+        if (S.d.draft_read_used) renderAll();
+        else $$("[data-read-pdf]").forEach(b => { b.disabled = false; });
       }
     }
   }
@@ -1112,65 +1108,71 @@
       d.remove();
       if (S.th !== thread) return;
       S.pfFile = attach ? file : null;
-      // فقط مقدارهایی که تأیید شده‌اند ذخیره می‌شوند. ارسال همیشه یک تأیید جدا دارد.
-      if (attach && saved.length && !errors.length) {
-        for (const id of saved) {
-          try { await api(`/sp/line/${id}/ready`, {json:{on:true}}); }
-          catch(e) { errors.push(e.message); }
-        }
-      }
-      if (S.th !== thread) return;
       S.tab = "spec";
       try {
         await loadThread();
         if (S.th !== thread) return;
-        if (attach && saved.length && !errors.length && !pending().length && saved.every(id=>lineOf(id)?.state==="ready"))
-          return submitDialog(saved);
-        if (!phoneMode) openFormSheet(saved[0]);
         if (saved.length) jumpTo(`[data-line="${saved[0]}"]`);
       } catch (e) { errors.push(e.message); }
       if (errors.length) say(`${fa(saved.length)} قلم ذخیره شد.\n${errors.join("\n")}`);
     };
   }
 
+  function rfqIcon(key) {
+    const paths = {
+      edit:"M12 5H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7 M15 6l3 3 M9 15l4-1 8-8-3-3-8 8z",
+      upload:"M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4 M12 16V3 M6 9l6-6 6 6",
+      chat:"M4 4h16a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H9l-6 4V5a1 1 0 0 1 1-1z M7 9h10 M7 13h6",
+    };
+    return `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${paths[key]}"/></svg>`;
+  }
+  const contactButton = () => `<button class="tp-btn sm rfq-contact" data-contact>${rfqIcon("chat")} پیام به کارشناس${S.newChat ? '<span class="sp-badge">جدید</span>' : ""}</button>`;
+  function requestSummary() {
+    const editable = S.d.lines.filter(l => EDITABLE.includes(l.state));
+    const lines = editable.length ? editable : S.d.lines;
+    const required = editable.some(l => requiresFile([l.id]));
+    return `<div class="rfq-intro">
+      <div class="rfq-heading"><h2>اقلام درخواستی</h2><span>${fa(lines.length)} ردیف</span></div>
+      ${lines.map((l,i) => `<article class="rfq-item">
+        <span class="rfq-index">${fa(i+1)}</span><div><header><strong>${esc(l.title)}${l.model_no ? " · مدل " + fa(l.model_no) : ""}</strong>
+        <b>${qty(l.req_qty)} ${esc(l.req_unit || "")}</b></header>
+        ${l.head && l.head !== l.title ? `<div class="sp-muted">${esc(l.head)}</div>` : ""}
+        ${l.layers.length ? `<div class="rfq-specs">${l.layers.map(x => `<span>${esc(x.k)} <b>${esc(x.v)}</b></span>`).join("")}</div>` : ""}
+        ${l.spec && !l.layers.some(x => x.v === l.spec) ? `<p>${esc(l.spec)}</p>` : ""}
+        ${l.request_note ? `<p><b>توضیحات</b> · ${esc(l.request_note)}</p>` : ""}
+        ${l.limits_txt ? `<p class="rfq-limits"><strong>شرایط خرید</strong> · ${esc(l.limits_txt)}</p>` : ""}
+        ${requiredBadge(l)}${l.state !== "new" ? ` <span class="sp-st ${l.state}">${esc(l.state_fa)}</span>` : ""}
+        ${l.state === "final" && S.d.revise ? `<button class="tp-btn sm" data-revise="${l.id}">اصلاح پاسخ</button>` : ""}
+        </div></article>`).join("")}
+      ${required ? '<div class="rfq-warning">برای اقلام مشخص‌شده، فایل پیش‌فاکتور را همراه پاسخ بفرستید.</div>' : ""}
+      <div class="rfq-footer">${editable.length ? `<div class="rfq-methods"><button class="tp-btn primary rfq-choice" data-manual-form>${rfqIcon("edit")}<span>پر کردن دستی<small>ثبت قیمت و شرایط هر قلم</small></span></button>${uploadButton()}</div>` : ""}
+      <div class="rfq-links">${contactButton()}${S.d.bundles.length ? '<button class="tp-btn sm" data-tab="ready">پاسخ‌های ارسالی و پیش‌فاکتور</button>' : ""}</div></div></div>`;
+  }
   function sideHtml() {
-    const d = S.d, th = d.thread;
-    const todo = d.lines.filter((l) => FILLING.includes(l.state)).length;
-    const ready = d.lines.filter((l) => l.state === "ready").length;
-    const needPf = S.pfRead ? d.bundles.filter((b) => b.state === "approved").length : 0;
-    const tab = (id, label, n, warn) => `<button class="sp-tab ${S.tab === id ? "on" : ""}" data-tab="${id}">${label}${n ? ` <span class="sp-badge ${warn ? "wait" : "soft"}">${fa(n)}</span>` : ""}</button>`;
+    const d = S.d, th = d.thread, home = S.tab === "home";
+    const need = S.pfRead && d.bundles.some(b => b.state === "approved");
+    const returned = d.bundles.findLast(b => b.state === "returned" && b.line_ids.some(id => lineOf(id)?.state === "returned"));
     return `<div class="sup-in">
-      ${S.threads.length > 1 ? `<div class="sp-pills">${S.threads.map((t) => `<button class="sp-pill ${S.th === t.id ? "on" : ""}" data-th="${t.id}">استعلام ${esc(t.request_id)}${t.unread ? ` <span class="sp-badge">${fa(t.unread)}</span>` : ""}${S.pfRead && t.need_pf ? ` <span class="sp-badge wait">پیش‌فاکتور</span>` : ""}</button>`).join("")}</div>` : ""}
-      <div class="sup-head"><div><h2>استعلام ${esc(th.request_id)}</h2><div class="sp-muted">کارشناس خرید: ${esc(th.expert)} · شرکت ${esc(S.company)}</div></div>
-        ${S.botLogin && !inTg ? `<a class="tp-btn xs" href="${esc(S.botLogin)}" target="_blank" rel="noopener">📲 همین پنل در تلگرام</a>` : ""}</div>
-      ${pdfBar()}
+      <div class="rfq-head"><div><h1>استعلام <bdi dir="ltr">${esc(th.request_id)}</bdi></h1>
+        <div class="sp-muted">کارشناس خرید · ${esc(th.expert)}</div></div>
+        ${S.threads.length > 1 ? `<select class="tp-select" data-request aria-label="انتخاب استعلام">${S.threads.map(t => `<option value="${t.id}" ${t.id === th.id ? "selected" : ""}>استعلام ${esc(t.request_id)}${t.unread ? " • جدید" : ""}</option>`).join("")}</select>` : ""}
+      </div>
       ${fcBanner()}
-      <nav class="sp-tabs sp-sticky">${tab("spec", "📝 مشخصات اقلام", todo)}${tab("ready", "📤 ارسال‌ها و پیش‌فاکتور", ready + needPf, needPf > 0)}</nav>
-      <section id="pane">${S.tab === "spec" ? specPane() : readyPane()}</section></div>`;
+      ${need && S.tab !== "ready" ? '<button class="tp-btn primary" data-tab="ready">مشخصات تأیید شد · ارسال پیش‌فاکتور</button>' : ""}
+      ${returned ? `<p class="rfq-warning">درخواست اصلاح · ${esc(returned.comment || "")}</p>` : ""}
+      ${home ? requestSummary() : `<nav class="rfq-nav"><button class="tp-btn sm" data-tab="home">→ مشخصات درخواست</button>
+        ${S.tab === "spec" ? '<button class="tp-btn sm" data-tab="ready">انتخاب پاسخ‌ها و سوابق</button>' : '<button class="tp-btn sm" data-tab="spec">فرم اقلام</button>'}
+        ${contactButton()}</nav>
+        <section id="pane">${S.tab === "spec" ? specPane() : readyPane()}</section>`}
+    </div>`;
   }
   /* فیلدهای هر کارت: data-f (مقدار، واحد، قیمت، توضیح، عنوانِ 🔓) و data-ly (لایه‌های 🔓) */
   const fieldsOf = (c) => $$("[data-f], [data-ly], [data-pr], [data-rt]", c);
   const fkey = (i) => i.dataset.pr ? "pr:" + i.dataset.pr : i.dataset.rt ? "rt:" + i.dataset.rt : (i.dataset.f ? `f:${i.dataset.f}` : `y:${i.dataset.ly}`);
-  /** پیش از رسمِ دوبارهٔ فرم: مقدارهای نیمه‌نوشتهٔ کارت‌های تغییرکرده و جای اسکرول */
-  /**
-   * موبایل (آبان ۱۴۰۵، خواستهٔ مالک): «📝 فرم قیمت و شرایط» — همان فرمِ کنارِ دسکتاپ (مشخصات اقلام، قیمت‌ها، شرایط فاکتور، ارسال)
-   * تمام‌صفحه روی گفت‌وگو؛ تأمین‌کننده همان اول در فیلدها می‌نویسد و به گفت‌وگوی گام‌به‌گام وابسته نیست. «✕ بستن» کارت‌ها را تازه می‌کند.
-   */
   function openFormSheet(lineId) {
-    let w = $("#spSheet");
-    if (!w) {
-      document.body.insertAdjacentHTML("beforeend", `<div class="sp-sheet" id="spSheet" role="dialog" aria-modal="true" aria-label="فرم قیمت و شرایط">
-        <div class="sp-sheet-h"><b>📝 فرم قیمت و شرایط</b><button class="tp-btn sm" data-sheet-close>✕ بستن</button></div>
-        <section class="sup-side" id="side"></section></div>`);
-      w = $("#spSheet");
-      $("[data-sheet-close]", w).onclick = () => {
-        if (S.dirty.size && !confirm("تغییرات ذخیره‌نشده دارید. بی ذخیره بسته شود؟")) return;
-        S.dirty.clear(); w.remove(); document.body.classList.remove("sp-sheet-on"); loadThread().catch(() => {});
-      };
-    }
-    document.body.classList.add("sp-sheet-on");
     S.tab = "spec";
-    $("#side").innerHTML = sideHtml(); bindSide();
+    if (S.chatting) closeChat(); else renderAll();
+    $("#side").scrollTop = 0;
     if (lineId) jumpTo(`[data-line="${lineId}"]`);
   }
   function keepSideState() {
@@ -1297,8 +1299,8 @@
   function availabilityBox(l) {
     if (!EDITABLE.includes(l.state)) return "";
     return `<div class="sp-availability">
-      <label><input type="checkbox" data-choice="price" ${!l.unavailable && l.state !== "new" ? "checked" : ""}> برای این قلم قیمت می‌دهم</label>
-      <label><input type="checkbox" data-choice="decline" ${l.unavailable ? "checked" : ""}> ندارم</label>
+      <label><input type="checkbox" data-choice="price" ${!l.unavailable && l.state !== "new" ? "checked" : ""}> پر کردن اطلاعات</label>
+      <label><input type="checkbox" data-choice="decline" ${l.unavailable ? "checked" : ""}> این قلم را تأمین نمی‌کنم</label>
       ${l.state === "new" ? '<span class="sp-muted">فعلاً بی‌پاسخ</span>' : ""}
     </div>`;
   }
@@ -1321,6 +1323,7 @@
         <header><h3>${code(l)}${esc(l.title)}${l.model_no ? ` — مدل ${fa(l.model_no)}` : ""}</h3>
           <span>${qty(l.req_qty)} ${esc(l.req_unit || "")}</span></header>
         <div class="sp-muted">${esc(l.layers.map((x) => `${x.k}: ${x.v}`).join(" · "))}</div>
+        ${l.limits_txt ? `<p class="rfq-limits">${esc(l.limits_txt)}</p>` : ""}
         ${requiredBadge(l)}${availabilityBox(l)}
         ${l.unavailable ? `<div class="sp-muted">عدم تأمین · ${esc(l.state_fa)}</div>` : ""}
         ${l.state === "final" && S.d.revise ? `<button class="tp-btn sm" data-revise="${l.id}">اصلاح پاسخ</button>` : ""}
@@ -1339,8 +1342,7 @@
     const lockChips = l.layers.filter((x) => x.lock !== false).map((x) => `<span class="sp-chip lock ${modelChanged(l, x) ? "changed" : ""}">🔒 <i>${esc(x.k)}:</i> ${esc(x.s || x.v)}${modelChanged(l, x) ? " · متفاوت" : ""}</span>`).join("");
     const openRows = l.layers.filter((x) => x.lock === false).map((x) => `<label class="sp-open ${modelChanged(l, x) ? "changed" : ""}">🔓 ${esc(x.k)}${modelChanged(l, x) ? " · متفاوت" : ""} <span class="sp-muted">(درخواست: ${esc(x.v)} — خالی یعنی همان)</span>
         <input class="tp-input" data-ly="${esc(x.k)}" value="${esc(x.s || "")}" placeholder="${esc(x.v)}" ${ro}></label>`).join("");
-    const readyMsg = S.pfRead ? "✅ این قلم آمادهٔ ارسال است. برای تغییر «✏️ ویرایش»، برای فرستادن به کارشناس «📤 ارسال» — اگر پیش‌فاکتور دارید با «📄 پیش‌فاکتور +» همراهش بفرستید."
-      : "✅ این قلم آمادهٔ ارسال است. برای تغییر «✏️ ویرایش»، برای فرستادن به کارشناس «📤 ارسال» — پیش از ارسال، پیش‌نمایشِ پیش‌فاکتور را می‌بینید.";
+    const readyMsg = "اطلاعات کامل است. برای تغییر قیمت یا شرایط، ویرایش را بزنید.";
     return `<article class="sp-card" data-line="${l.id}" data-line-no="${l.no || ""}">
       <header><h3>${code(l)}${esc(l.title)}${l.model_no ? ` — مدل ${fa(l.model_no)}` : ""}</h3><span class="sp-st ${l.state}">${l.unavailable ? "ندارم" : esc(l.state_fa)}</span></header>
       ${!lk.legacy && !lk.title ? `<label class="sp-open sp-title">🔓 عنوانِ پیشنهادیِ شما <span class="sp-muted">(اختیاری؛ خالی یعنی همان عنوانِ درخواست)</span>
@@ -1367,41 +1369,31 @@
         ${!["final", "rejected"].includes(l.state) ? `<div class="sp-upl"><select class="tp-select" data-flabel>${opts}</select><input class="tp-input hide" data-flabel2 placeholder="برچسب دلخواه">
           <input class="tp-input" data-fnote placeholder="توضیح پیوست (اختیاری)"><input class="tp-input full" type="file" data-file accept=".pdf,image/*,.doc,.docx,.xls,.xlsx">
           <button class="tp-btn sm full" data-upload>بارگذاری پیوست</button></div>` : ""}</div>
-      ${ed ? `<div class="sp-actions">${l.layers.some((x) => x.lock === false) ? `<button class="tp-btn" data-new-model="${l.id}">＋ ثبت مدل روی لایه‌های باز</button>` : ""}<button class="tp-btn" data-form-close="${l.id}">↩ خلاصه</button><button class="tp-btn" data-save>ذخیره</button><button class="tp-btn primary" data-ready="1">✓ آمادهٔ ارسال</button></div>`
+      ${ed ? `<div class="sp-actions">${l.layers.some((x) => x.lock === false) ? `<button class="tp-btn" data-new-model="${l.id}">＋ ثبت مدل روی لایه‌های باز</button>` : ""}<button class="tp-btn" data-form-close="${l.id}">↩ خلاصه</button><button class="tp-btn" data-save>ذخیره</button></div>`
         : l.state === "ready" ? `<div class="sp-lockedmsg">${readyMsg}</div>
-          <div class="sp-actions"><button class="tp-btn" data-ready="0">✏️ ویرایش</button><button class="tp-btn primary" data-send-ready>📤 ارسال</button></div>`
+          <div class="sp-actions"><button class="tp-btn" data-ready="0">✏️ ویرایش</button></div>`
         : `<div class="sp-lockedmsg">${esc(lockedMsg(l))}</div>${l.state === "final" && S.d.revise ? `<div class="sp-actions"><button class="tp-btn" data-revise="${l.id}" title="قیمت یا شرایطِ بهتری دارید؟ پیشنهاد دوباره باز می‌شود؛ ارسالِ تازه جای قبلی را می‌گیرد">✏️ اصلاحِ پیشنهاد</button></div>` : ""}`}
     </article>`;
   }
-  /** کادرِ ارسال: هم در «مشخصات اقلام»، هم در «ارسال‌ها». خوانش هوشمند خاموش (فاز ۴): پیش‌نمایشِ پیش‌فاکتورِ سامانه و بعد ارسال */
-  const pending = () => S.d.lines.filter((l) => ["draft", "returned"].includes(l.state));
+  const pending = () => S.d.lines.filter(l => ["draft", "returned"].includes(l.state));
   function sendBox(where) {
-    const ready = S.d.lines.filter((l) => l.state === "ready");
-    const blocked = pending();
-    return `<div class="sp-sendbox">
-      <div class="sp-pf-required" data-pf-required hidden>ارسال فایل پیش‌فاکتور همراه این پیشنهاد الزامی است.</div>
-      <div class="sp-row"><b>ارسال برای کارشناس</b><span class="sp-muted" data-pick-count>${fa(ready.length)} پاسخ آماده</span>${UI.info("sup.panel", "راهنما")}</div>
-      ${blocked.length ? `<div class="sp-muted">برای ارسال، اقلام زیر را تکمیل و «آمادهٔ ارسال» کنید یا تیک قیمت را بردارید.
-        ${blocked.map((l) => `<div>${code(l)}${esc(l.title)} — ${esc(missOf(l).join("، ") || "منتظر تأیید شما")}</div>`).join("")}</div>` : ""}
-      <div class="sp-row" style="margin-top:8px">
-        <label class="tp-btn sm sp-pfplus">پیوست فایل اصلی<input type="file" data-pf-pick accept=".pdf,image/*" hidden></label>
-        ${S.pfFile ? `<span class="sp-pfname">${esc(S.pfFile.name)} <button class="tp-btn xs" data-pf-clear title="برداشتن">✕</button></span>` : '<span class="sp-muted" data-pf-hint></span>'}
-        <span class="sp-grow"></span><button class="tp-btn" data-preview="${where}">پیش‌نمایش پیش‌فاکتور</button>
-        <button class="tp-btn primary" data-send-box="${where}">ارسال…</button>
-      </div></div>`;
+    if (!S.d.lines.some(l => EDITABLE.includes(l.state))) return "";
+    return `<div class="rfq-dock">
+      <div class="rfq-dock-in"><div class="rfq-attachment">
+        ${S.pfFile ? `<bdi>${esc(S.pfFile.name)}</bdi><button class="tp-btn xs" data-pf-clear aria-label="برداشتن پیش‌فاکتور">×</button>` :
+          `<label class="tp-btn sm sp-pfplus">＋ پیوست پیش‌فاکتور<input type="file" data-pf-pick accept=".pdf,image/*" hidden></label>`}
+        <small data-pf-required hidden>فایل الزامی است</small>
+      </div>
+      <button class="tp-btn primary" data-send-box="${where}">ارسال</button>
+      <span class="sp-muted" data-pick-count></span></div></div>`;
   }
   function specPane() {
-    const d = S.d;
-    const ret = d.bundles.filter((b) => b.state === "returned" && b.comment).slice(-1)[0];
-    const lines = d.lines.slice().sort((a, b) => b.id - a.id);
-    const locked = d.lines.some((l) => !lockOf(l).legacy);
-    return `${ret ? `<div class="tp-note warn">↩️ کارشناس برگرداند: ${esc(ret.comment)}</div>` : ""}
-      ${lines.some((l) => l.model_id) ? `<div class="tp-note"><b>📦 این بسته شامل چند مدل از قلم است.</b> مدل‌ها اقلام اضافه نیستند و مقدارشان با هم جمع نمی‌شود. لایه‌های متفاوت با برچسب «متفاوت» مشخص شده‌اند؛ برای هر مدل جداگانه دارم/ندارم، قیمت و شرایط ثبت کنید.</div>` : ""}
-      ${sendBox("spec")}
-      <p class="sp-muted">${locked ? "🔒 ثابت · 🔓 قابل تغییر — " : ""}${UI.info("sup.panel", "راهنما")}</p>
-      ${lines.map(formCard).join("")}`;
+    const lines = S.d.lines.filter(l => EDITABLE.includes(l.state) || (S.d.revise && l.state === "final"));
+    return `<h2 class="rfq-title">قیمت و شرایط تأمین</h2>
+      <p class="sp-muted">${lines.length ? "برای هر ردیف یک گزینه انتخاب کنید. ردیف‌های بدون تیک ارسال نمی‌شوند." : "پاسخ‌های ثبت‌شده در سوابق قابل مشاهده‌اند."}</p>
+      ${lines.some(l => l.model_id) ? '<p class="tp-note">برای هر مدل جداگانه پاسخ بدهید. مقدار مدل‌ها با هم جمع نمی‌شود.</p>' : ""}
+      <div class="rfq-rows">${lines.map(formCard).join("")}</div>`;
   }
-  /** کارتِ خلاصهٔ هر قلم در فرمِ راست (دسکتاپ): چیپ‌های مشخصات، یک خطِ مقدار و قیمت، مانده‌ها و سه دکمه (مهر ۱۴۰۵) */
   function summaryCard(l) {
     const tm = termsFor(l), files = S.d.files.filter((f) => f.line_id === l.id), lk = lockOf(l);
     const miss = missOf(l);
@@ -1415,14 +1407,14 @@
       <div class="sp-muted">🧾 ${esc(termsLine(tm)) || "شرایط فاکتور: —"}</div>
       ${l.limits_txt ? `<div class="sp-limline">📋 <b>شرایط خریدِ شرکت:</b> ${esc(l.limits_txt)} <i class="sp-muted">(🔒 الزامی · 🔓 خواستهٔ شرکت)</i></div>` : ""}
       ${l.note ? `<div class="sp-muted">📝 ${esc(l.note)}</div>` : ""}${files.length ? `<div class="sp-muted">📎 ${files.map((f) => esc(f.label)).join("، ")}</div>` : ""}
-      ${miss.length ? `<div class="sp-muted" style="margin-top:6px">مانده: <b>${esc(miss.join("، "))}</b></div>` : `<div class="sp-ok">همه‌چیز پر است؛ «✓ آمادهٔ ارسال» را بزنید.</div>`}
-      <div class="sp-actions"><button class="tp-btn ${miss.length ? "primary" : ""}" data-wz="${l.id}">📝 پر کردن اطلاعات</button><button class="tp-btn" data-form-open="${l.id}">✏️ ویرایش جزئی</button><button class="tp-btn ${miss.length ? "" : "primary"}" data-ready-sum="1" ${miss.length ? "disabled" : ""}>✓ آمادهٔ ارسال</button></div>
+      ${miss.length ? `<div class="sp-muted" style="margin-top:6px">مانده: <b>${esc(miss.join("، "))}</b></div>` : `<div class="sp-ok">اطلاعات کامل است.</div>`}
+      <div class="sp-actions"><button class="tp-btn" data-form-open="${l.id}">ویرایش اطلاعات</button></div>
     </article>`;
   }
   function readyPane() {
     const d = S.d;
     const ready = d.lines.filter((l) => l.state === "ready");
-    const byId = new Map(d.lines.map((l) => [l.id, l]));
+    const byId = new Map(d.lines.concat(d.archived || []).map((l) => [l.id, l]));
     const sum = ready.reduce((s, l) => s + (l.unavailable ? 0 : Math.round(l.total || 0)), 0);
     let h = `<div class="sp-card"><header><h3>اقلام آمادهٔ ارسال</h3></header>`;
     h += ready.length ? `<div class="sp-scroll"><table class="sp-table"><thead><tr><th></th><th>قلم</th><th>مقدار</th><th>واحد</th><th>قیمت واحد (ریال)</th><th>قیمت کل (ریال)</th></tr></thead><tbody>
@@ -1430,7 +1422,7 @@
       </tbody><tfoot><tr><td></td><td class="t">جمع</td><td colspan="3"></td><td data-selected-sum>${money(sum)}</td></tr></tfoot></table></div>
       <div class="sp-muted" style="margin-top:6px">🧾 شرایط فاکتور: ${esc(termsLine(S.termsDraft)) || "—"}</div>`
       : `<p class="sp-muted">هنوز قلمی «آمادهٔ ارسال» نیست. ${UI.info("sup.panel", "راهنما")}</p>`;
-    h += `${sendBox("ready")}</div>`;
+    h = ready.length ? h + "</div>" : "";
     const bundles = d.bundles.slice().reverse();
     if (bundles.length) h += `<h3 style="margin:18px 0 0;font-size:1rem">ارسال‌های شما</h3>`;
     for (const b of bundles) {
@@ -1446,6 +1438,7 @@
         ${!b.declined && termsLine(b.terms) ? `<div class="sp-muted">🧾 ${esc(termsLine(b.terms))}</div>` : ""}
         ${b.comment ? `<div class="sp-comment">${esc(b.comment)}</div>` : ""}
         ${gen}
+        ${S.pfRead && b.pf && b.state !== "proforma" ? `<button class="tp-btn xs" data-open-pf="${b.id}">مشاهده ${esc(b.pf.name)}</button>` : ""}
         ${S.pfRead && b.state === "approved" ? `<div class="tp-note">مشخصات تأیید شد. پیش‌فاکتورِ همین ${fa(ls.length)} قلم را بارگذاری کنید. ${UI.info("sup.panel", "راهنما")}</div>
           <div class="sp-row"><input class="tp-input sp-grow" type="file" data-pf-file="${b.id}" accept=".pdf,image/*"><button class="tp-btn primary sm" data-pf="${b.id}">بارگذاری پیش‌فاکتور</button></div>` : ""}
         ${S.pfRead && b.state === "proforma" ? `<div class="sp-row"><span>📄 ${esc(b.pf ? b.pf.name : "")}</span><button class="tp-btn xs" data-open-pf="${b.id}">👁 دیدن</button>
@@ -1454,7 +1447,7 @@
         ${b.state === "final" ? `<div class="sp-ok">✓ تأیید نهایی شد${S.pfRead ? "" : " — ممنون از همکاری‌تان"}.</div>` : ""}
       </div>`;
     }
-    return h;
+    return h || '<p class="sp-muted">هنوز پاسخی ثبت نشده است.</p>';
   }
 
   function cardOf(el) { const c = el.closest("[data-line]"); return c ? { c, id: +c.dataset.line } : null; }
@@ -1504,13 +1497,19 @@
   function bindSide() {
     const side = $("#side"); if (!side) return;
     bindPdf(side);
-    const Q = (s) => $$(s, side);
-    Q("[data-tab]").forEach((b) => { b.onclick = async () => { try { await saveDirty(); S.tab = b.dataset.tab; await loadThread(); } catch (e) { say(e.message); } }; });
+    const select = $("[data-request]",side);
+    if (select) select.onchange = async () => {
+      try { if (!await openThread(+select.value)) select.value = S.th; }
+      catch (e) { say(e.message); boot(); }
+    };
+    $$("[data-contact]",side).forEach(b => b.onclick = () => {
+      S.chatting = true; S.newChat = false; renderAll();
+    });
+    const Q = (s) => $$(s, $(".rfq-work"));
+    Q("[data-tab]").forEach((b) => { b.onclick = async () => { try { await saveDirty(); S.tab = b.dataset.tab; await loadThread(); $("#side").scrollTop = 0; } catch (e) { say(e.message); } }; });
     Q("[data-th]").forEach((b) => { b.onclick = () => openThread(+b.dataset.th).catch((e) => say(e.message)); });
-    /* کارتِ خلاصه: «📝 پر کردن اطلاعات» کارت‌های نوبتی را در گوشی می‌آورد؛ «ویرایش جزئی» فرمِ کامل را باز می‌کند */
-    Q("[data-wz]").forEach((b) => { b.onclick = () => { bot(`wz:${b.dataset.wz}`); const ph = $(".ph-screen"); if (ph) ph.scrollIntoView({ block: "nearest", behavior: "smooth" }); }; });
     Q("[data-form-open]").forEach((b) => { b.onclick = () => { S.formOpen[+b.dataset.formOpen] = true; rerenderCard(+b.dataset.formOpen); }; });
-    Q("[data-form-close]").forEach((b) => { b.onclick = () => { const id = +b.dataset.formClose; if (S.dirty.has(id) && !confirm("تغییرات ذخیره‌نشده دارید. بی ذخیره بسته شود؟")) return; S.dirty.delete(id); S.formOpen[id] = false; rerenderCard(id); }; });
+    Q("[data-form-close]").forEach((b) => { b.onclick = () => { const id = +b.dataset.formClose; if (S.dirty.has(id) && !confirm("تغییرات ذخیره‌نشده دارید. بی ذخیره بسته شود؟")) return; S.dirty.delete(id); S.lineTerms[id] = lineOf(id).terms; S.extra[id] = lineOf(id).extra.slice(); S.formOpen[id] = false; rerenderCard(id); }; });
     Q("[data-choice]").forEach((input) => { input.onchange = async () => {
       const { id, c } = cardOf(input);
       const available = input.checked ? input.dataset.choice === "price" : null;
@@ -1527,10 +1526,10 @@
         await api(`/sp/line/${id}/availability`, { json: { available } });
         S.formOpen[id] = true;
         await loadThread();
+        if (available) jumpTo(`[data-line="${id}"]`);
       } catch (e) { renderAll(); say(e.message); }
     }; });
     Q("[data-new-model]").forEach((b) => { b.onclick = () => supplierModelDialog(lineOf(b.dataset.newModel)); });
-    Q("[data-ready-sum]").forEach((b) => { b.onclick = async () => { const id = cardOf(b).id; try { await api(`/sp/line/${id}/ready`, { json: { on: true } }); await loadThread(); } catch (e) { say(e.message); } }; });
     Q("[data-f], [data-ly]").forEach((i) => { i.oninput = () => { const x = cardOf(i); S.dirty.add(x.id); if (i.dataset.f === "qty" || i.dataset.f === "price") recalc(x.c); }; });
     Q("[data-pr], [data-rt]").forEach((i) => { i.oninput = () => { const x = cardOf(i); S.dirty.add(x.id); pricesCalc(x.c, i); }; });
     /* هر تغییر فقط روی شرایطِ همان قلم ذخیره می‌شود */
@@ -1577,8 +1576,8 @@
       b.onclick = async () => {
         const id = cardOf(b).id;
         try {
-          if (b.dataset.ready === "1") await saveLine(id);
-          await api(`/sp/line/${id}/ready`, { json: { on: b.dataset.ready === "1" } });
+          S.excluded.delete(id);
+          await api(`/sp/line/${id}/ready`, { json: { on: false } });
           await loadThread();
         } catch (e) { say(e.message); }
       };
@@ -1590,27 +1589,19 @@
     Q("[data-pf-pick]").forEach((inp) => { inp.onchange = () => { const f = inp.files && inp.files[0]; if (!f) return; if (f.size > 20 * 1048576) return say("حجم فایل بیشتر از ۲۰ مگابایت است."); S.pfFile = f; renderAll(); }; });
     Q("[data-pf-clear]").forEach((b) => { b.onclick = () => { S.pfFile = null; renderAll(); }; });
     const updateSend = () => {
-      const selected = sendIds(S.tab).map(lineOf);
+      const selected = [...sendIds(S.tab).map(lineOf), ...pending()];
       const priced = selected.filter((l) => !l.unavailable);
-      const count = S.d.lines.filter((l) => l.state === "ready").length;
-      Q("[data-pick-count]").forEach((c) => { c.textContent = count === selected.length ? `${fa(count)} پاسخ آماده`
-        : `${fa(selected.length)} از ${fa(count)} پاسخ آماده انتخاب شده · تغییر در «ارسال‌ها و پیش‌فاکتور»`; });
-      const required = requiresFile(selected.map(l=>l.id));
-      Q("[data-pf-required]").forEach(el=>{el.hidden=!required;});
-      Q("[data-pf-hint]").forEach(el=>{el.textContent=required ? "PDF یا عکس پیش‌فاکتور" : "اختیاری";});
-      const blocked = pending().length > 0 || !selected.length;
-      Q("[data-send-box], [data-send-ready]").forEach((b) => {
-        b.disabled = blocked;
-        b.textContent = selected.length && !priced.length ? "اعلام عدم تأمین" : "ارسال…";
+      Q("[data-pick-count]").forEach(c => { c.textContent = `${fa(selected.length)} ردیف انتخاب شده`; });
+      Q("[data-pf-required]").forEach(el => { el.hidden = !!S.pfFile || !requiresFile(selected.map(l => l.id)); });
+      Q("[data-send-box]").forEach(b => {
+        b.disabled = !selected.length || S.submitting || S.preparing;
+        b.textContent = selected.length && !priced.length ? "اعلام عدم تأمین" : "ارسال";
       });
-      Q("[data-preview]").forEach((b) => { b.disabled = blocked || !priced.length; });
-      Q("[data-selected-sum]").forEach((c) => { c.textContent = money(priced.reduce((s, l) => s + Math.round(l.total || 0), 0)); });
+      Q("[data-selected-sum]").forEach((c) => { c.textContent = money(priced.filter(l => l.state === "ready").reduce((s, l) => s + Math.round(l.total || 0), 0)); });
     };
     Q("[data-pick]").forEach((i) => { i.onchange = () => { if (i.checked) S.excluded.delete(+i.dataset.pick); else S.excluded.add(+i.dataset.pick); updateSend(); }; });
     updateSend();
-    Q("[data-send-box]").forEach((b) => { b.onclick = () => submitDialog(sendIds(b.dataset.sendBox)); });
-    Q("[data-preview]").forEach((b) => { b.onclick = () => previewDialog(sendIds(b.dataset.preview), true); });
-    Q("[data-send-ready]").forEach((b) => { b.onclick = () => submitDialog(sendIds(S.tab)); });
+    Q("[data-send-box]").forEach(b => b.onclick = () => prepareResponse());
     Q("[data-pf]").forEach((b) => { b.onclick = () => uploadPf(+b.dataset.pf); });
     Q("[data-open-pf]").forEach((b) => { b.onclick = () => openUrl(`/sp/bundle/${b.dataset.openPf}/pf-url`); });
     Q("[data-gen-pf]").forEach((b) => { b.onclick = () => bundlePfDialog(+b.dataset.genPf); });
@@ -1619,44 +1610,57 @@
     Q("[data-fc-up]").forEach((b) => { b.onclick = () => offpfUpload("call", null, null); });
     Q("[data-fc-ask]").forEach((b) => { b.onclick = () => { const p = S.d.final_call && S.d.final_call.pf; if (p) offpfVerdict({ id: p.id, state: p.state, ask: p.ask, info: p.info, valid_to: p.valid_to }, "call", null); }; });
   }
-  function submitDialog(ids) {
-    if (!ids.length) return say("دست‌کم یک قلم را تیک بزنید.");
-    if (pending().length) return say("اقلام فعال را آمادهٔ ارسال کنید یا تیک قیمت را بردارید.");
-    if (ids.every((id) => lineOf(id).unavailable)) {
-      return modal("اعلام عدم تأمین", `<p>عدم تأمین این اقلام بدون پیش‌فاکتور و پیوست به کارشناس اعلام شود؟</p>${ids.map((id) => `<p>${code(lineOf(id))}${esc(lineOf(id).title)}</p>`).join("")}`, async () => {
-        try {
-          await api(`/sp/thread/${S.th}/submit`, { json: { line_ids: ids } });
-          S.pfFile = null;
-          await loadThread();
-          say("عدم تأمین به کارشناس اعلام شد.");
-        } catch (e) { say(e.message); }
-      }, "اعلام عدم تأمین", "انصراف");
+  async function prepareResponse() {
+    if (S.preparing || S.submitting) return;
+    const tid = S.th;
+    const ids = [...sendIds(S.tab), ...pending().map(l => l.id)];
+    if (!ids.length) return say("ابتدا یک قلم را انتخاب کنید.");
+    S.preparing = true;
+    app.inert = true;
+    const button = $("[data-send-box]");
+    button.textContent = "در حال بررسی…";
+    let active;
+    try {
+      await saveDirty();
+      for (const l of pending()) {
+        if (tid !== S.th) return;
+        active = l;
+        await api(`/sp/line/${l.id}/ready`, {json:{on:true}});
+      }
+      active = null;
+      if (tid !== S.th) return;
+      await loadThread();
+      if (tid === S.th) await submitDialog(ids);
+    } catch (e) {
+      if (tid !== S.th) return;
+      await loadThread().catch(() => {});
+      if (active) {
+        S.tab = "spec"; S.formOpen[active.id] = true; renderAll();
+        jumpTo(`[data-line="${active.id}"]`);
+      }
+      say(e.message, active ? `تکمیل اطلاعات · ${esc(tag(active))}` : "بررسی اطلاعات");
+    } finally {
+      S.preparing = false; app.inert = false;
+      if (S.d) bindSide();
     }
-    /* خوانش هوشمند خاموش: اول پیش‌نمایشِ همان پیش‌فاکتوری که سامانه می‌سازد، «📤 ارسال» در همان پنجره */
-    if (offpfLocked(ids)) return doSubmit(ids);
+  }
+  function submitDialog(ids) {
+    if (!ids.length || ids.some(id => lineOf(id)?.state !== "ready")) return say("انتخاب اقلام تغییر کرده است. پاسخ‌ها را بررسی کنید.");
+    if (pending().length) return say("ابتدا اطلاعات اقلام انتخابی را کامل کنید.");
+    if (ids.every(id => lineOf(id).unavailable)) {
+      return modal("پیش‌نمایش عدم تأمین", `<p>این اقلام بدون قیمت و پیش‌فاکتور به کارشناس اعلام می‌شوند.</p>
+        ${ids.map(id => `<p>${code(lineOf(id))}${esc(lineOf(id).title)}</p>`).join("")}`,
+        () => doSubmit(ids), "تأیید و ارسال", "بازگشت");
+    }
     if (requiresFile(ids) && !S.pfFile) return requestInvoice(ids);
-    if (!S.pfRead) return previewDialog(ids, true);
-    const ls = S.d.lines.filter((l) => ids.includes(l.id));
-    const pf = S.pfFile;
-    modal("ارسال مشخصات", `<p>مشخصات ${fa(ids.length)} قلم برای کارشناس فرستاده شود؟ تا تصمیم کارشناس، این اقلام قابل ویرایش نیستند.</p>
-      <p class="sp-muted">${ls.map((l) => l.unavailable ? `• ${code(l)}${esc(l.title)} — ندارم` : `• ${code(l)}${esc(l.title)} — ${qty(l.qty)} ${esc(l.unit || "")} × ${money(l.price)} ریال`).join("<br>")}</p>
-      <p class="sp-muted">🧾 ${esc(termsLine(S.termsDraft)) || "—"}</p>
-      <p>${pf ? `📄 همراه با پیش‌فاکتور «<b>${esc(pf.name)}</b>» — مرحلهٔ «تأیید و درخواست پیش‌فاکتور» لازم نیست.` : "📄 بدون پیش‌فاکتور — بعد از تأیید کارشناس می‌فرستید (یا اول با «📄 پیش‌فاکتور +» اضافه کنید)."}</p>`, async () => {
-      try {
-        if (pf) {
-          await api(`/sp/thread/${S.th}/submit-pf?ids=${ids.join(",")}&filename=${encodeURIComponent(pf.name)}`, { method: "POST", body: pf, headers: { "Content-Type": pf.type || "application/octet-stream" } });
-          S.pfFile = null;
-        } else await api(`/sp/thread/${S.th}/submit`, { json: { line_ids: ids } });
-        await loadThread();
-      } catch (e) { say(e.message); }
-    }, pf ? "📤 ارسال با پیش‌فاکتور" : "📤 ارسال", "انصراف");
+    return previewDialog(ids, true);
   }
 
   /* ---------- پیش‌فاکتورِ سامانه (فاز ۴؛ worker/pfdoc.js): پیش‌نمایش، چاپ به PDF و Word ---------- */
   /** پیش از پیش‌نمایش، کارت‌های تغییرکرده و شرایط ذخیره می‌شوند — پیش‌نمایش از همان مقدارهای ذخیره‌شده ساخته می‌شود */
   async function saveDirty() {
     const had = S.dirty.size > 0 || S.termsDirty;
-    for (const id of [...S.dirty]) await saveLine(id);
+    for (const id of [...S.dirty]) { S.excluded.delete(id); await saveLine(id); }
     if (S.termsDirty) await saveTerms();
     return had;
   }
@@ -1673,12 +1677,25 @@
       r = await api(`/sp/thread/${S.th}/preview`, { json: { line_ids: ids && ids.length ? ids : null } });
     } catch (e) { return say(e.message); }
     const send = !!(canSend && ids?.length && r.ready && !pending().length && ids.every((id) => lineOf(id)?.state === "ready"));
-    const miss = r.missing.length ? `<div class="tp-note warn">⛔ هنوز کامل نیست — خانه‌های قرمز را پر کنید${r.missing.some((m) => /^(qty|price):/.test(m)) ? " (مقدار یا قیمتِ بعضی اقلام هم مانده)" : ""}؛ بعد «آمادهٔ ارسال» و «📤 ارسال».</div>` : "";
-    const tail = send ? `<p class="sp-muted">با «📤 ارسال»، همین پیش‌فاکتور و مشخصاتِ ${fa(r.line_ids.length)} قلم برای کارشناس می‌رود و تا تصمیمِ او قابل ویرایش نیست.${S.pfFile ? ` پیوست: پیش‌فاکتورِ خودتان «${esc(S.pfFile.name)}».` : ""}</p>` : "";
+    const miss = r.missing.length ? `<div class="tp-note warn">⛔ هنوز کامل نیست — خانه‌های قرمز را پر کنید${r.missing.some((m) => /^(qty|price):/.test(m)) ? " (مقدار یا قیمتِ بعضی اقلام هم مانده)" : ""}؛ سپس «ارسال» را بزنید.</div>` : "";
+    const tail = send ? `<p>پاسخ ${fa(r.line_ids.length)} ردیف برای کارشناس ارسال شود؟${S.pfFile ? ` همراه فایل «${esc(S.pfFile.name)}»` : ""}</p>` : "";
     const declined = r.line_ids.map(lineOf).filter((l) => l?.unavailable);
     const notice = declined.length ? `<p>اعلام عدم تأمین همراه پیشنهاد: ${declined.map((l) => esc(tag(l, 80))).join("، ")}</p>` : "";
-    const d = modal("👁 پیش‌نمایش پیش‌فاکتور", `${notice}${miss}${pfTools()}<style>${r.css}</style><div class="sp-pfview">${r.html}</div>${tail}`,
-      send ? () => S.pfRead ? submitDialog(r.line_ids) : doSubmit(r.line_ids) : null, send ? "📤 ارسال برای کارشناس" : null, "بستن");
+    const amounts = r.totals;
+    const summary = amounts && send ? `<div class="rfq-review">
+      ${r.line_ids.map(lineOf).filter(l => !l.unavailable).map(l => `<div>
+        <strong>${esc(l.s_title || l.title)}${l.model_no ? " · مدل " + fa(l.model_no) : ""}</strong>
+        <div>${qty(l.qty)} ${esc(l.unit || "")} × ${money(l.price)} ریال</div>
+        ${l.prices ? `<div>${esc(pricesLine(l.prices))}</div>` : ""}
+        <small>${esc(termsLine(termsFor(l)))}</small>
+        ${l.note ? `<p>${esc(l.note)}</p>` : ""}</div>`).join("")}
+      <div><small>خالص ${money(amounts.sum)} + مالیات ${money(amounts.vat)}</small>
+        <strong>جمع نهایی · ${money(amounts.grand)} ریال</strong>
+        ${amounts.credit.map(c => `<div>اعتباری ${fa(c.m)} ماهه · ${money(c.grand)} ریال</div>`).join("")}</div></div>` : "";
+    const doc = `${pfTools()}<style>${r.css}</style><div class="sp-pfview">${r.html}</div>`;
+    const d = modal("پیش‌نمایش پاسخ", `${notice}${miss}${summary}${tail}
+      ${summary ? `<details class="rfq-document"><summary>مشاهده و دریافت پیش‌فاکتور کامل</summary>${doc}</details>` : doc}`,
+      send ? () => doSubmit(r.line_ids) : null, send ? "تأیید و ارسال" : null, "بازگشت");
     d.classList.add("sp-pfmodal");
     bindPfTools(d, { css: r.css, html: r.html, name: `پیش‌نمایش پیش‌فاکتور — درخواست ${S.d.thread.request_id}`,
       word: () => downloadDocx(`/sp/thread/${S.th}/preview?format=docx`, `پیش‌نمایش پیش‌فاکتور — درخواست ${S.d.thread.request_id}`, { line_ids: r.line_ids }) });
@@ -1692,26 +1709,38 @@
     bindPfTools(d, { css: r.css, html: r.html, name: r.name, word: () => downloadDocx(`/sp/bundle/${bid}/proforma?format=docx`, r.name) });
   }
   async function doSubmit(ids, offpfId) {
-    /* «پیش‌فاکتورِ رسمی 🔒»: اول سند (فایل‌گیر در همان کلیک)، سنجش و حکم، بعد ارسال با همان سند */
-    if (!offpfId && offpfLocked(ids)) return offpfUpload("submit", ids, (id) => doSubmit(ids, id));
+    if (S.submitting) return;
     if (!offpfId && requiresFile(ids) && !S.pfFile) return requestInvoice(ids);
-    if (offpfId) {
+    if (!offpfId && offpfLocked(ids)) {
+      S.submitting = true; app.inert = true;
       try {
-        const r = await api(`/sp/thread/${S.th}/submit`, { json: { line_ids: ids, offpf_id: offpfId } });
-        S.pfFile = null;
-        await loadThread();
-        return say(`پیشنهادتان با پیش‌فاکتورِ رسمیِ خودتان برای کارشناس فرستاده شد (بستهٔ ${fa(r.bundle_id)}). نتیجهٔ بررسی را در همین گفت‌وگو خبر می‌دهیم.`, "✓ فرستاده شد");
-      } catch (e) { return say(e.message); }
+        await offpfUpload("submit", ids, id => { S.submitting = false; return doSubmit(ids, id); });
+      } finally { S.submitting = false; app.inert = false; }
+      return;
     }
-    const pf = S.pfFile;
+    const tid = S.th;
+    const pf = !offpfId && ids.some(id => !lineOf(id).unavailable) && S.pfFile;
+    S.submitting = true; app.inert = true;
+    const wait = modal("در حال ارسال", '<p role="status">لطفاً صبر کنید…</p>', null, null);
+    wait.onclick = null;
     try {
       const r = pf
-        ? await api(`/sp/thread/${S.th}/submit-pf?ids=${ids.join(",")}&filename=${encodeURIComponent(pf.name)}`, { method: "POST", body: pf, headers: { "Content-Type": pf.type || "application/octet-stream" } })
-        : await api(`/sp/thread/${S.th}/submit`, { json: { line_ids: ids } });
-      S.pfFile = null;
-      await loadThread();
-      say(`پیشنهادتان با پیش‌فاکتورِ سامانه${pf ? " و پیوستِ پیش‌فاکتورِ خودتان" : ""} برای کارشناس فرستاده شد (بستهٔ ${fa(r.bundle_id)}). نتیجهٔ بررسی را در همین گفت‌وگو خبر می‌دهیم.`, "✓ فرستاده شد");
-    } catch (e) { say(e.message); }
+        ? await api(`/sp/thread/${tid}/submit-pf?ids=${ids.join(",")}&filename=${encodeURIComponent(pf.name)}`, { method:"POST", body:pf, headers:{ "Content-Type":pf.type || "application/octet-stream" } })
+        : await api(`/sp/thread/${tid}/submit`, { json:{line_ids:ids, offpf_id:offpfId} });
+      if (S.th !== tid) return;
+      S.pfFile = null; S.tab = "ready"; S.chatting = false; S.bot = []; S.flow = null;
+      const message = `پاسخ شما برای کارشناس ثبت شد. شماره پیگیری ${fa(r.bundle_id)}`;
+      try {
+        await loadThread(); $("#side").scrollTop = 0;
+        say(message, "ارسال موفق");
+      } catch {
+        if (S.th === tid) {
+          app.innerHTML = "";
+          say(message + " برای مشاهده نتیجه صفحه را تازه کنید.", "ارسال موفق");
+        }
+      }
+    } catch (e) { if (tid === S.th) say(e.message); }
+    finally { S.submitting = false; app.inert = false; wait.remove(); if (S.d) bindSide(); }
   }
   /** چاپ — مرورگر از همان پنجره «ذخیره به PDF» هم می‌دهد (ph-chat.js) */
   const printHtml = (title, css, html) => PH.printDoc(title, css, html, () => say("چاپ در این مرورگر باز نشد؛ فایل Word را بگیرید."));
@@ -1791,16 +1820,21 @@
 
   /* ---------- پیام‌های تازه (نظرسنجی سبک) ---------- */
   function addMsgs(list, mine) {
-    const fresh = (list || []).filter((m) => m.id > S.lastMsg);
+    if (!S.d) return;
+    const fresh = (list || []).filter(m => (!m.thread_id || m.thread_id === S.th) && m.id > S.lastMsg);
     if (!fresh.length) return;
     S.d.msgs.push(...fresh); S.lastMsg = fresh[fresh.length - 1].id;
+    if (!S.chatting && fresh.some(m => m.who === "e" && m.kind !== "event")) {
+      S.newChat = true;
+      $$("[data-contact]").forEach(b => { if (!$(".sp-badge", b)) b.insertAdjacentHTML("beforeend", '<span class="sp-badge">جدید</span>'); });
+    }
     renderChat(!!mine || chatScroll() == null);
   }
   let timer = null, tick = 0;
   function startPoll() { stopPoll(); timer = setInterval(poll, 6000); }
   function stopPoll() { if (timer) clearInterval(timer); timer = null; }
   async function poll() {
-    if (document.hidden || !S.th || S.busy || document.querySelector(".tp-modal-bg")) return;
+    if (document.hidden || !S.th || !S.d || S.busy || S.preparing || S.submitting || document.querySelector(".tp-modal-bg")) return;
     onPhoneMode();
     S.busy = true;
     try {
@@ -1809,8 +1843,14 @@
       if (tid !== S.th || !S.d) return;
       addMsgs(r.msgs);
       const typing = document.activeElement && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName);
-      if (r.rev !== S.rev && !S.dirty.size && !S.termsDirty && !typing && !S.flow) await loadThread();
-      if (++tick % 5 === 0 && S.threads.length > 1) { const d = await api("/sp/me"); S.threads = d.threads || S.threads; }
+      if (r.rev !== S.rev && !S.preparing && !S.submitting && !S.dirty.size && !S.termsDirty && !typing && !S.flow) await loadThread();
+      if (++tick % 5 === 0) {
+        const d = await api("/sp/me");
+        if (tid !== S.th) return;
+        const changed = d.threads?.some(t => !S.threads.some(x => t.id === x.id));
+        S.threads = d.threads || S.threads;
+        if (changed && S.tab === "home" && !S.chatting) renderAll();
+      }
       const ck = $(".ph-clock"); if (ck) ck.textContent = PH.clock();
     } catch (e) { if (e.status === 401 && !inTg) { stopPoll(); renderLogin("نشست شما تمام شده است؛ دوباره وارد شوید."); } }
     finally { S.busy = false; }

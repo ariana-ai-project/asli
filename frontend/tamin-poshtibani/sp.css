@@ -708,3 +708,94 @@ body.sp-sheet-on { overflow: hidden; }
 .sp-pf-notice {flex:1 0 100%;max-height:7em;overflow:auto;overflow-wrap:anywhere;}
 .sp-pf-required:not([hidden]) {display:inline-block;margin:4px;}
 .sp-pdf-bar {max-height:32vh;overflow:auto;}
+
+/* استعلام تأمین‌کننده، روی موبایل و دسکتاپ یک مسیر دارد. */
+.rfq-work:not([hidden]), .rfq-chat { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.rfq-work .sup-side { flex: 1; padding: 18px 16px 32px; scroll-padding-top: 70px; }
+.rfq-work .sup-in { width: min(940px,100%); color: var(--tp-fg); overflow-wrap: anywhere; }
+.rfq-work .sup-in:has(.rfq-intro) { max-width: 760px; }
+.rfq-head, .rfq-heading, .rfq-item header, .rfq-nav, .rfq-links {
+  display: flex; align-items: center; gap: 10px; flex-wrap: wrap; justify-content: space-between;
+}
+.rfq-head { margin: 0 2px 16px; }
+.rfq-head h1, .rfq-heading h2, .rfq-title { margin: 0; font-size: 1.12rem; font-weight: 800; }
+.rfq-head h1 bdi { color: var(--tp-accent); font-variant-numeric: tabular-nums; }
+.rfq-head select { width: auto; max-width: 100%; }
+.rfq-intro, .rfq-rows { background: var(--tp-surface); border: 1px solid var(--tp-line); border-radius: 22px; box-shadow: 0 14px 40px rgb(11 33 72 / 7%); }
+.rfq-intro { padding: clamp(14px,3vw,28px); }
+.rfq-heading { padding-bottom: 14px; border-bottom: 1px solid var(--tp-line); }
+.rfq-heading > span, .rfq-specs > span { font-size: .82rem; padding: 3px 10px; border-radius: 8px; background: var(--gl-fill); }
+.rfq-item { display: grid; grid-template-columns: auto minmax(0,1fr); gap: 12px; padding: 18px 0; border-bottom: 1px solid var(--tp-line); }
+.rfq-index { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 10px; background: var(--gl-fill-hover); color: var(--tp-accent); font-weight: 800; }
+.rfq-item header { line-height: 1.9; }
+.rfq-item header b { color: var(--tp-accent); font-size: .93rem; }
+.rfq-specs { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 7px; }
+.rfq-item p, .rfq-limits { margin: 7px 0 0; color: var(--tp-muted); font-size: .86rem; line-height: 1.9; white-space: pre-line; }
+.rfq-limits strong { color: var(--tp-fg); }
+.rfq-warning { margin: 12px 0; padding: 10px 14px; font-size: .86rem; background: rgb(248 155 32 / 12%); border-inline-start: 3px solid #e89427; border-radius: 8px; }
+.rfq-methods { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; margin: 22px 0 14px; }
+.rfq-methods .rfq-choice { min-height: 76px; gap: 12px; font-weight: 750; font-size: 1rem; text-align: start; white-space: normal; }
+.rfq-choice small { display: block; font-size: .78rem; font-weight: 400; }
+.rfq-links { justify-content: center; margin-top: 16px; }
+.rfq-contact svg { width: 17px; height: 17px; }
+.rfq-nav { position: sticky; top: -18px; z-index: 4; background: var(--tp-surface); padding: 10px; border: 1px solid var(--tp-line); border-radius: 14px; margin-bottom: 14px; }
+.rfq-nav .rfq-contact { margin-inline-start: auto; }
+.rfq-rows .sp-card { background: none; box-shadow: none; margin: 0; padding: 18px; border: 0; border-radius: 0; }
+.rfq-rows .sp-card + .sp-card { border-top: 1px solid var(--tp-line); }
+.rfq-rows .sp-availability { border: 0; margin: 10px 0 0; gap: 8px; padding: 0; }
+.rfq-rows .sp-availability label { background: var(--gl-fill); border: 1px solid transparent; margin: 0; padding: 8px 12px; border-radius: 10px; }
+.rfq-rows .sp-availability label:has(:checked) { border-color: var(--tp-accent); background: var(--gl-fill-hover); }
+.rfq-dock { flex: none; background: var(--tp-surface); border-top: 1px solid var(--tp-line); box-shadow: 0 -8px 28px #0618380a; padding: 12px 16px calc(12px + env(safe-area-inset-bottom)); }
+.rfq-dock-in { max-width: 940px; margin: auto; display: grid; grid-template-columns: 1fr minmax(144px,30%) 1fr; align-items: center; gap: 10px; text-align: center; }
+.rfq-dock-in [data-send-box] { min-height: 46px; font-size: 1rem; }
+.rfq-attachment { min-width: 0; display: flex; justify-content: center; align-items: center; flex-wrap: wrap; gap: 4px; }
+.rfq-attachment bdi { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; max-width: 76%; font-size: .83rem; }
+.rfq-attachment small { color: var(--tp-over); }
+.rfq-chat { width: min(760px,100%); margin: 0 auto; padding: 8px 0 0; gap: 8px; }
+.rfq-chat > button { align-self: center; }
+.sp-pfmodal .tp-acts, .sp-pdf-review .tp-acts { justify-content: center; }
+.sp-pfmodal .tp-acts .primary { min-width: 150px; }
+@media(max-width:620px) {
+  .rfq-work .sup-side { padding: 10px 10px 20px; scroll-padding-top: 110px; }
+  .rfq-head { margin-bottom: 10px; }
+  .rfq-head h1, .rfq-heading h2, .rfq-title { font-size: 1rem; }
+  .rfq-nav { top: -10px; gap: 5px; padding: 6px; justify-content: center; }
+  .rfq-nav .tp-btn.sm { padding: 7px; font-size: .78rem; }
+  .rfq-nav .rfq-contact { margin-inline-start: 0; }
+  .rfq-item { gap: 7px; padding: 14px 0; }
+  .rfq-index { width: 24px; height: 26px; font-size: .82rem; }
+  .rfq-methods { grid-template-columns: 1fr; gap: 8px; margin: 14px 0 0; }
+  .rfq-methods .rfq-choice { min-height: 60px; justify-content: flex-start; padding-inline: 18px; }
+  .rfq-rows .sp-card { padding: 12px; }
+  .rfq-rows .sp-availability label { font-size: .84rem; padding: 7px; }
+  .rfq-dock { padding: 8px 12px calc(8px + env(safe-area-inset-bottom)); }
+  .rfq-dock-in { grid-template-columns: 1fr auto; gap: 6px; }
+  .rfq-dock-in [data-send-box] { grid-column: 1/-1; grid-row: 2; }
+  .rfq-dock-in .sp-muted, .rfq-attachment small { font-size: .74rem; }
+  .rfq-attachment { justify-content: start; }
+  .rfq-attachment label.tp-btn { font-size: .76rem; padding: 5px 7px; }
+  .sp-pfmodal .tp-modal, .sp-pdf-review .tp-modal { padding-inline: 12px; }
+  .sp-pdf-review .sp-card { overflow-x: auto; }
+}
+
+.rfq-review { overflow-wrap: anywhere; }
+.rfq-review > div { border-top: 1px solid var(--tp-line); padding: 10px 0; }
+.rfq-review strong { display: block; color: var(--tp-fg); }
+.rfq-review > div:last-child { padding: 10px 14px; border-radius: 12px; background: var(--gl-fill); }
+.rfq-document summary { cursor: pointer; color: var(--tp-accent); font-weight: 600; }
+.rfq-document .sp-pftools { margin: 10px auto; }
+.sp-pfmodal .tp-modal:has(.rfq-review) { max-width: 580px; overflow-wrap: anywhere; }
+.sp-pfmodal .tp-modal:has(.rfq-document[open]) { max-width: min(880px, 96vw); }
+
+.rfq-footer { position: sticky; bottom: -32px; padding: 12px 0; background: var(--tp-surface); border-radius: 12px; }
+.rfq-footer .rfq-methods { margin: 0; }
+.rfq-footer .rfq-links { margin-top: 10px; }
+.rfq-footer .rfq-choice svg { width: 21px; height: 21px; flex-shrink: 0; }
+.rfq-intro { padding-bottom: 8px; }
+@media(max-width:620px) {
+  .rfq-footer { bottom: -20px; box-shadow: 0 -12px 16px -12px rgb(22 46 84 / 20%); }
+  .rfq-footer .rfq-methods { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .rfq-footer .rfq-choice { justify-content:center; text-align:center; font-size:.84rem; padding: 8px 3px; gap:4px; flex-direction:column; }
+  .rfq-footer .rfq-choice small { font-size:.69rem; }
+}
+@media(max-height:520px) { .rfq-footer, .rfq-nav { position:static; } }

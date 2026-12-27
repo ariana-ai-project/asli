@@ -101,6 +101,7 @@
 | `GET /sp/x/inbox` | corr.main | w/sp-api.js › spRoute |
 | `GET /sp/x/items` | corr.main | w/sp-api.js › spRoute |
 | `GET /sp/x/phones` | corr.main | w/sp-api.js › spRoute |
+| `GET /sp/x/quote/{}` | expert.quotes | w/sp-api.js › spRoute |
 | `GET /sp/x/thread/{}/neg` | corr.main | w/sp-api.js › spRoute |
 | `GET /sp/x/threads` | corr.main | w/sp-api.js › spRoute |
 | `GET /sreg/graph` | support.cr | w/cr-api.js › crRoute |
