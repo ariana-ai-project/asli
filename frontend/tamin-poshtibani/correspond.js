@@ -1099,12 +1099,11 @@
   async function afterDecide() { await loadList(); await loadThread(); }
 
   async function openUrl(path) {
-    const w = inTg ? null : window.open("", "_blank");
     try {
-      const d = await api(path);
-      if (inTg && window.Telegram && window.Telegram.WebApp && window.Telegram.WebApp.openLink) window.Telegram.WebApp.openLink(d.url);
-      else if (w) w.location = d.url; else location.href = d.url;
-    } catch (e) { if (w) w.close(); say(e.message); }
+      if (inTg && window.Telegram?.WebApp?.openLink) return window.Telegram.WebApp.openLink((await api(path)).url);
+      const base = (window.TAMIN_POSHTIBANI_CONFIG || {}).apiBase || "/tamin-poshtibani/api";
+      await PH.viewAttachment(base + path, { ...TP.authHeaders(), ...(inTg ? { "X-TG-Init": tgData } : {}) });
+    } catch (e) { say(e.message); }
   }
 
   /* --- پیش‌فاکتورِ سامانه (فاز ۴؛ worker/pfdoc.js): دیدن، چاپ به PDF و Word --- */

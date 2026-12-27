@@ -65,6 +65,9 @@ test("ورود مدیر با رقم فارسی خطای داخلی نمی‌ده
 test("کادر ورود پنل‌ها: فقط چهار خانه (ui.js؛ تصمیم مالک مهر ۱۴۰۵) و تبدیل رقم فارسی پیش از ارسال", () => {
   const expert = readFileSync(resolve(FRONT, "expert.js"), "utf8");
   const manager = readFileSync(resolve(FRONT, "manager.js"), "utf8");
+  const supplier = readFileSync(resolve(FRONT, "supplier.js"), "utf8");
+  assert.match(supplier, /len: legacy \? 6 : 4, max: legacy \? 6 : 4/);
+  assert.match(supplier, /data-attach-source checked/);
   const shared = readFileSync(resolve(FRONT, "shared.js"), "utf8");
   const ui = readFileSync(resolve(FRONT, "ui.js"), "utf8");
   /* مهر ۱۴۰۵: کارتِ ورود با چهار خانه و بس — خانه‌ای اضافه نمی‌شود (TP.ui.login)؛ هر خانه فقط رقمِ لاتین‌شده می‌پذیرد */

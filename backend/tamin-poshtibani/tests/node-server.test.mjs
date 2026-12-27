@@ -70,6 +70,10 @@ test("static assets: HTML, HEAD, range, ETag and traversal guard", async () => {
   assert.equal(page.status, 200);
   assert.match(page.headers.get("content-type"), /text\/html/);
   assert.match(await page.text(), /<!DOCTYPE html>/i);
+  for (const file of ["supplier.js", "sp.css"]) {
+    const asset = await assets.match(new Request("https://example.com/tamin-poshtibani/" + file, { method: "HEAD" }));
+    assert.equal(asset.headers.get("cache-control"), "no-cache");
+  }
 
   const head = await assets.match(new Request("https://example.com/manifest.json", { method: "HEAD" }));
   assert.equal(head.status, 200);
@@ -91,7 +95,7 @@ test("Node HTTP server runs the real Worker API and static frontend", async (t) 
   const app = createNodeServer({
     db,
     assetsDirectory: FRONTEND,
-    env: { MANAGER_CODE: "1234", SITE_ORIGIN: "https://example.com", D1_GUARD: "off" },
+    env: { MANAGER_CODE: "1234", SITE_ORIGIN: "https://example.com", D1_GUARD: "off", ASLI_REVISION: "a".repeat(40) },
   });
   t.after(async () => { if (app.server.listening) await app.close(); });
   await new Promise((resolveListen, reject) => {
@@ -103,6 +107,7 @@ test("Node HTTP server runs the real Worker API and static frontend", async (t) 
 
   const health = await fetch(`${base}/tamin-poshtibani/api/health`);
   assert.equal(health.status, 200);
+  assert.equal(health.headers.get("x-asli-revision"), "a".repeat(40));
   const body = await health.json();
   assert.equal(body.ok, true);
   assert.equal(body.schema, true);

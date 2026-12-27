@@ -128,6 +128,21 @@ async function signed(env, key, seconds = 300) {
   return store.signedUrl(key, seconds);
 }
 
+// Keep signed links for existing clients. The panel streams only after checking thread access.
+async function attachment(env, key, name, mime) {
+  const store = storage(env);
+  if (!store) throw new HttpError("انبار فایل در دسترس نیست.", 503);
+  const file = await store.get(key);
+  if (!file) throw new HttpError("پیوست در انبار پیدا نشد.", 404);
+  const type = T(mime || file.contentType).split(";")[0].trim().toLowerCase();
+  const safe = /^(application\/pdf|image\/(png|jpeg|webp|gif))$/.test(type);
+  return new Response(file.body, { headers: {
+    "content-type": safe ? type : "application/octet-stream",
+    "content-disposition": "attachment; filename*=UTF-8''" + encodeURIComponent(name || "file"),
+    "x-content-type-options": "nosniff", "cache-control": "private, no-store",
+  } });
+}
+
 /**
  * مسیرهای /sp/*؛ اگر مسیر مال این‌جا نیست null.
  * deps: {requireExpert, readJson, json} از api.js — همان احراز کارشناس و همان شکلِ پاسخ.
@@ -221,10 +236,12 @@ export async function spRoute(request, env, ctx, path, m, url, deps) {
   }
   if ((mm = /^\/sp\/file\/(\d+)\/url$/.exec(path)) && m === "GET") {
     const f = await C.fileFor(env, who, mm[1]);
+    if (url.searchParams.get("content") === "1") return attachment(env, f.skey, f.filename, f.mime);
     return json({ url: await signed(env, f.skey), name: f.filename });
   }
   if ((mm = /^\/sp\/bundle\/(\d+)\/pf-url$/.exec(path)) && m === "GET") {
     const b = await C.proformaOfBundle(env, who, mm[1]);
+    if (url.searchParams.get("content") === "1") return attachment(env, b.pf_key, b.pf_name, b.pf_mime);
     return json({ url: await signed(env, b.pf_key), name: b.pf_name });
   }
   /* پیش‌فاکتورِ تولیدیِ یک بسته (فاز ۴؛ worker/pfdoc.js): format=docx فایل Word، وگرنه HTMLِ همان برای دیدن و چاپ به PDF */

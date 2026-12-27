@@ -1,0 +1,5 @@
+server/*.sh text eol=lf
+server/*.service text eol=lf
+server/*.timer text eol=lf
+server/*.py text eol=lf
+frontend/vendor/pdfjs-*/** -text -diff

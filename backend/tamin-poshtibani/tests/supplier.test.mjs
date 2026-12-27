@@ -78,6 +78,10 @@ globalThis.fetch = async (url, init = {}) => {
   if (u.startsWith("https://sb.test/storage/v1/object/")) {
     const request = new Request(u, init);
     calls.push({ bot: "store", method: request.method, url: u, bytes: await request.arrayBuffer() });
+    if (request.method === "GET") {
+      const upload = calls.findLast(c => c.bot === "store" && c.method === "POST" && c.url === u);
+      if (upload) return new Response(upload.bytes);
+    }
     return R({ Key: "x" });
   }
   if (u.startsWith("https://ai.test/")) { calls.push({ bot: "ai", body: JSON.parse(init.body) }); return R(aiReply); }
@@ -107,6 +111,22 @@ async function call(path, { method, body, headers, raw } = {}) {
   return { status: res.status, data };
 }
 const EX = { "X-Expert-Code": "9001" };
+async function checkAttachment(path, headers, name, bytes) {
+  const preview = (h) => route(new Request("https://site.test/tamin-poshtibani/api" + path + "?content=1", { headers: h }), env, ctx);
+  const n = calls.length;
+  assert.ok((await preview({ "X-Expert-Code": "9002" })).status >= 400);
+  assert.ok((await preview({})).status >= 400);
+  assert.equal(calls.slice(n).filter(c => c.bot === "store").length, 0);
+  for (const h of [EX, headers]) {
+    const r = await preview(h);
+    assert.equal(r.status, 200);
+    assert.equal(r.headers.get("content-type"), "application/pdf");
+    assert.equal(r.headers.get("content-disposition"), "attachment; filename*=UTF-8''" + encodeURIComponent(name));
+    assert.match(r.headers.get("cache-control"), /no-store/);
+    assert.deepEqual(Buffer.from(await r.arrayBuffer()), Buffer.from(bytes));
+  }
+  assert.match((await call(path, { headers })).data.url, /^https:\/\/sb.test\//);
+}
 const since = (n) => calls.slice(n);
 const sent = (from, bot, chat) => since(from).filter((c) => c.bot === bot && c.method === "sendMessage" && (chat == null || String(c.body.chat_id) === String(chat)));
 /** هر پیامی که به گفت‌وگو رسید — تازه یا ویرایشِ همان کارت */
@@ -247,6 +267,7 @@ test("مشخصات: لایهٔ قفل تغییر نمی‌کند، لایهٔ ت
   for (const id of [l1.id, l2.id]) assert.equal((await call(`/sp/line/${id}/ready`, { headers: H, body: { on: true } })).status, 200);
   const up = await call(`/sp/line/${l1.id}/file?filename=cert.pdf&label=${encodeURIComponent("گواهی کیفیت")}&note=x`, { headers: { ...H, "Content-Type": "application/pdf" }, raw: "PDF" });
   assert.equal(up.status, 200, JSON.stringify(up.data));
+  await checkAttachment(`/sp/file/${up.data.id}/url`, H, "cert.pdf", "PDF");
   const noLabel = await call(`/sp/line/${l1.id}/file?filename=a.pdf`, { headers: H, raw: "PDF" });
   assert.equal(noLabel.status, 400, "پیوست بی برچسب نه");
 });
@@ -876,6 +897,7 @@ test("«📄 پیش‌فاکتور +» در پنل وب: مشخصات و پیش�
   assert.equal(sub.data.state, "proforma");
   const b = DB.raw.prepare("SELECT * FROM sp_bundles WHERE id=?").get(sub.data.bundle_id);
   assert.deepEqual([b.state, b.pf_name], ["proforma", "pf6.pdf"]);
+  await checkAttachment(`/sp/bundle/${b.id}/pf-url`, H, "pf6.pdf", pdf);
   assert.equal(DB.raw.prepare("SELECT state FROM sp_lines WHERE id=?").get(id).state, "proforma");
   const ev = (await call(`/sp/thread/${th}`, { headers: EX })).data.msgs.filter((m) => m.kind === "event").pop();
   assert.match(ev.body, /مشخصات ۱ قلم برای بررسی فرستاده شد همراه با پیش‌فاکتور «pf6\.pdf»/);

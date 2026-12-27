@@ -21,9 +21,9 @@
 | مسیر | پاسخ‌گو | ماژول‌هایی که صدا می‌زند | در تست |
 |---|---|---|---|
 | `DELETE /sp/file/{}` | w/sp-api.js › spRoute | w/sp-core.js#delFile، w/storage.js#storage | — |
-| `GET /sp/bundle/{}/pf-url` | w/sp-api.js › spRoute | w/sp-core.js#proformaOfBundle | — |
+| `GET /sp/bundle/{}/pf-url` | w/sp-api.js › spRoute | w/sp-core.js#proformaOfBundle | ✓ |
 | `GET /sp/bundle/{}/proforma` | w/sp-api.js › spRoute | w/pfdoc.js#PROFORMA_CSS، w/pfdoc.js#proformaHtml، w/pfdoc.js#renderProformaDoc، w/sp-core.js#DOCX_MIME، w/sp-core.js#bundleProforma، w/sp-core.js#proformaInput | ✓ |
-| `GET /sp/file/{}/url` | w/sp-api.js › spRoute | w/sp-core.js#fileFor | — |
+| `GET /sp/file/{}/url` | w/sp-api.js › spRoute | w/sp-core.js#fileFor | ✓ |
 | `GET /sp/me` | w/sp-api.js › spRoute | w/sp-core.js#COMPANY، w/sp-core.js#FILE_LABELS، w/sp-core.js#TERM_ENUMS، w/sp-core.js#TERM_FA، w/sp-core.js#TERM_REQUIRED، w/sp-core.js#botLink، … | ✓ |
 | `GET /sp/msg/{}/voice` | w/sp-api.js › spRoute | w/sp-core.js#voiceOf، w/storage.js#storage | ✓ |
 | `GET /sp/poll` | w/sp-api.js › spRoute | w/neg-view.js#NEG_SIG_SQL، w/neg-view.js#negSig، w/sp-core.js#poll، w/sp-core.js#threadFor | ✓ |
@@ -90,7 +90,7 @@
 خواندن: ai_agents، ai_props، ai_threads، assignments، cr_facts، cr_turns، experts، final_calls، items، requests
 هم‌نویس‌های همین جدول‌ها: bot.sp، bot.team، corr.main، engine.ai، engine.structure، expert.finalcall، expert.quotes، infra.core، login.supplier، manager.desk، notify.sms، notify.telegram، support.ai، support.cm، support.fb
 
-## تست‌ها (26)
+## تست‌ها (28)
 - ai-agent.test.mjs
 - ai-mode-live.test.mjs
 - ai-phase2.test.mjs
@@ -105,8 +105,10 @@
 - final-call.test.mjs
 - item-models.test.mjs
 - layer-locks.test.mjs
+- login.test.mjs
 - multiprice.test.mjs
 - neg-view.test.mjs
+- node-server.test.mjs
 - orphans.test.mjs
 - phase4.test.mjs
 - phase4b3.test.mjs
@@ -119,7 +121,7 @@
 - w3-props.test.mjs
 
 ```
-node --test backend/tamin-poshtibani/tests/ai-agent.test.mjs backend/tamin-poshtibani/tests/ai-mode-live.test.mjs backend/tamin-poshtibani/tests/ai-phase2.test.mjs backend/tamin-poshtibani/tests/ai-phase3.test.mjs backend/tamin-poshtibani/tests/ai-rates.test.mjs backend/tamin-poshtibani/tests/cr-boxes.test.mjs backend/tamin-poshtibani/tests/cr-doc.test.mjs backend/tamin-poshtibani/tests/cr-firstmsg.test.mjs backend/tamin-poshtibani/tests/cr-hold.test.mjs backend/tamin-poshtibani/tests/cr-registry.test.mjs backend/tamin-poshtibani/tests/cr-turn.test.mjs backend/tamin-poshtibani/tests/final-call.test.mjs backend/tamin-poshtibani/tests/item-models.test.mjs backend/tamin-poshtibani/tests/layer-locks.test.mjs backend/tamin-poshtibani/tests/multiprice.test.mjs backend/tamin-poshtibani/tests/neg-view.test.mjs backend/tamin-poshtibani/tests/orphans.test.mjs backend/tamin-poshtibani/tests/phase4.test.mjs backend/tamin-poshtibani/tests/phase4b3.test.mjs backend/tamin-poshtibani/tests/phase4b4.test.mjs backend/tamin-poshtibani/tests/phones-multi.test.mjs backend/tamin-poshtibani/tests/sp-ai.test.mjs backend/tamin-poshtibani/tests/supplier.test.mjs backend/tamin-poshtibani/tests/takeover.test.mjs backend/tamin-poshtibani/tests/terms-company.test.mjs backend/tamin-poshtibani/tests/w3-props.test.mjs
+node --test backend/tamin-poshtibani/tests/ai-agent.test.mjs backend/tamin-poshtibani/tests/ai-mode-live.test.mjs backend/tamin-poshtibani/tests/ai-phase2.test.mjs backend/tamin-poshtibani/tests/ai-phase3.test.mjs backend/tamin-poshtibani/tests/ai-rates.test.mjs backend/tamin-poshtibani/tests/cr-boxes.test.mjs backend/tamin-poshtibani/tests/cr-doc.test.mjs backend/tamin-poshtibani/tests/cr-firstmsg.test.mjs backend/tamin-poshtibani/tests/cr-hold.test.mjs backend/tamin-poshtibani/tests/cr-registry.test.mjs backend/tamin-poshtibani/tests/cr-turn.test.mjs backend/tamin-poshtibani/tests/final-call.test.mjs backend/tamin-poshtibani/tests/item-models.test.mjs backend/tamin-poshtibani/tests/layer-locks.test.mjs backend/tamin-poshtibani/tests/login.test.mjs backend/tamin-poshtibani/tests/multiprice.test.mjs backend/tamin-poshtibani/tests/neg-view.test.mjs backend/tamin-poshtibani/tests/node-server.test.mjs backend/tamin-poshtibani/tests/orphans.test.mjs backend/tamin-poshtibani/tests/phase4.test.mjs backend/tamin-poshtibani/tests/phase4b3.test.mjs backend/tamin-poshtibani/tests/phase4b4.test.mjs backend/tamin-poshtibani/tests/phones-multi.test.mjs backend/tamin-poshtibani/tests/sp-ai.test.mjs backend/tamin-poshtibani/tests/supplier.test.mjs backend/tamin-poshtibani/tests/takeover.test.mjs backend/tamin-poshtibani/tests/terms-company.test.mjs backend/tamin-poshtibani/tests/w3-props.test.mjs
 ```
 
 ## مرتبط

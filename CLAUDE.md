@@ -22,7 +22,7 @@
 
 ## قاعده‌ها
 
-- push به `main` خودکار مستقر می‌شود (Workers Builds). پیش از آن `origin/main` را fetch و merge کن و همهٔ تست‌ها را بزن.
+- مقصد اصلی شاخهٔ `main` مخزن `ariana-ai-project/asli` و آدرس `https://assistant.ariana-co.com:1413` است. پیش از push آخرین تغییرات را دریافت و تست کن. بعد از push نتیجهٔ CI و هدر `X-Asli-Revision` مسیر `/tamin-poshtibani/api/health` روی همین دامنه را با هش کامل کامیت تطبیق بده. راه‌اندازی تایمر انتشار روی VPS در README آمده است. موفقیت Workers Builds انتشار روی VPS را تأیید نمی‌کند.
 - D1ِ واقعی: اول فقط خواندن. نوشتن فقط وقتی لازم باشد، و تعدادش را گزارش کن. ستونِ تازه از راهِ `COLUMN_MIGRATIONS`ِ `worker/api.js`.
 - متنِ رابط فارسی است. اگر رفتار یا متنِ یک بخش عوض شد، موضوعِ همان کلید در `frontend/tamin-poshtibani/help-content.js` را هم اصلاح کن و `node backend/tamin-poshtibani/tools/build-help-knowledge.mjs` را بزن.
 - پنل پشتیبانی همهٔ مسیرها را با پیشوندِ `/support` می‌فرستد (`api("/x")` یعنی `/support/x`). پس در `support-panel.js` و تب‌هایش `api("/support/...")` ننویس.

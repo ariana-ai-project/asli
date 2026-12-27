@@ -1,0 +1,12 @@
+[Unit]
+Description=Publish tested ariana-ai-project/asli main
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 -I /usr/local/lib/asli-release.py
+TimeoutStartSec=15min
+PrivateTmp=true
+ProtectHome=true
+NoNewPrivileges=true

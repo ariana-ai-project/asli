@@ -131,6 +131,7 @@
     clearTimeout(idleTimer);
     stopPoll();
     S.th = null; S.d = null; S.threads = []; S.dirty.clear(); S.termsDirty = false;
+    $$("dialog.sp-attachment").forEach((modal) => modal.close());
     $$(".tp-modal-bg").forEach((modal) => modal.remove());
     if (revoke) fetch(API + "/sp/logout", {
       method: "POST", keepalive: true,
@@ -1782,12 +1783,10 @@
     } catch (e) { say(e.message); }
   }
   async function openUrl(path) {
-    const w = inTg ? null : window.open("", "_blank");
     try {
-      const d = await api(path);
-      if (inTg && window.Telegram && window.Telegram.WebApp && window.Telegram.WebApp.openLink) window.Telegram.WebApp.openLink(d.url);
-      else if (w) w.location = d.url; else location.href = d.url;
-    } catch (e) { if (w) w.close(); say(e.message); }
+      if (inTg && window.Telegram?.WebApp?.openLink) return window.Telegram.WebApp.openLink((await api(path)).url);
+      await PH.viewAttachment(API + path, authHeaders());
+    } catch (e) { say(e.message); }
   }
 
   /* ---------- پیام‌های تازه (نظرسنجی سبک) ---------- */

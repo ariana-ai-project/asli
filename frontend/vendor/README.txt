@@ -7,3 +7,5 @@ lenis-1.3.26.min.js          npm lenis@1.3.26  dist/lenis.min.js          MIT �
 
 نام‌ها نسخه دارند: نسخهٔ تازه = نامِ تازه (و پیش‌کشِ sw.js و نشانی‌ها در صفحه‌ها).
 کجا: صفحهٔ اول — هر سه (js/main.js: موتورِ اسکرولِ داستان و کارت‌ها)؛ پنل‌ها — فقط gsap (tamin-poshtibani/ui-motion.js).
+pdfjs-6.5.438/   npm pdfjs-dist@6.5.438   legacy/build/pdf{,.worker}.min.mjs   Apache-2.0 (LICENSE)
+نمایش محلی پیوست‌ها در ph-chat.js، بدون ارسال سند به سرویس بیرونی

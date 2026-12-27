@@ -2735,8 +2735,10 @@
     "backend/tamin-poshtibani/tests/final-call.test.mjs",
     "backend/tamin-poshtibani/tests/item-models.test.mjs",
     "backend/tamin-poshtibani/tests/layer-locks.test.mjs",
+    "backend/tamin-poshtibani/tests/login.test.mjs",
     "backend/tamin-poshtibani/tests/multiprice.test.mjs",
     "backend/tamin-poshtibani/tests/neg-view.test.mjs",
+    "backend/tamin-poshtibani/tests/node-server.test.mjs",
     "backend/tamin-poshtibani/tests/orphans.test.mjs",
     "backend/tamin-poshtibani/tests/phase4.test.mjs",
     "backend/tamin-poshtibani/tests/phase4b3.test.mjs",
@@ -14873,7 +14875,8 @@
     "expert.app",
     "infra.ui",
     "login.expert",
-    "manager.app"
+    "manager.app",
+    "sup.panel"
    ],
    "imports": [
     "backend/tamin-poshtibani/tests/run.mjs",
@@ -14944,7 +14947,8 @@
   {
    "file": "backend/tamin-poshtibani/tests/node-server.test.mjs",
    "features": [
-    "infra.core"
+    "infra.core",
+    "sup.panel"
    ],
    "imports": [
     "server/assets.mjs",

@@ -65,6 +65,9 @@ export function createNodeServer(options = {}) {
     try {
       const request = nodeRequest(req);
       const response = await assets.match(request) || await worker.fetch(request, env, ctx);
+      if (new URL(request.url).pathname === "/tamin-poshtibani/api/health" && /^[0-9a-f]{40}$/.test(env.ASLI_REVISION || "")) {
+        res.setHeader("X-Asli-Revision", env.ASLI_REVISION);
+      }
       await nodeResponse(response, req, res);
     } catch (error) {
       console.error("request failed", error);

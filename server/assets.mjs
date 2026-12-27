@@ -85,7 +85,7 @@ export function createAssets(directory) {
     const etag = `W/"${stat0.size.toString(16)}-${Math.floor(stat0.mtimeMs).toString(16)}"`;
     const headers = new Headers({
       "Accept-Ranges": "bytes",
-      "Cache-Control": extname(file) === ".html" || file.endsWith(`${sep}sw.js`) ? "no-cache" : "public, max-age=3600",
+      "Cache-Control": /\.(html|css|m?js)$/i.test(file) ? "no-cache" : "public, max-age=3600",
       "Content-Type": MIME[extname(file).toLowerCase()] || "application/octet-stream",
       "ETag": etag,
       "Last-Modified": stat0.mtime.toUTCString(),

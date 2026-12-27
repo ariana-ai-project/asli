@@ -327,5 +327,104 @@
     setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 4000);
   }
 
-  window.PH = { fa, esc, money, qty, hm, stamp, dayKey, durTxt, I, EV_HEAD, evItems, evCard, feed, screen, frame, grow, bindComposer, bindVoices, clock, printDoc, saveBlob, lockView, fitView, outboxMsgs };
+  // Render a single page at a time, including in browsers without a native PDF viewer.
+  async function renderPdf(blob, status, signal) {
+    status.textContent = "در حال آماده‌سازی پیش‌نمایش…";
+    const pdfjs = await import("../vendor/pdfjs-6.5.438/pdf.min.mjs");
+    pdfjs.GlobalWorkerOptions.workerSrc = "/vendor/pdfjs-6.5.438/pdf.worker.min.mjs";
+    const data = await blob.arrayBuffer();
+    if (signal.aborted) return;
+    const task = pdfjs.getDocument({ data, isEvalSupported: false, useWasm: false });
+    signal.addEventListener("abort", () => task.destroy().catch(() => {}), { once: true });
+    const doc = await task.promise;
+    if (signal.aborted) return;
+    status.innerHTML = '<button type="button" class="tp-btn">قبلی</button> <span></span> <button type="button" class="tp-btn">بعدی</button>';
+    const [prev, next] = status.querySelectorAll("button");
+    const canvas = document.createElement("canvas");
+    // PDF positions each glyph itself. Inheriting RTL shifts glyphs by their widths.
+    canvas.dir = "ltr";
+    status.after(canvas);
+    async function show(n) {
+      prev.disabled = next.disabled = true;
+      try {
+        const page = await doc.getPage(n);
+        if (signal.aborted) return;
+        const size = page.getViewport({ scale: 1 });
+        const viewport = page.getViewport({ scale: Math.min(1800 / size.width, 2600 / size.height) });
+        canvas.width = viewport.width;
+        canvas.height = viewport.height;
+        await page.render({ canvasContext: canvas.getContext("2d"), viewport }).promise;
+        page.cleanup();
+        const label = "صفحهٔ " + fa(n) + " از " + fa(doc.numPages);
+        canvas.setAttribute("aria-label", label);
+        status.querySelector("span").textContent = label;
+        prev.onclick = () => show(n - 1);
+        next.onclick = () => show(n + 1);
+        prev.disabled = n === 1;
+        next.disabled = n === doc.numPages;
+      } catch {
+        canvas.remove();
+        status.textContent = "پیش‌نمایش این صفحه ممکن نیست. فایل را دانلود کنید.";
+      }
+    }
+    await show(1);
+  }
+
+  // Keep the conversation open even when the browser blocks popups.
+  async function viewAttachment(path, headers) {
+    const dialog = document.createElement("dialog");
+    dialog.className = "tp-modal sp-attachment";
+    dialog.setAttribute("aria-label", "پیوست");
+    dialog.innerHTML = `<h3>پیوست</h3><div role="status">در حال دریافت فایل…</div>
+      <div class="tp-acts"><button type="button" class="tp-btn primary" disabled>دانلود فایل</button>
+      <button type="button" class="tp-btn" autofocus>بستن</button></div>`;
+    const [download, close] = dialog.querySelectorAll("button");
+    const status = dialog.querySelector('[role="status"]');
+    const controller = new AbortController();
+    let src;
+    close.onclick = () => dialog.close();
+    dialog.onclose = () => {
+      controller.abort();
+      if (src) URL.revokeObjectURL(src);
+      dialog.remove();
+    };
+    document.body.appendChild(dialog);
+    dialog.showModal();
+    try {
+      const res = await fetch(path + "?content=1", { headers, signal: controller.signal, cache: "no-store" });
+      if (!res.ok) {
+        const error = await res.json().catch(() => null);
+        status.textContent = error?.error || "دریافت پیوست ممکن نشد. دوباره تلاش کنید.";
+        return;
+      }
+      const disposition = res.headers.get("content-disposition") || "";
+      const name = decodeURIComponent(/filename\*=UTF-8''([^;]+)/i.exec(disposition)?.[1] || "file");
+      const blob = await res.blob();
+      if (!dialog.open) return;
+      if (!blob.size || !disposition) throw new Error();
+      dialog.querySelector("h3").textContent = name;
+      download.disabled = false;
+      download.onclick = () => saveBlob(blob, name);
+      if (blob.type === "application/pdf" || (blob.type === "application/octet-stream" && /\.pdf$/i.test(name))) {
+        await renderPdf(blob, status, controller.signal).catch(() => {
+          status.textContent = "پیش‌نمایش این سند ممکن نیست. فایل را دانلود کنید.";
+        });
+        return;
+      }
+      if (!/^image\/(png|jpeg|webp|gif)$/.test(blob.type)) {
+        status.textContent = "برای مشاهدهٔ این نوع فایل آن را دانلود کنید.";
+        return;
+      }
+      status.textContent = "";
+      const preview = document.createElement("img");
+      preview.alt = name;
+      preview.onerror = () => { status.textContent = "نمایش تصویر ممکن نیست. فایل را دانلود کنید."; };
+      preview.src = src = URL.createObjectURL(blob);
+      status.after(preview);
+    } catch {
+      if (dialog.open) status.textContent = "دریافت پیوست ممکن نشد. اتصال را بررسی و دوباره تلاش کنید.";
+    }
+  }
+
+  window.PH = { fa, esc, money, qty, hm, stamp, dayKey, durTxt, I, EV_HEAD, evItems, evCard, feed, screen, frame, grow, bindComposer, bindVoices, clock, printDoc, saveBlob, viewAttachment, lockView, fitView, outboxMsgs };
 })();
