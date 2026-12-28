@@ -150,4 +150,11 @@ test("own open requests, explicit number and voice follow-ups use live records w
   assert.equal(c.phone,"09120001234");assert.equal(c.aid,10);assert.deepEqual(c.ids,[10,11]);
   assert.equal((await api("prepare",c)).status,200);
   assert.equal(count(),before);assert.equal(requests,1);
+  const named=await ask("درخواست ۱۳۸۰۱۳۸ رو باز کن و برای فروشگاه آزمایشی یه استعلام بفرست، شماره‌ش رو می‌گم");
+  assert.equal(named.action.supplier,"فروشگاه آزمایشی");
+  const generic=await ask("برای این تأمین‌کننده استعلام بفرست");
+  assert.equal(generic.action.supplier,"");
+  const compound=await ask("برای میلگرد از فروشگاه نمونه استعلام بگیر");
+  assert.equal(compound.action.supplier,"فروشگاه نمونه");
+  assert.equal(count(),before);
 });

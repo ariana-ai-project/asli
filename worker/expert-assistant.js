@@ -51,6 +51,17 @@ function requestedNumber(text){
 function contactNumbers(text) {
   return [...new Set([...spokenDigits(text).matchAll(/(?<!\d)(?:\+?98|0098|0)[ -]*9(?:[ -]*\d){9}(?!\d)/g)].map(m=>normPhone(m[0])))];
 }
+// If the model asks for a phone instead of returning a full plan, keep names
+// explicitly delimited in the utterance. Do not treat pronouns as supplier names.
+function namedSupplier(text) {
+  const name=text.match(/(?:^|\s)(?:برای|واسه|از|به)\s+([^،,؟!.\n]{1,65}?)\s+(?:(?:یه|یک)\s+)?(?:استعلام|قیمت\s+(?:بگیر|بپرس)|(?:با |به )?شماره|۰۹|09)/u)?.[1]?.split(/\s+(?:از|برای|واسه|به)\s+/).at(-1);
+  if(!name||/درخواست|فروشنده رو|همه|اقلام|قلم|قیمت|استعلام|بفرست|بگیر|\d|[۰-۹]/.test(name))return "";
+  return validName(clean(name));
+}
+function validName(value) {
+  const normalized=nkey(value).replace(/أ/g,"ا");
+  return /^(?:(?:همین|اون|آن|این|یه|یک) )?(?:تامین کننده|فروشنده|طرف|شرکت|مخاطب|شخص|ناشناس|نامشخص)$/.test(normalized) ? "" : value;
+}
 function selection(text,rows){
   const q=nkey(text);
   const open=rows.filter(x=>x.state==="open");
@@ -120,7 +131,8 @@ export async function plan(env,ex,b){
   if(continuing && (phones.length || selection(text,targetRows).length || !draft.supplier) && !/چطور|چگونه|راهنما|\?|؟/.test(q)){
     const items=targetRows.filter(r=>r.state==="open");
     const ids=selection(text,items);
-    const supplied=clean(text.replace(/^(?:نام|اسم)?\s*(?:تأمین|تامین)\s*کننده\s*/,"").replace(/(?:با |به )?شماره.*$/,""));
+    const supplied=validName(clean(text.replace(/^(?:نام|اسم)(?:ش|شون)?\s+/,"")
+      .replace(/^(?:تأمین|تامین)\s*کننده\s+/,"").replace(/(?:با |به )?شماره.*$/,"").replace(/\s+(?:است|هست)[.!]?$/, "")));
     const supplier=clean(draft.supplier)||(!phones.length && !/همه|اقلام|قلم|شماره|استعلام|قیمت/.test(q) ? supplied : "");
     if(items.length && (phones.length || supplier!==draft.supplier || !draft.ids?.length&&ids.length)){
       const action={kind:"rfq",aid:target,page:"history",request:items[0].request,supplier,
@@ -139,7 +151,7 @@ export async function plan(env,ex,b){
   try { if(avalKey(env)) p=await chatCompletion(env,messages); } catch (e) { if(!(e instanceof HttpError)) throw e; }
   if(!p){p=offline(text,c);degraded=true;}
   if(wantQuote && (!p.action || ["help","open"].includes(p.action))) {
-    p={action:"rfq",aid:target,ids:selection(text,targetRows),reply:"اطلاعات استعلام را بررسی کنید."};
+    p={action:"rfq",aid:target,supplier:p.supplier,ids:selection(text,targetRows),reply:"اطلاعات استعلام را بررسی کنید."};
   }
   const result={reply:clean(p.reply,1500),degraded};
   if(!["open","rfq","message","history","commission","smart","notes"].includes(p.action))return result;
@@ -170,8 +182,8 @@ export async function plan(env,ex,b){
     a.phone=phones.length===1 ? phones[0] : continuing && !phones.length ? available.at(-1)||"" : "";
     if(!spokenDigits(text).replace(/[ -]/g,"").includes(a.phone.slice(1)) && (!modelPhone || modelPhone!==a.phone))a.phone="";
     if(available.length>1&&!spokenDigits(text).replace(/[ -]/g,"").includes(a.phone.slice(1)))a.phone="";
-    const supplier=clean(p.supplier);
-    a.supplier=supplier && nkey(input).includes(nkey(supplier)) ? supplier : continuing ? clean(draft.supplier) : "";
+    const supplier=validName(clean(p.supplier));
+    a.supplier=namedSupplier(text) || (supplier && nkey(text).includes(nkey(supplier)) ? supplier : continuing ? clean(draft.supplier) : "");
     a.items=rows.filter(r=>r.state==="open");
     if(!a.items.length)return {reply:"این درخواست قلم باز برای ارسال استعلام ندارد."};
     a.ids=(ids.length?ids:selection(text,a.items)).filter(id=>a.items.some(i=>i.id===id));
