@@ -16,6 +16,8 @@
 | frontend/tamin-poshtibani/correspond.js | corr.main |
 | frontend/tamin-poshtibani/cr-admin.js | support.cr |
 | frontend/tamin-poshtibani/expert-ai.js | support.ai |
+| frontend/tamin-poshtibani/expert-assistant.css | expert.app |
+| frontend/tamin-poshtibani/expert-assistant.js | expert.app |
 | frontend/tamin-poshtibani/expert.html | expert.app |
 | frontend/tamin-poshtibani/expert.js | expert.app |
 | frontend/tamin-poshtibani/fb-admin.js | support.fb |
@@ -94,6 +96,7 @@
 | worker/discovery.js | expert.smart |
 | worker/docx.js | doc.office |
 | worker/estimate.js | engine.structure |
+| worker/expert-assistant.js | expert.app |
 | worker/expert-voice.js | expert.app |
 | worker/extract.js | expert.quotes |
 | worker/final-call.js | expert.finalcall |

@@ -64,7 +64,7 @@
 | `qv:` | w/bot.js › onCallback | bot.team | w/bot.js › askEnum |
 | `qw:` | w/bot.js › onCallback | bot.team | w/bot.js › quoteCard |
 | `qx:` | w/bot.js › onCallback | bot.team | w/bot.js › qtabRender، w/bot.js › qtabDeleteConfirm، w/bot.js › onCallback |
-| `rfq:` | w/sp-bot.js › onCallback | bot.sp | w/sp-bot.js › listSupplierThreads، w/sp-bot.js › supplierMessage، w/sp-bot.js › onCallback، w/sp-push.js › actionKb |
+| `rfq:` | w/expert-assistant.js › plan، w/sp-bot.js › onCallback | bot.sp، expert.app | w/sp-bot.js › listSupplierThreads، w/sp-bot.js › supplierMessage، w/sp-bot.js › onCallback، w/sp-push.js › actionKb |
 | `rfqs:` | w/sp-bot.js › onCallback | bot.sp | w/sp-bot.js › invitation، w/sp-bot.js › supplierCard |
 | `rq:` | w/bot.js › onCallback، w/tg-nav.js › stripNav | bot.team | w/bot.js › reqBtn، w/bot.js › reqKb، w/bot.js › kartabl، w/bot.js › requestMenu، w/bot.js › makeTable |
 | `rs:` | w/sp-bot.js › onCallback | bot.sp | w/sp-bot.js › startSupplier، w/sp-bot.js › pendingPass، w/sp-bot.js › supplierMessage |

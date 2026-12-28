@@ -3633,6 +3633,7 @@
   function render() {
     const app = document.getElementById("app");
     if (!S.expert) S.screen = "login";
+    TP.purchaseAssistant?.(S.screen==="login"?null:assistantBridge());
     const restore = TP.snapScroll();
     TP.ui.mountBg(S.screen === "login" ? "fog" : "");
     const vendors = S.screen === "list" ? '<button class="tp-btn sm" type="button" data-vendors title="تأمین‌کنندگان سوابق خرید" dir="ltr">Vendor List</button>' : "";
@@ -3653,6 +3654,81 @@
   }
 
   /* ---------- اتصال ---------- */
+  function assistantBridge(){
+    const find=s=>document.querySelector("#app "+s);
+    async function detail(a,aim,check){
+      if(A()?.id!==a.aid){
+        const el=find('[data-req="'+a.aid+'"]');
+        if(el)await aim(el);
+        check();await openDetail(a.aid);check();
+      }
+      if(A()?.id!==a.aid||A().expert_id!==S.expert.id)throw Error("درخواست در اختیار شما نیست.");
+      const tab=find('[data-tab="'+a.page+'"]');
+      await aim(tab);tab.click();check();
+      if(a.ids?.length&&["history","smart"].includes(a.page)){
+        const index=items().findIndex(it=>it.id===a.ids[0]);
+        if(index<0)throw Error("قلم درخواست تغییر کرده است.");
+        if(S.itemIdx!==index || S.itemFolded){
+          const el=find('[data-rq="'+index+'"]')||find('[data-item="'+index+'"]');
+          if(el)await aim(el);
+          check();S.itemIdx=index;S.itemFolded=false;S.prof=null;render();
+        }
+      }
+    }
+    return {
+      id:S.expert.id,context:()=>({aid:A()?.id||0,item:item()?.id||0,page:helpKey(),request:A()?.request_id,title:item()?.title}),
+      async navigate(a,aim,type,check){
+        if(S.lt.on)throw Error("ابتدا ضبط نامه را پایان دهید.");
+        if(a.page==="vendors"){
+          const button=find("[data-vendors]");if(button)await aim(button);
+          check();openVendors();
+          if(a.query||a.vendor){
+            const form=document.querySelector(".vl-modal form");
+            if(a.vendor)await type(form.elements.namedItem("name"),a.vendor);
+            if(a.query)await type(form.elements.namedItem("item"),a.query);
+            const search=form.querySelector("button[type=submit]");await aim(search);search.click();
+          }
+          return "فهرست تأمین‌کنندگان باز شد.";
+        }
+        if(a.page==="correspond"){
+          await aim(find("[data-corr]"));check();
+          sessionStorage.setItem("av.dock","1");location.assign("correspond"+(a.aid?"?avAid="+a.aid:""));return;
+        }
+        if(["tray","account","team","alerts"].includes(a.page)){
+          if(["team","alerts"].includes(a.page)&&!isSenior())throw Error("این بخش برای کارشناس ارشد است.");
+          if(A()){const back=find("[data-back]");await aim(back);back.click();}
+          check();S.screen="list";S.d=null;S.tab=a.page==="tray"?"history":a.page;
+          if(a.page==="team")await loadTeam();else await loadTray();
+          return;
+        }
+        await detail(a,aim,check);
+        if(a.kind==="smart"){
+          const b=find("[data-run-smart]");
+          if(!b||b.disabled)return "ابتدا شرایط جستجوی هوشمند را در صفحه تکمیل کنید.";
+          const id=item().id, previous=S.smart[id]?.searches?.[0]?.search_id;
+          await aim(b);check();await runSmart();
+          return S.smart[id]?.searches?.[0]?.search_id!==previous?"نتیجهٔ جستجو آماده است.":"وضعیت جستجو را در صفحه بررسی کنید.";
+        }
+        if(a.kind==="history"){
+          if(!normOk(item())||normDirty(item()))return "ابتدا ساختار قلم را در صفحه بررسی و تأیید کنید.";
+          const b=find("[data-run-hist]");await aim(b);check();await runHist(true);
+          return S.hist[a.ids[0]]?"نتیجهٔ سوابق در صفحه است.":"نتیجه را در صفحه بررسی کنید.";
+        }
+      },
+      async before(a,aim,check,type,s){
+        await detail(a,aim,check);
+        if(a.kind==="notes"){
+          const el=find("[data-notes]");
+          if(!el||el.value!==(s.previous||""))throw Error("ابتدا توضیحات فعلی را در برگهٔ کمیسیون بررسی کنید.");
+          await type(el,[s.previous,s.text].filter(Boolean).join("\n"));
+          await aim(find("[data-save-notes]"));
+        }else await aim(find("[data-make-comm]"));
+      },
+      async after(a){
+        if(A()?.id===a.aid&&["commission","notes"].includes(a.kind)){S.sheets=null;await reload();}
+      }
+    };
+  }
   function openVendors() {
     const dialog = TP.modal("Vendor List · تأمین‌کنندگان شرکت", `
       <form class="vl-filters">

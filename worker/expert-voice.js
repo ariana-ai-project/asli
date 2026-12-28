@@ -2,8 +2,8 @@ import { HttpError } from "./http.js";
 import { normalizeModelBase } from "./model-provider.js";
 
 export const CHAT = "deepseek-v4.1-flash";
-const STT = ["gpt-4o-mini-transcribe","gpt-4o-transcribe","whisper-1"];
-const TTS = ["gpt-4o-mini-tts","eleven_v3"];
+const STT = ["gpt-4o-transcribe","gpt-4o-mini-transcribe","whisper-1"];
+const TTS = ["eleven_v3","gpt-4o-mini-tts"];
 const limits = new Map();
 export function limitAssistant(id, kind) {
   const now = Date.now();

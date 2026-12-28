@@ -1,0 +1,78 @@
+/* Expert voice workspace. Keep out of the application's rerendered root. */
+#ava{font:inherit;color:#f6fbff;direction:rtl;--ink:#071936;--sky:#90e6ff;--edge:1px solid #d5eeff2e;position:relative;z-index:21000;line-height:1.75;color-scheme:dark}
+#ava *,#ava *::before,#ava *::after{box-sizing:border-box}
+#ava [hidden]{display:none!important}
+#ava button,#ava textarea,#ava input,#ava select{font:inherit;color:inherit;margin:0}
+#ava button{display:inline-flex;align-items:center;justify-content:center;gap:8px;cursor:pointer;background:transparent;border:0;padding:0;line-height:1.6}
+#ava button:disabled{opacity:.52;cursor:default}
+#ava :focus-visible{outline:2px solid #91eeff;outline-offset:3px}
+#ava svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;flex:none}
+#ava .av-launch{position:fixed;bottom:calc(21px + env(safe-area-inset-bottom));left:84px;min-height:48px;color:white;font-size:14px;font-weight:700;letter-spacing:-.3px;padding:5px 9px 5px 17px;border-radius:32px;border:1px solid #89caff70;background:linear-gradient(125deg,#092455,#194394);box-shadow:0 6px 22px #052d6650,inset 0 1px #ffffff38;transition:transform .22s}
+#ava .av-launch:hover{transform:translateY(-3px)}
+#ava .av-gem{display:block;width:32px;aspect-ratio:1;border-radius:50%;background:radial-gradient(at 39% 25%,#edffff 0,transparent 23%),radial-gradient(at 70% 76%,#7efcff,transparent 42%),conic-gradient(#304dff,#9050ff,#147afa,#25edff,#304dff);box-shadow:0 0 14px #28c6ff8c,inset 0 0 6px #b3fdff}
+#ava .av-overlay{position:fixed;inset:0;display:grid;place-items:center;padding:clamp(8px,2.4vh,24px);background:radial-gradient(ellipse at 50% 35%,#0a28576b,#020b20aa);backdrop-filter:blur(7px);animation:av-show .25s ease both}
+@keyframes av-show{from{opacity:0}to{opacity:1}}
+#ava .av-panel{position:relative;display:flex;flex-direction:column;isolation:isolate;width:min(516px,100%);height:min(740px,95dvh);max-height:100%;overflow:hidden;border-radius:32px;border:1px solid #cce5ff44;background:radial-gradient(ellipse at 50% 16%,#17489085,transparent 48%),linear-gradient(156deg,#112f5af0,#081937ef 52%,#102445ee);box-shadow:inset 0 1px 1px #effaff26,0 30px 100px #01081770;backdrop-filter:blur(18px);font-size:14px;min-height:0}
+#ava .av-head{display:flex;gap:9px;align-items:center;justify-content:space-between;padding:18px 22px 0;z-index:2}
+#ava .av-head strong{font-size:15px;display:flex;align-items:center;gap:9px;white-space:nowrap}
+#ava .av-head strong svg{color:#8ce5ff}
+#ava .av-head .av-controls{display:flex;align-items:center;gap:7px}
+#ava .av-round{border-radius:50%;background:#c9e6ff12;border:var(--edge);width:36px;height:36px;color:#e0edff;flex:none}
+#ava .av-round:hover,#ava .av-chip:hover{background:#d7eeff24}
+#ava .av-voice{font-size:11px;max-width:96px;cursor:pointer;color:#daeaff;background:#162f58;border:var(--edge);border-radius:12px;padding:5px}
+#ava .av-hero{text-align:center;position:relative;padding:0 12px 12px;flex:none}
+#ava .av-ball{position:relative;display:flex;isolation:isolate;margin:2px auto;width:clamp(108px,23dvh,186px);aspect-ratio:1;border-radius:50%;transition:transform .35s}
+#ava .av-ball:hover{transform:scale(1.055)}
+#ava canvas{width:145%;height:145%;position:absolute;inset:-22.5%;pointer-events:none}
+#ava .av-ball::before,#ava .av-ball::after{content:"";position:absolute;inset:2%;border-radius:100%;border:1px solid #85e7ff40;pointer-events:none}
+#ava .av-ball::after{inset:-4%;border-color:#93d6ff17}
+#ava[data-mode=listen] .av-ball:after{animation:av-listen 1.4s infinite}
+@keyframes av-listen{from{transform:scale(.88);border-color:#80f0ff9c}to{transform:scale(1.2);opacity:0}}
+#ava[data-mode=think] .av-ball:before{border:2px solid transparent;border-top-color:#a1f2ff;border-bottom-color:#af98ff;animation:av-spin .84s linear infinite}
+@keyframes av-spin{to{transform:rotate(360deg)}}
+#ava .av-state{position:relative;font-size:14px;font-weight:650;color:#f2faff;margin-top:8px}
+#ava .av-context{font-size:11.5px;color:#aec6e8;text-align:center;line-height:1.6;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#ava .av-log{flex:1;overflow:auto;overscroll-behavior:contain;display:flex;flex-direction:column;min-height:0;gap:10px;padding:14px 21px;scrollbar-width:thin;scrollbar-color:#84b1f348 transparent;border-top:1px solid #dcefff13}
+#ava .av-log>*{flex:none}
+#ava .av-bubble{position:relative;border:var(--edge);padding:10px 15px 11px;border-radius:19px 19px 19px 5px;background:linear-gradient(135deg,#dbeafa22,#cde0f413);max-width:90%;align-self:flex-end;box-shadow:0 4px 12px #0001;animation:av-rise .22s ease-out;overflow-wrap:anywhere;white-space:pre-wrap;line-height:1.95}
+#ava .av-user{background:linear-gradient(145deg,#305fbdcc,#144698cc);border-radius:19px 19px 5px 19px;align-self:flex-start;border-color:#76baff49}
+#ava .av-bubble small{display:flex;align-items:center;justify-content:space-between;gap:16px;color:#a6e6ff;font-size:11px;font-weight:700}
+#ava .av-user small{color:#d8e9ff}
+#ava .av-replay svg{width:15px;height:15px}
+@keyframes av-rise{from{opacity:0;transform:translateY(7px)}}
+#ava .av-examples{display:grid;gap:7px}
+#ava .av-chip{display:flex;justify-content:flex-start;background:#6c9bf310;border:var(--edge);border-radius:15px;color:#daeaff;padding:10px 13px;font-size:13px;text-align:right}
+#ava .av-chip svg{color:var(--sky);width:17px}
+#ava .av-chip svg:last-child{margin-inline-start:auto}
+#ava .av-bottom{padding:9px 18px 15px}
+#ava .av-compose{display:flex;align-items:flex-end;gap:8px;background:#061531a8;box-shadow:inset 0 1px 4px #0002;border:1px solid #b2d8ff52;border-radius:23px;padding:7px}
+#ava .av-compose:focus-within{border-color:#72dbff}
+#ava textarea,#ava input:not([type=checkbox]){background:#061a39b0;border:var(--edge);border-radius:11px;padding:9px 11px;width:100%;min-width:0;font-size:14px}
+#ava .av-compose textarea{background:transparent;outline:0;resize:none;line-height:24px;padding:8px 10px 7px;min-height:40px;border:0;max-height:98px}
+#ava ::placeholder{color:#a2b8d7;opacity:1}
+#ava .av-submit{background:linear-gradient(145deg,#8af2ff,#4da8ff);color:#082557;border-radius:17px;width:40px;height:40px;flex:none}
+#ava .av-note{font-size:11px;color:#b8cce8;text-align:center;padding:8px 2px 0}
+#ava .av-check{background:#0d2f579e;border:1px solid #6fdfff59;box-shadow:inset 0 1px #b2e8ff19;display:grid;gap:9px;border-radius:20px;padding:14px;font-size:13px;overflow-wrap:anywhere}
+#ava .av-check b{color:#aceeff}
+#ava .av-check label{display:block}
+#ava .av-check input[type=checkbox]{accent-color:#5ce1f6;vertical-align:middle;margin-left:6px}
+#ava .av-check textarea{resize:vertical;min-height:98px}
+#ava .av-check p{margin:0;white-space:pre-wrap}
+#ava .av-actions{display:flex;gap:6px;flex-wrap:wrap}
+#ava .av-actions button{background:#daeaff16;border:var(--edge);padding:8px 12px;border-radius:13px;flex:auto;font-weight:bold}
+#ava .av-actions .av-yes{background:#84e4ff;color:#092451}
+#ava .av-dock{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(18px + env(safe-area-inset-bottom));display:flex;align-items:center;gap:9px;border:var(--edge);background:#071d42f2;border-radius:40px;padding:6px 7px 6px 14px;box-shadow:0 10px 38px #03173b4d;font-size:12px;max-width:90vw;white-space:nowrap}
+#ava .av-dock .av-ball{width:45px;margin:0}
+#ava .av-dock span{max-width:min(54vw,340px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#ava .av-exit{position:fixed;left:16px;top:calc(12px + env(safe-area-inset-top));background:#0f2854;box-shadow:0 3px 15px #001c463d}
+#ava .av-pointer{position:fixed;left:50%;top:75%;z-index:5;pointer-events:none;transition:left .44s cubic-bezier(.27,.65,.29,1),top .44s cubic-bezier(.27,.65,.29,1);filter:drop-shadow(0 3px 3px #10245288)}
+#ava .av-pointer svg{width:31px;height:31px;fill:#135af3;stroke:white}
+#ava .av-play{position:fixed;inset:0;display:grid;place-items:center;pointer-events:auto;background:transparent}
+#ava .av-play form{background:#f8fbff;color:#143265;box-shadow:0 24px 80px #07225055;border-radius:24px;border:1px solid #abc8f3;padding:22px;width:min(450px,94vw);max-height:78dvh;overflow:auto;display:grid;gap:10px;font-size:14px;color-scheme:light}
+#ava .av-play input:not([type=checkbox]),#ava .av-play textarea{background:#fff;border:1px solid #c6d6ef;color:#142e57;resize:none}
+#ava .av-play button{background:#174ea8;color:white;border-radius:14px;padding:11px}
+.av-target{outline:3px solid #60c6ff!important;outline-offset:2px;box-shadow:0 0 0 6px #2c99ff25!important}
+@media(max-width:640px),(pointer:coarse){#ava .av-pointer{display:none!important}#ava .av-launch{bottom:calc(14px + env(safe-area-inset-bottom));left:68px;min-height:42px;font-size:12px}#ava .av-overlay{padding:6px}#ava .av-panel{height:calc(100dvh - 12px);border-radius:23px}#ava .av-head{padding:14px 13px 0}#ava .av-log{padding:10px 12px}#ava .av-bottom{padding:8px 12px max(11px,env(safe-area-inset-bottom))}#ava .av-compose textarea,#ava .av-check textarea,#ava .av-check input:not([type=checkbox]){font-size:16px}}
+@media(max-height:610px){#ava .av-ball{width:78px}#ava .av-hero{padding-bottom:5px}#ava .av-head{padding-top:6px}#ava .av-state{margin-top:0;font-size:12px}#ava .av-context{display:none}#ava .av-bottom{padding:4px 12px}#ava .av-note{padding:3px}}
+@media(prefers-reduced-motion:reduce){#ava *,#ava *::before,#ava *::after{animation:none!important;transition:none!important}}
+#ava .av-state{display:flex;align-items:center;justify-content:center;gap:6px}#ava .av-state svg{width:17px;color:#90e6ff}#ava .av-voice{font-size:12px;padding:5px 7px}#ava .av-voice option{color:#fff;background:#132e59}

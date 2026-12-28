@@ -33,7 +33,7 @@
 | `oc:` | w/sp-bot.js › onCallback | w/sp-bot.js › offpfReply |
 | `op:` | w/sp-bot.js › onCallback | w/sp-bot.js › supplierCard، w/sp-bot.js › offpfReply، w/sp-bot.js › itemsCardSend، w/sp-bot.js › onCallback |
 | `pf:` | w/bot.js › onCallback، w/sp-bot.js › bundleAction | w/bot.js › dropFileKb، w/bot.js › freeProforma، w/bot.js › uploadItems، w/bot.js › uploadSupplier، w/bot.js › awaitedProforma |
-| `rfq:` | w/sp-bot.js › onCallback | w/sp-bot.js › listSupplierThreads، w/sp-bot.js › supplierMessage، w/sp-bot.js › onCallback، w/sp-push.js › actionKb |
+| `rfq:` | w/expert-assistant.js › plan، w/sp-bot.js › onCallback | w/sp-bot.js › listSupplierThreads، w/sp-bot.js › supplierMessage، w/sp-bot.js › onCallback، w/sp-push.js › actionKb |
 | `rfqs:` | w/sp-bot.js › onCallback | w/sp-bot.js › invitation، w/sp-bot.js › supplierCard |
 | `rs:` | w/sp-bot.js › onCallback | w/sp-bot.js › startSupplier، w/sp-bot.js › pendingPass، w/sp-bot.js › supplierMessage |
 | `rv:` | w/sp-bot.js › onCallback | w/sp-push.js › lineCard |

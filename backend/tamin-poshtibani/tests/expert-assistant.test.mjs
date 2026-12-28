@@ -31,3 +31,71 @@ test("assistant voice, authenticated, bounded, dedicated AvalAI key only",async 
   assert.equal((await chatCompletion(env,[])).reply,"سلام");
   assert.ok(calls.every(u=>u.startsWith("https://api.avalai.ir/v1/")));
 });
+test("RFQ preview is scoped, immutable, single use and revalidates items before sending",async t=>{
+  const ts=Date.now();
+  db.raw.exec("INSERT INTO requests(id,date,party) VALUES ('R1','1405/01/01','آزمایش'),('R2','1405/01/01','آزمایش دوم')");
+  for(const id of [1,2]){
+    db.raw.prepare("INSERT INTO assignments (id,request_id,expert_id,dispatched_at,created_at) VALUES (?,?,?,?,?)").run(id,"R"+id,id,ts,ts);
+    db.raw.prepare("INSERT INTO items(id,request_id,assignment_id,item_key,line_no,title,qty,unit,state) VALUES(?,?,?,?,1,'میلگرد',100,'کیلو','open')").run(id,"R"+id,id,"one");
+  }
+  const action={kind:"rfq",aid:1,ids:[1],phone:"09121110001",supplier:"فروشگاه آزمایشی",text:"لطفاً قیمت میلگرد را اعلام کنید."};
+  t.mock.method(globalThis,"fetch",async (u,o)=>{
+    if(!u.endsWith("/chat/completions"))throw Error("unexpected network");
+    assert.ok(!o.body.includes("R2"));
+    return Response.json({choices:[{message:{content:JSON.stringify({...action,action:"rfq",reply:"بررسی کنید",phone:"09123333333"})}}]});
+  });
+  const result=await (await api("ask",{aid:1,page:"expert.history",text:"قیمت میلگرد را از فروشگاه آزمایشی به شماره ۰۹۱۲۱۱۱۰۰۰۱ بگیر"})).json();
+  assert.equal(result.action.phone,action.phone);
+  assert.equal(result.action.items.length,1);
+  assert.equal((await api("prepare",{...action,ids:[2]})).status,409);
+  assert.equal((await api("prepare",action,"9013")).status,403);
+  const draft=async a=>{
+    const r=await api("prepare",a);const d=await r.json();assert.equal(r.status,200,JSON.stringify(d));return {token:d.token,approved:true};
+  };
+  const old=await draft(action);
+  assert.equal((await api("confirm",old,"9013")).status,409);
+  assert.equal((await api("confirm",{...old,approved:false})).status,409);
+  db.raw.exec("UPDATE items SET qty=120 WHERE id=1");
+  assert.equal((await api("confirm",old)).status,409);
+  assert.equal(db.raw.prepare("SELECT count(*) n FROM sp_sms").get().n,0);
+  const confirm=await draft(action);
+  const posted=await api("confirm",{...confirm,phone:"09120000000"});
+  const data=await posted.json();
+  assert.equal(posted.status,200,JSON.stringify(data)); assert.ok(data.thread);
+  assert.equal((await api("confirm",confirm)).status,409);
+  assert.equal(db.raw.prepare("SELECT phone FROM sp_phones").get().phone,action.phone);
+  assert.equal(db.raw.prepare("SELECT count(*) n FROM sp_sms").get().n,1);
+  const msg={kind:"message",text:"زمان تحویل چقدر است؟",thread:data.thread,aid:1};
+  const send=await draft(msg);
+  assert.equal((await api("confirm",send)).status,200);
+  assert.equal(db.raw.prepare("SELECT count(*) n FROM sp_msgs WHERE body=?").get(msg.text).n,1);
+  assert.equal((await api("confirm",send)).status,409);
+});
+test("spoken Persian phone, restricted model plans, and append-only commission notes",async t=>{
+  let plan={action:"rfq",aid:1,ids:[1],reply:"لطفاً بررسی کنید.",supplier:"نمونه"};
+  t.mock.method(globalThis,"fetch",async (u,o)=>{
+    assert.match(u,/chat\/completions$/);
+    const body=JSON.parse(o.body);
+    assert.ok(body.messages[0].content.includes("راهنمای سامانه"));
+    return Response.json({choices:[{message:{content:JSON.stringify(plan)}}]});
+  });
+  const ask=async text=>(await api("ask",{aid:1,item:1,page:"expert.history",text})).json();
+  const r=await ask("استعلام از نمونه صفر، نه، یک، دو، صفر، صفر، صفر، یک، دو، سه، چهار.");
+  assert.equal(r.action.phone,"09120001234");
+  plan.phone="09120003456";
+  assert.equal((await ask("میلگرد را استعلام کن")).action.phone,"");
+  plan.action="delete";
+  assert.equal((await ask("راهنمایی")).action,undefined);
+  plan.action="rfq";plan.ids=[2];
+  assert.equal((await ask("قیمت بگیر")).action,undefined);
+  const a={kind:"notes",aid:1,text:"شرایط تحویل بررسی شود."};
+  const get=()=>db.raw.prepare("SELECT notes FROM assignments WHERE id=1").get().notes;
+  const draft=async()=>({token:(await (await api("prepare",a)).json()).token,approved:true});
+  const old=await draft();
+  db.raw.exec("UPDATE assignments SET notes='قبلی' WHERE id=1");
+  assert.equal((await api("confirm",old)).status,409);
+  assert.equal(get(),"قبلی");
+  assert.equal((await api("confirm",await draft())).status,200);
+  assert.equal(get(),"قبلی\n"+a.text);
+  assert.equal((await api("prepare",{kind:"commission",aid:1})).status,200);
+});

@@ -5,26 +5,37 @@
 > صفحه، ناوبری تب‌ها و رسمِ همهٔ تب‌های پنل کارشناس (یک فایل برای همهٔ تب‌ها).
 
 ## فایل‌های این قابلیت (صاحب)
+- `frontend/tamin-poshtibani/expert-assistant.css`
+- `frontend/tamin-poshtibani/expert-assistant.js` — svg، delay، animate، disk، glow، draw، mount، $، active، headers، state، context، hint، scroll، bubble، request، stopVoice، speak، …
 - `frontend/tamin-poshtibani/expert.html`
 - `frontend/tamin-poshtibani/expert.js` — okTick، settings، A، items، item، openItems، qCount، pCount، pfOf، isSenior، smOf، flagsOf، boxes، box، vLogin، dateList، trayRows، trayLeft، …
 - `frontend/tamin-poshtibani/manifest-expert.webmanifest`
+- `worker/expert-assistant.js` — assistantRoute، plan
 - `worker/expert-voice.js` — CHAT، avalKey، chatCompletion، limitAssistant، voiceRoute
 
-## مسیرهای سرور (3)
+## مسیرهای سرور (5)
 | مسیر | پاسخ‌گو | ماژول‌هایی که صدا می‌زند | در تست |
 |---|---|---|---|
+| `* /expert-assistant/ask` | w/expert-assistant.js › assistantRoute | — | — |
 | `* /expert-assistant/listen` | w/expert-voice.js › voiceRoute | — | — |
 | `* /expert-assistant/models` | w/expert-voice.js › voiceRoute | — | — |
+| `* /expert-assistant/prepare` | w/expert-assistant.js › assistantRoute | — | — |
 | `* /expert-assistant/speak` | w/expert-voice.js › voiceRoute | — | — |
 
 ## فراخوان در پنل‌ها (0)
 —
 
+## در بات‌ها
+
+| دکمه | پاسخ‌گو | سازنده‌ها |
+|---|---|---|
+| `rfq:` | w/expert-assistant.js › plan، w/sp-bot.js › onCallback | w/sp-bot.js › listSupplierThreads، w/sp-bot.js › supplierMessage، w/sp-bot.js › onCallback، w/sp-push.js › actionKb |
+
 متغیرهای Worker (نام): ANTHROPIC_API_BASE، ANTHROPIC_API_KEY، AVALAI_API_KEY
 
 ## جدول‌ها
-نوشتن: —
-خواندن: —
+نوشتن: assignments
+خواندن: final_calls، items، quotes، sp_phones، sp_suppliers، sp_threads
 
 ## تست‌ها (4)
 - expert-assistant.test.mjs

@@ -915,14 +915,19 @@
    "help": false,
    "places": [],
    "files": [
+    "frontend/tamin-poshtibani/expert-assistant.css",
+    "frontend/tamin-poshtibani/expert-assistant.js",
     "frontend/tamin-poshtibani/expert.html",
     "frontend/tamin-poshtibani/expert.js",
     "frontend/tamin-poshtibani/manifest-expert.webmanifest",
+    "worker/expert-assistant.js",
     "worker/expert-voice.js"
    ],
    "endpoints": [
+    "* /expert-assistant/ask",
     "* /expert-assistant/listen",
     "* /expert-assistant/models",
+    "* /expert-assistant/prepare",
     "* /expert-assistant/speak"
    ],
    "tests": [
@@ -932,8 +937,18 @@
     "backend/tamin-poshtibani/tests/neg-view.test.mjs"
    ],
    "tables": {
-    "w": [],
-    "r": []
+    "w": [
+     "assignments"
+    ],
+    "r": [
+     "assignments",
+     "final_calls",
+     "items",
+     "quotes",
+     "sp_phones",
+     "sp_suppliers",
+     "sp_threads"
+    ]
    },
    "related": []
   },
@@ -2634,15 +2649,26 @@
    ],
    "tables": {
     "w": [
+     "assignments",
      "push_out",
      "push_subs",
-     "settings"
+     "settings",
+     "sp_tg",
+     "sp_threads"
     ],
     "r": [
+     "assignments",
      "experts",
+     "items",
      "push_out",
      "push_subs",
-     "settings"
+     "quotes",
+     "settings",
+     "sp_lines",
+     "sp_msgs",
+     "sp_phones",
+     "sp_tg",
+     "sp_threads"
     ]
    },
    "related": []
@@ -5095,6 +5121,7 @@
    {
     "prefix": "rfq",
     "handlers": [
+     "worker/expert-assistant.js#plan",
      "worker/sp-bot.js#onCallback"
     ],
     "producers": [
@@ -5503,6 +5530,8 @@
   "frontend/tamin-poshtibani/correspond.js": "corr.main",
   "frontend/tamin-poshtibani/cr-admin.js": "support.cr",
   "frontend/tamin-poshtibani/expert-ai.js": "support.ai",
+  "frontend/tamin-poshtibani/expert-assistant.css": "expert.app",
+  "frontend/tamin-poshtibani/expert-assistant.js": "expert.app",
   "frontend/tamin-poshtibani/expert.html": "expert.app",
   "frontend/tamin-poshtibani/expert.js": "expert.app",
   "frontend/tamin-poshtibani/fb-admin.js": "support.fb",
@@ -5581,6 +5610,7 @@
   "worker/discovery.js": "expert.smart",
   "worker/docx.js": "doc.office",
   "worker/estimate.js": "engine.structure",
+  "worker/expert-assistant.js": "expert.app",
   "worker/expert-voice.js": "expert.app",
   "worker/extract.js": "expert.quotes",
   "worker/final-call.js": "expert.finalcall",
@@ -5700,6 +5730,19 @@
    }
   },
   {
+   "key": "* /expert-assistant/ask",
+   "file": "worker/expert-assistant.js",
+   "fn": "assistantRoute",
+   "features": [
+    "expert.app"
+   ],
+   "uses": [],
+   "tables": {
+    "r": [],
+    "w": []
+   }
+  },
+  {
    "key": "* /expert-assistant/listen",
    "file": "worker/expert-voice.js",
    "fn": "voiceRoute",
@@ -5725,6 +5768,23 @@
    "tables": {
     "r": [],
     "w": []
+   }
+  },
+  {
+   "key": "* /expert-assistant/prepare",
+   "file": "worker/expert-assistant.js",
+   "fn": "assistantRoute",
+   "features": [
+    "expert.app"
+   ],
+   "uses": [
+    "worker/http.js#HttpError"
+   ],
+   "tables": {
+    "r": [],
+    "w": [
+     "assignments"
+    ]
    }
   },
   {
@@ -5837,9 +5897,11 @@
     "notify.push"
    ],
    "uses": [
+    "worker/expert-assistant.js#assistantRoute",
     "worker/expert-voice.js#voiceRoute",
     "worker/push.js#pushSubscribe",
-    "worker/push.js#pushTo"
+    "worker/push.js#pushTo",
+    "worker/sp-api.js#spRoute"
    ],
    "tables": {
     "r": [],
