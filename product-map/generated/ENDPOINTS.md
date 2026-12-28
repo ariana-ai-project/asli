@@ -6,6 +6,7 @@
 | `* /assignments/{}/final-call` | expert.finalcall | w/api.js › route |
 | `* /cr/doc` | support.cr | w/cr-api.js › crRoute |
 | `* /expert-assistant/ask` | expert.app | w/expert-assistant.js › assistantRoute |
+| `* /expert-assistant/confirm` | expert.app | w/expert-assistant.js › assistantRoute |
 | `* /expert-assistant/listen` | expert.app | w/expert-voice.js › voiceRoute |
 | `* /expert-assistant/models` | expert.app | w/expert-voice.js › voiceRoute |
 | `* /expert-assistant/prepare` | expert.app | w/expert-assistant.js › assistantRoute |

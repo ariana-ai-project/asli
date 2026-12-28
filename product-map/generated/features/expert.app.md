@@ -13,10 +13,11 @@
 - `worker/expert-assistant.js` — assistantRoute، plan
 - `worker/expert-voice.js` — CHAT، avalKey، chatCompletion، limitAssistant، voiceRoute
 
-## مسیرهای سرور (5)
+## مسیرهای سرور (6)
 | مسیر | پاسخ‌گو | ماژول‌هایی که صدا می‌زند | در تست |
 |---|---|---|---|
 | `* /expert-assistant/ask` | w/expert-assistant.js › assistantRoute | — | — |
+| `* /expert-assistant/confirm` | w/expert-assistant.js › assistantRoute | — | — |
 | `* /expert-assistant/listen` | w/expert-voice.js › voiceRoute | — | — |
 | `* /expert-assistant/models` | w/expert-voice.js › voiceRoute | — | — |
 | `* /expert-assistant/prepare` | w/expert-assistant.js › assistantRoute | — | — |

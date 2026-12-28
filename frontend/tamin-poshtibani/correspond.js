@@ -140,19 +140,22 @@
     if (!inTg && !(ses && ses.code)) return renderLogin();
     try {
       await loadList();
+      const avAid=Number(new URLSearchParams(location.search).get("avAid"));
+      if(avAid&&!qTh&&S.reqs.some(x=>x.assignment_id===avAid)){
+        clearSelection(avAid);
+        const here=new URL(location.href);here.searchParams.delete("avAid");history.replaceState(history.state,"",here);
+      }
       if (S.th && (!findThread(S.th) || (!qTh && S.aid && findThread(S.th).g.assignment_id !== S.aid))) S.th = null;
       if (S.th) S.aid = findThread(S.th).g.assignment_id;
       if (S.aid && !S.reqs.some((g) => g.assignment_id === S.aid)) S.aid = null;
       if (!S.aid) { const g = S.reqs.find((x) => x.threads.length); if (g) S.aid = g.assignment_id; }
       if (S.th) { S.view = "chat"; await loadThread(); } else { S.view = S.aid ? "sup" : "req"; render(); }
-      const avAid=Number(new URLSearchParams(location.search).get("avAid"));
-      if(avAid && S.reqs.some(x=>x.assignment_id===avAid)){clearSelection(avAid);render();}
       TP.purchaseAssistant?.({
         id:ses?.id||"correspond",headers:()=>inTg?{"X-TG-Init":tgData}:TP.authHeaders(),
         context:()=>({aid:S.aid||0,thread:S.d?.thread?.id===S.th?S.th:0,page:"corr.main",
           request:S.reqs.find(x=>x.assignment_id===S.aid)?.request_id,title:S.d?.thread?.supplier||"مکاتبات"}),
         async before(){throw Error("برای تغییر جدول کمیسیون از پنل کارشناس اقدام کنید.");},
-        async navigate(a,aim,type,check){
+        async navigate(a,aim,type,check,carry){
           if(["history","smart"].includes(a.kind))throw Error("برای اجرای جستجو از صفحهٔ درخواست اقدام کنید.");
           if(a.page==="correspond"){
             if(a.aid){const row=document.querySelector('[data-aid="'+a.aid+'"]');await aim(row);row.click();}
@@ -160,7 +163,7 @@
           }
           if(inTg&&!ses?.code)throw Error("از پنل کارشناس این بخش را باز کنید.");
           const link=document.querySelector('#app a[href="expert"]');if(link)await aim(link);
-          check();sessionStorage.setItem("av.dock","1");
+          check();carry?.();sessionStorage.setItem("av.dock","1");
           sessionStorage.setItem("av.page",JSON.stringify({page:a.page,aid:a.aid,ids:a.ids,query:a.query,id:ses?.id}));
           location.assign("expert");
         },

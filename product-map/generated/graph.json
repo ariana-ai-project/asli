@@ -925,6 +925,7 @@
    ],
    "endpoints": [
     "* /expert-assistant/ask",
+    "* /expert-assistant/confirm",
     "* /expert-assistant/listen",
     "* /expert-assistant/models",
     "* /expert-assistant/prepare",
@@ -5743,6 +5744,23 @@
    }
   },
   {
+   "key": "* /expert-assistant/confirm",
+   "file": "worker/expert-assistant.js",
+   "fn": "assistantRoute",
+   "features": [
+    "expert.app"
+   ],
+   "uses": [
+    "worker/http.js#HttpError"
+   ],
+   "tables": {
+    "r": [],
+    "w": [
+     "assignments"
+    ]
+   }
+  },
+  {
    "key": "* /expert-assistant/listen",
    "file": "worker/expert-voice.js",
    "fn": "voiceRoute",
@@ -5777,14 +5795,10 @@
    "features": [
     "expert.app"
    ],
-   "uses": [
-    "worker/http.js#HttpError"
-   ],
+   "uses": [],
    "tables": {
     "r": [],
-    "w": [
-     "assignments"
-    ]
+    "w": []
    }
   },
   {

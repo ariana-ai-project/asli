@@ -3677,7 +3677,7 @@
     }
     return {
       id:S.expert.id,context:()=>({aid:A()?.id||0,item:item()?.id||0,page:helpKey(),request:A()?.request_id,title:item()?.title}),
-      async navigate(a,aim,type,check){
+      async navigate(a,aim,type,check,carry){
         if(S.lt.on)throw Error("ابتدا ضبط نامه را پایان دهید.");
         if(a.page==="vendors"){
           const button=find("[data-vendors]");if(button)await aim(button);
@@ -3692,7 +3692,7 @@
         }
         if(a.page==="correspond"){
           await aim(find("[data-corr]"));check();
-          sessionStorage.setItem("av.dock","1");location.assign("correspond"+(a.aid?"?avAid="+a.aid:""));return;
+          carry?.();sessionStorage.setItem("av.dock","1");location.assign("correspond"+(a.aid?"?avAid="+a.aid:""));return;
         }
         if(["tray","account","team","alerts"].includes(a.page)){
           if(["team","alerts"].includes(a.page)&&!isSenior())throw Error("این بخش برای کارشناس ارشد است.");

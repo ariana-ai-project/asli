@@ -80,7 +80,7 @@
       <section class="av-panel" role="dialog" aria-modal="true" aria-label="دستیار خرید آریانا">
         <header class="av-head"><strong>${wave} دستیار خرید</strong>
         <div class="av-controls">
-          <select class="av-voice" aria-label="دقت شنیدن"><option value="gpt-4o-transcribe">شنیدن دقیق</option><option value="gpt-4o-mini-transcribe">اقتصادی</option></select>
+          <select class="av-voice" aria-label="دقت شنیدن"><option value="gpt-4o-transcribe">دقیق</option><option value="gpt-4o-mini-transcribe">اقتصادی</option></select>
           <button class="av-round av-sound" aria-label="پخش خودکار پاسخ‌ها" aria-pressed="true">${speaker}</button>
           <button class="av-round av-close" aria-label="خروج از دستیار">${cross}</button>
         </div></header>
@@ -196,6 +196,11 @@
       }catch{release();if(active(n)){state("idle");hint("اجازهٔ میکروفون را بررسی کنید یا پیام را بنویسید.");}}
     }
     const button=(k,label,cls="")=>'<button type="button" class="'+cls+'" data-av="'+k+'">'+label+'</button>';
+    function carry(){
+      try {
+        sessionStorage.setItem("av.turns",JSON.stringify({id:bridge.id,turns,auto,stt:$(".av-voice").value,until:Date.now()+90000}));
+      }catch{}
+    }
     function clearCard(){card?.remove();card=null;final=null;current=null;hint();}
     function cancel(){
       stopVoice();clearCard();state("idle");bubble("درخواست لغو شد. کاری انجام ندادم.");
@@ -266,6 +271,7 @@
       box.value="";box.style.height="";
       $(".av-examples")?.remove();
       const n=epoch, history=turns.slice();
+
       bubble(text,true);
       const cmd=text.replace(/[.،!؟\u200c\s]/g,"").replace(/تایید/g,"تأیید");
       if(final&&["تأییدمیکنم","تأیید","بلهتأییدمیکنم","بلهانجامبده","تأییدوارسال"].includes(cmd))return approve(true);
@@ -348,6 +354,7 @@
               '<input aria-label="تأمین‌کننده" readonly>'+(s.phone?'<input type="tel" dir="ltr" aria-label="شماره" readonly>':"")+
               '<textarea rows="4" aria-label="پیام" readonly></textarea><button type="button" tabindex="-1">ارسال</button></form>';
             play.hidden=false;
+            play.querySelector("form").onsubmit=e=>e.preventDefault();
             await type(play.querySelector("input[readonly]"),s.supplier);
             if(s.phone)await type(play.querySelector("input[type=tel]"),s.phone);
             await type(play.querySelector("textarea"),s.text);
@@ -359,7 +366,7 @@
           report=a.kind==="rfq"?"استعلام ثبت شد. "+(r.note||(r.sent?"پیامک ارسال شد.":"ارسال پیامک تأیید نشد.")):a.kind==="commission"?"جدول کمیسیون ساخته شد.":a.kind==="notes"?"توضیحات کمیسیون ثبت شد.":"پیام در مکاتبات ثبت شد.";
           cleanStage();await bridge.after?.(a,r);
         }else{
-          report=await bridge.navigate(a,aim,type,check);
+          report=await bridge.navigate(a,aim,type,check,carry);
         }
         check();
         report=report||"صفحه باز شد.";
@@ -398,6 +405,13 @@
         try{
       if(sessionStorage.getItem("av.dock")==="1"){
         sessionStorage.removeItem("av.dock");
+        const carried=JSON.parse(sessionStorage.getItem("av.turns")||"null");
+        sessionStorage.removeItem("av.turns");
+        if(carried?.id===bridge.id&&carried.until>Date.now()&&Array.isArray(carried.turns)){
+          for(const row of carried.turns.slice(-10))if(typeof row?.text==="string")bubble(row.text,row.role==="user");
+          if(carried.auto===false)$(".av-sound").click();
+          if(carried.stt==="gpt-4o-mini-transcribe")$(".av-voice").value=carried.stt;
+        }
         const saved=JSON.parse(sessionStorage.getItem("av.page")||"null");
         sessionStorage.removeItem("av.page");
         queueMicrotask(async()=>{

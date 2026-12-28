@@ -72,7 +72,8 @@ export async function plan(env,ex,b){
   if(!p){p=offline(text,c);degraded=true;}
   const result={reply:clean(p.reply,1500),degraded};
   if(!["open","rfq","message","history","commission","smart","notes"].includes(p.action))return result;
-  const page=({rfq:"history",history:"history",message:"correspond",commission:"comm",notes:"comm",smart:"smart"})[p.action]||p.page;
+  const targets={rfq:"history",history:"history",message:"correspond",commission:"comm",notes:"comm",smart:"smart"};
+  const page=targets[p.action]||p.page;
   if(!pages.includes(page))return result;
   let aid=Number(p.aid)||c.aid;
   if(!aid && c.rows.length && new Set(c.rows.map(x=>x.aid)).size===1)aid=c.rows[0].aid;
@@ -82,7 +83,9 @@ export async function plan(env,ex,b){
   let ids=Array.isArray(p.ids)?[...new Set(p.ids.map(Number))]:[];
   if(ids.some(id=>!rows.some(r=>r.id===id)))return {reply:"قلم و درخواست با هم تطابق ندارند. شمارهٔ درخواست و نام قلم را بگویید."};
   if(!ids.length && rows.length===1)ids=[rows[0].id];
-  const a={kind:p.action,page,aid,request:rows[0]?.request,ids,itemTitle:rows.find(i=>ids.includes(i.id))?.title,query:clean(p.query,90)};
+  const globalPage=["vendors","account","alerts","tray","team"].includes(page);
+  const a={kind:p.action,page,aid:globalPage?0:aid,request:globalPage?null:rows[0]?.request,ids,
+    itemTitle:globalPage?null:rows.find(i=>ids.includes(i.id))?.title,query:clean(p.query,90)};
   if(page==="vendors")a.vendor=clean(p.supplier);
   if(p.action==="notes"){
     a.text=clean(p.text,1200);
@@ -94,6 +97,7 @@ export async function plan(env,ex,b){
     const number=normPhone(clean(p.phone));
     a.phone=phones.at(-1)||"";
     if(!spokenDigits(text).replace(/[ -]/g,"").includes(a.phone.slice(1)) && (!number || number!==a.phone))a.phone="";
+    if(new Set(phones).size>1&&!spokenDigits(text).replace(/[ -]/g,"").includes(a.phone.slice(1)))a.phone="";
     a.supplier=clean(p.supplier);
     a.items=rows.filter(r=>r.state==="open");
     if(!a.items.length)return {reply:"این درخواست قلم باز برای ارسال استعلام ندارد."};
@@ -158,7 +162,7 @@ export async function assistantRoute(request,env,ex,path,deps) {
       items:items?.map(({id,title,qty,unit})=>({id,title,qty,unit}))});
   }
   const t=transactions.get(ex.id);
-  if(path!=="/expert-assistant/confirm"||!t||t.token!==b.token||b.approved!==true)
+  if(!(path==="/expert-assistant/confirm" && request.method==="POST")||!t||t.token!==b.token||b.approved!==true)
     throw new HttpError("تأیید معتبر نیست یا زمان آن تمام شده است. دوباره درخواست دهید.",409);
   transactions.delete(ex.id);
   const s=t.s, ids=s.items?.map(i=>i.id);
