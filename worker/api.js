@@ -57,6 +57,7 @@ import { aiOwned, aiQuote, aiQuoteLive, aiQuoteNames, aiQuoteLiveNames, aiAsks, 
 import { getRules, coverOf, itemNeeds } from "./ai-rules.js";
 import { supportStatus, supportSetup, supportLogin, supportReset, supportChangePass, requireSupport, pubExpert, supportExperts, supportExpert,
   supportActivity, supportThreads, supportThread, commissionList, setCommission } from "./support.js";
+import { voiceRoute } from "./expert-voice.js";
 import { SECURE_DDL, withSecureConfig, secureOverview, saveSecureConfigVerified, testSecureService } from "./secure-config.js";
 import { LEGAL_AUTH_DDL, listLegalUsers, saveLegalUser } from "./legal-auth.js";
 import { VOICE_DDL, resetPass as resetVoicePass } from "./voice-core.js";
@@ -2213,6 +2214,10 @@ async function route(request, env, ctx) {
     }
 
     /* --- «دستیار سامانه» در کشوی راهنما (worker/help-bot.js): فقط کارکنان، هر کس با ورودِ نقشِ خودش --- */
+    if (path.startsWith("/expert-assistant/")) {
+      const ex = await requireExpert(request,env);
+      return await voiceRoute(request,env,ex,path,url,{json,readJson});
+    }
     if (path === "/help/chat" || path === "/help/chat/clear") {
       const b = m === "POST" ? await readJson(request) : {};
       const w = await pushWho(request, env, m === "GET" ? url.searchParams.get("role") : b.role);

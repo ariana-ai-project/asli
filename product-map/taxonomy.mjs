@@ -38,7 +38,7 @@ export const FEATURES = [
 
   /* ---------------- پنل کارشناس ---------------- */
   { id: "expert.app", title: "پوستهٔ پنل کارشناس", desc: "صفحه، ناوبری تب‌ها و رسمِ همهٔ تب‌های پنل کارشناس (یک فایل برای همهٔ تب‌ها).",
-    files: [`${F}expert.html`, `${F}expert.js`, `${F}manifest-expert.webmanifest`] },
+    files: [`${F}expert.html`, `${F}expert.js`, `${F}manifest-expert.webmanifest`, `${W}expert-voice.js`], endpoints: ["/expert-assistant/*"] },
   { id: "expert.tray", endpoints: ["GET /tray", "POST /assignments/{}/viewed"] },
   { id: "expert.flow" },
   { id: "expert.detail", endpoints: ["GET /assignments/{}", "PUT /assignments/{}/notes", "PUT /requests/{}/head", "POST /items/{}/progress", "POST /assignments/{}/decision",
@@ -300,6 +300,7 @@ export const KNOWN_DEAD_BUTTONS = [];
 
 /* تست‌هایی که از راه import یا مسیر به قابلیتی نمی‌رسند (مثلاً پارسر مرورگر را از راه run.mjs#loadTP اجرا می‌کنند) */
 export const TEST_FEATURES = {
+  "expert-assistant.test.mjs": ["expert.app"],
   "import.test.mjs": ["manager.import"],
   "closed-items.test.mjs": ["manager.import"],
   "boot-splash.test.mjs": ["infra.ui"],

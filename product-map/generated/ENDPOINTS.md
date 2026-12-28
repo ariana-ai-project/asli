@@ -5,6 +5,9 @@
 |---|---|---|
 | `* /assignments/{}/final-call` | expert.finalcall | w/api.js › route |
 | `* /cr/doc` | support.cr | w/cr-api.js › crRoute |
+| `* /expert-assistant/listen` | expert.app | w/expert-voice.js › voiceRoute |
+| `* /expert-assistant/models` | expert.app | w/expert-voice.js › voiceRoute |
+| `* /expert-assistant/speak` | expert.app | w/expert-voice.js › voiceRoute |
 | `* /health` | infra.core | w/api.js › route |
 | `* /help/chat` | bot.help | w/api.js › route |
 | `* /help/chat/clear` | bot.help | w/api.js › route |

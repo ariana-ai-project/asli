@@ -94,6 +94,7 @@
 | worker/discovery.js | expert.smart |
 | worker/docx.js | doc.office |
 | worker/estimate.js | engine.structure |
+| worker/expert-voice.js | expert.app |
 | worker/extract.js | expert.quotes |
 | worker/final-call.js | expert.finalcall |
 | worker/first-msg.js | expert.ai |

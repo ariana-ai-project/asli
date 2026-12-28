@@ -917,10 +917,16 @@
    "files": [
     "frontend/tamin-poshtibani/expert.html",
     "frontend/tamin-poshtibani/expert.js",
-    "frontend/tamin-poshtibani/manifest-expert.webmanifest"
+    "frontend/tamin-poshtibani/manifest-expert.webmanifest",
+    "worker/expert-voice.js"
    ],
-   "endpoints": [],
+   "endpoints": [
+    "* /expert-assistant/listen",
+    "* /expert-assistant/models",
+    "* /expert-assistant/speak"
+   ],
    "tests": [
+    "backend/tamin-poshtibani/tests/expert-assistant.test.mjs",
     "backend/tamin-poshtibani/tests/help-glossary.test.mjs",
     "backend/tamin-poshtibani/tests/login.test.mjs",
     "backend/tamin-poshtibani/tests/neg-view.test.mjs"
@@ -2633,6 +2639,7 @@
      "settings"
     ],
     "r": [
+     "experts",
      "push_out",
      "push_subs",
      "settings"
@@ -5574,6 +5581,7 @@
   "worker/discovery.js": "expert.smart",
   "worker/docx.js": "doc.office",
   "worker/estimate.js": "engine.structure",
+  "worker/expert-voice.js": "expert.app",
   "worker/extract.js": "expert.quotes",
   "worker/final-call.js": "expert.finalcall",
   "worker/first-msg.js": "expert.ai",
@@ -5692,6 +5700,49 @@
    }
   },
   {
+   "key": "* /expert-assistant/listen",
+   "file": "worker/expert-voice.js",
+   "fn": "voiceRoute",
+   "features": [
+    "expert.app"
+   ],
+   "uses": [
+    "worker/http.js#HttpError"
+   ],
+   "tables": {
+    "r": [],
+    "w": []
+   }
+  },
+  {
+   "key": "* /expert-assistant/models",
+   "file": "worker/expert-voice.js",
+   "fn": "voiceRoute",
+   "features": [
+    "expert.app"
+   ],
+   "uses": [],
+   "tables": {
+    "r": [],
+    "w": []
+   }
+  },
+  {
+   "key": "* /expert-assistant/speak",
+   "file": "worker/expert-voice.js",
+   "fn": "voiceRoute",
+   "features": [
+    "expert.app"
+   ],
+   "uses": [
+    "worker/http.js#HttpError"
+   ],
+   "tables": {
+    "r": [],
+    "w": []
+   }
+  },
+  {
    "key": "* /health",
    "file": "worker/api.js",
    "fn": "route",
@@ -5786,6 +5837,7 @@
     "notify.push"
    ],
    "uses": [
+    "worker/expert-voice.js#voiceRoute",
     "worker/push.js#pushSubscribe",
     "worker/push.js#pushTo"
    ],
@@ -14903,6 +14955,17 @@
     "worker/ai-lock.js",
     "worker/api.js",
     "worker/final-call.js"
+   ]
+  },
+  {
+   "file": "backend/tamin-poshtibani/tests/expert-assistant.test.mjs",
+   "features": [
+    "expert.app"
+   ],
+   "imports": [
+    "backend/tamin-poshtibani/tests/run.mjs",
+    "worker/api.js",
+    "worker/expert-voice.js"
    ]
   },
   {

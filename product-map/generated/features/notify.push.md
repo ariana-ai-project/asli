@@ -12,7 +12,7 @@
 ## مسیرهای سرور (5)
 | مسیر | پاسخ‌گو | ماژول‌هایی که صدا می‌زند | در تست |
 |---|---|---|---|
-| `* /push/subscribe` | w/api.js › route | w/push.js#pushSubscribe، w/push.js#pushTo | ✓ |
+| `* /push/subscribe` | w/api.js › route | w/expert-voice.js#voiceRoute، w/push.js#pushSubscribe، w/push.js#pushTo | ✓ |
 | `GET /push/key` | w/api.js › route | w/push.js#vapidKeys | ✓ |
 | `POST /push/subscribe` | w/api.js › route | — | ✓ |
 | `POST /push/test` | w/api.js › route | — | ✓ |
@@ -26,7 +26,7 @@
 
 ## جدول‌ها
 نوشتن: push_out، push_subs، settings
-خواندن: —
+خواندن: experts
 
 ## تست‌ها (4)
 - ai-mode-live.test.mjs

@@ -6,6 +6,7 @@ CREATE TABLE IF NOT EXISTS secure_configs (key TEXT PRIMARY KEY, value TEXT NOT 
 `;
 
 export const SECRET_FIELDS = [
+  ["AVALAI_API_KEY", "کلید اول‌اِی‌آی دستیار خرید"],
   ["ELEVENLABS_API_KEY", "کلید ElevenLabs"],
   ["SUPABASE_SERVICE_KEY", "کلید سرویس Supabase"],
   ["TG_BOT_TOKEN", "توکن ربات کارشناسان"],
@@ -86,6 +87,8 @@ export async function withSecureConfig(env) {
     if (config.eleven.base_url) out.ELEVENLABS_API_BASE = config.eleven.base_url;
     if (config.eleven.model) { out.ELEVENLABS_STT_MODEL = config.eleven.model; out.STT_MODEL = config.eleven.model; }
     const active = config.providers.find((provider) => provider.id === config.active_provider);
+    const aval = [active, ...config.providers].find(p => p?.api_key && normalizeModelBase(p.base_url) === "https://api.avalai.ir");
+    if (!out.AVALAI_API_KEY && aval) out.AVALAI_API_KEY = aval.api_key;
     if (active) {
       out.AI_CUSTOM_PROVIDER = "1";
       if (active.api_key) out.ANTHROPIC_API_KEY = active.api_key;
