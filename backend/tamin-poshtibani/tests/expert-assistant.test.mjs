@@ -99,3 +99,15 @@ test("spoken Persian phone, restricted model plans, and append-only commission n
   assert.equal(get(),"قبلی\n"+a.text);
   assert.equal((await api("prepare",{kind:"commission",aid:1})).status,200);
 });
+test("commission requires a fresh confirmation for the current quote set",async ()=>{
+  const ts=Date.now();
+  for(let j=1;j<=6;j++)db.raw.prepare("INSERT INTO quotes (assignment_id,item_id,supplier_name,unit,qty,price,dtime,pay,invoice,vat,saved,final,source,origin,created_at,updated_at) VALUES (1,1,?,'کیلو',120,?,'5','نقدی','رسمی','دارد',1,1,'panel','manual',?,?)").run("نمونه "+j,20000+j,ts,ts);
+  const draft=async()=>({approved:true,token:(await (await api("prepare",{kind:"commission",aid:1})).json()).token});
+  const old=await draft();
+  db.raw.exec("UPDATE quotes SET price=price+100 WHERE assignment_id=1");
+  assert.equal((await api("confirm",old)).status,409);
+  assert.equal(db.raw.prepare("SELECT commission_at FROM assignments WHERE id=1").get().commission_at,null);
+  const result=await api("confirm",await draft());
+  assert.equal(result.status,200,await result.text());
+  assert.ok(db.raw.prepare("SELECT commission_at FROM assignments WHERE id=1").get().commission_at);
+});

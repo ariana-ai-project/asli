@@ -116,7 +116,7 @@ async function snapshot(env,ex,b){
   if(!a)throw new HttpError("درخواست در اختیار شما نیست یا بسته شده است.",403);
   const out={kind:b.kind,aid:a.id,request:a.request_id};
   if(b.kind==="commission"){
-    const quotes=(await env.DB.prepare("SELECT id,item_id,supplier_name,qty,price,discount FROM quotes WHERE assignment_id=? ORDER BY id").bind(a.id).all()).results;
+    const quotes=(await env.DB.prepare("SELECT id,item_id,supplier_name,qty,price,discount,vat,saved,final,updated_at FROM quotes WHERE assignment_id=? ORDER BY id").bind(a.id).all()).results;
     return {...out,quotes,previous:a.commission_at};
   }
   out.text=clean(b.text,1200);

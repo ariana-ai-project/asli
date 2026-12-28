@@ -3716,16 +3716,22 @@
         }
       },
       async before(a,aim,check,type,s){
-        await detail(a,aim,check);
+        // The build command lives in Quotes. The generated sheet and notes live in Commission.
+        await detail(a.kind==="commission"?{...a,page:"quotes"}:a,aim,check);
         if(a.kind==="notes"){
+          for(let i=0;i<60&&S.sheets?.loading;i++){await new Promise(r=>setTimeout(r,80));check();}
           const el=find("[data-notes]");
           if(!el||el.value!==(s.previous||""))throw Error("ابتدا توضیحات فعلی را در برگهٔ کمیسیون بررسی کنید.");
           await type(el,[s.previous,s.text].filter(Boolean).join("\n"));
           await aim(find("[data-save-notes]"));
-        }else await aim(find("[data-make-comm]"));
+        }else{
+          const button=find("[data-make-comm]");
+          if(!button||button.disabled)throw Error("ساخت جدول فعال نیست. تعداد استعلام‌های ثبت‌شده و وضعیت فراخوان نهایی را در تب استعلامات بررسی کنید.");
+          await aim(button);
+        }
       },
       async after(a){
-        if(A()?.id===a.aid&&["commission","notes"].includes(a.kind)){S.sheets=null;await reload();}
+        if(A()?.id===a.aid&&["commission","notes"].includes(a.kind)){S.tab="comm";S.sheets=null;await reload();}
       }
     };
   }
