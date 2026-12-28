@@ -924,6 +924,7 @@
     "frontend/tamin-poshtibani/expert.html",
     "frontend/tamin-poshtibani/expert.js",
     "frontend/tamin-poshtibani/manifest-expert.webmanifest",
+    "worker/assistant-memory.js",
     "worker/expert-assistant.js",
     "worker/expert-voice.js"
    ],
@@ -931,12 +932,14 @@
     "* /expert-assistant/ask",
     "* /expert-assistant/confirm",
     "* /expert-assistant/listen",
+    "* /expert-assistant/memory",
     "* /expert-assistant/models",
     "* /expert-assistant/prepare",
     "* /expert-assistant/speak"
    ],
    "tests": [
     "backend/tamin-poshtibani/tests/assistant-duplex.test.mjs",
+    "backend/tamin-poshtibani/tests/assistant-memory.test.mjs",
     "backend/tamin-poshtibani/tests/assistant-workflow.test.mjs",
     "backend/tamin-poshtibani/tests/expert-assistant.test.mjs",
     "backend/tamin-poshtibani/tests/help-glossary.test.mjs",
@@ -945,13 +948,16 @@
    ],
    "tables": {
     "w": [
-     "assignments"
+     "assignments",
+     "assistant_steps"
     ],
     "r": [
      "assignments",
+     "assistant_steps",
      "final_calls",
      "items",
      "quotes",
+     "sp_lines",
      "sp_phones",
      "sp_suppliers",
      "sp_threads"
@@ -5609,6 +5615,7 @@
   "worker/alarms.js": "notify.alarms",
   "worker/api.js": "infra.core",
   "worker/assign.js": "manager.desk",
+  "worker/assistant-memory.js": "expert.app",
   "worker/auth-guard.js": "infra.auth",
   "worker/bot.js": "bot.team",
   "worker/bundle.js": "expert.comm",
@@ -5765,6 +5772,7 @@
     "expert.app"
    ],
    "uses": [
+    "worker/assistant-memory.js#remember",
     "worker/http.js#HttpError"
    ],
    "tables": {
@@ -5783,6 +5791,21 @@
    ],
    "uses": [
     "worker/http.js#HttpError"
+   ],
+   "tables": {
+    "r": [],
+    "w": []
+   }
+  },
+  {
+   "key": "* /expert-assistant/memory",
+   "file": "worker/expert-assistant.js",
+   "fn": "assistantRoute",
+   "features": [
+    "expert.app"
+   ],
+   "uses": [
+    "worker/assistant-memory.js#recordStep"
    ],
    "tables": {
     "r": [],
@@ -14715,6 +14738,17 @@
     "expert.app"
    ],
    "imports": []
+  },
+  {
+   "file": "backend/tamin-poshtibani/tests/assistant-memory.test.mjs",
+   "features": [
+    "expert.app"
+   ],
+   "imports": [
+    "backend/tamin-poshtibani/tests/run.mjs",
+    "worker/api.js",
+    "worker/assistant-memory.js"
+   ]
   },
   {
    "file": "backend/tamin-poshtibani/tests/assistant-workflow.test.mjs",

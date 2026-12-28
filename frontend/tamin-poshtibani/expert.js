@@ -3835,6 +3835,7 @@
         const n=S.norm[id];
         if(!n?.draft||n.data.needsModel)throw Error(n?.error||"برای این قلم ابتدا «تفکیک با مدل» را در صفحه انجام دهید.");
         if(a.kind==="needLayer"){
+          a.activity="needLayer";
           assistantPending={scope:[S.expert.id,a.aid,id,S.tab].join("/"),kind:"layer"};
           await aim(find("[data-norm-ladd]"));same();
           return "نام و مقدار ویژگی را بگویید، مثلاً «ضخامت ۲ میلی‌متر».";
@@ -3843,6 +3844,9 @@
           if(n.draft.layers.some(l=>TP.nrm(l.k)===TP.nrm(a.key)))throw Error("لایهٔ «"+a.key+"» از قبل وجود دارد. مقدار قبلی را تغییر ندادم.");
           let value=a.value,unit="";
           if(isQuant(a.key)){
+            const words=["صفر","یک","دو","سه","چهار","پنج","شش","هفت","هشت","نه","ده","یازده","دوازده","سیزده","چهارده","پانزده","شانزده","هفده","هجده","نوزده","بیست"];
+            const first=value.split(" ")[0];
+            if(words.includes(first))value=String(words.indexOf(first))+value.slice(first.length);
             const parsed=RL().quantWith(a.key,value,null);
             if(!parsed||Array.isArray(parsed))throw Error("برای «"+a.key+"» عدد و واحد معتبر بگویید.");
             value=String(parsed.v);unit=parsed.u||"";
@@ -3863,6 +3867,7 @@
             }
             if(n!==S.norm[id]||layer.t!==value||layer.u!==unit)throw Error("فرم تغییر کرد. ویژگی را دوباره بررسی کنید.");
             render();
+            a.activity="layer";
             return a.key+" "+value+(unit?" "+unit:"")+" به پیش‌نویس «"+it.title+"» اضافه شد.";
           }catch(e){
             if(n.draft.layers[i]===layer)n.draft.layers.splice(i,1);
@@ -3875,15 +3880,17 @@
         if(n!==S.norm[id]||JSON.stringify(n.draft)!==draft)throw Error("ساختار هنگام اجرا تغییر کرد.");
         const saved=await confirmNormUI({reason:a.reason,onReason:()=>{
           same();
+          a.activity="reason";
           assistantPending={scope:[S.expert.id,a.aid,id,S.tab].join("/"),kind:"reason",history:a.history,draft};
         }});
         same();
         if(!saved)throw Error("برای ذخیرهٔ این تغییر، علت لازم است. علت را بگویید تا ادامه بدهم.");
       }
+      a.activity="structure";
       if(!a.history)return "ساختار «"+it.title+"» تأیید شده است.";
-      return lookup(aim,same);
+      return lookup(aim,same,a);
     }
-    async function lookup(aim,check){
+    async function lookup(aim,check,a){
       const it=item();
       if(!normOk(it)||normDirty(it))return "ابتدا بگویید «ساختار را تأیید کن و سوابق را بررسی کن».";
       const previous=S.hist[it.id];
@@ -3893,6 +3900,7 @@
       const result=S.hist[it.id];
       if(!result||result===previous)throw Error("بررسی سوابق کامل نشد. پیام صفحه را بررسی کنید.");
       if(!result.available)return "اطلاعات سوابق در دسترس نیست.";
+      a.activity=a.kind==="structure"?"both":"lookup";
       const count=result.suppliers?.length||0;
       const first=find("[data-hx-recipient]");
       if(first)await aim(first.closest("tr"));
@@ -3921,7 +3929,7 @@
     return {
       quick,clearStep:()=>{assistantPending=null;},
       openCount:()=>S.tray.filter(a=>a.open_count>0).length,
-      id:S.expert.id,context:()=>({aid:A()?.id||0,item:item()?.id||0,page:helpKey(),request:A()?.request_id,title:item()?.title}),
+      id:S.expert.id,context:()=>({aid:A()?.id||0,item:item()?.id||0,dirty:!!item()&&normDirty(item()),pendingStep:assistantPending?.scope===[S.expert.id,A()?.id,item()?.id,S.tab].join("/")?assistantPending.kind:null,page:helpKey(),request:A()?.request_id,title:item()?.title}),
       async navigate(a,aim,type,check,carry){
         if(S.lt.on)throw Error("ابتدا ضبط نامه را پایان دهید.");
         if(a.page==="vendors"){
@@ -3953,9 +3961,10 @@
           if(!b||b.disabled)return "ابتدا شرایط جستجوی هوشمند را در صفحه تکمیل کنید.";
           const id=item().id, previous=S.smart[id]?.searches?.[0]?.search_id;
           await aim(b);check();await runSmart();
-          return S.smart[id]?.searches?.[0]?.search_id!==previous?"نتیجهٔ جستجو آماده است.":"وضعیت جستجو را در صفحه بررسی کنید.";
+          if(S.smart[id]?.searches?.[0]?.search_id!==previous)a.activity="search";
+          return a.activity?"نتیجهٔ جستجو آماده است.":"وضعیت جستجو را در صفحه بررسی کنید.";
         }
-        if(a.kind==="history")return lookup(aim,check);
+        if(a.kind==="history")return lookup(aim,check,a);
       },
       async inquiry(a,aim,check,type,s,play){
         if(S.lt.on)throw Error("ابتدا ضبط نامه را پایان دهید.");

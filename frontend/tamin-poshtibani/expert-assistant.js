@@ -10,6 +10,51 @@
   const arrow=svg("m14 6-6 6 6 6");
   const base=(window.TAMIN_POSHTIBANI_CONFIG.apiBase||"/tamin-poshtibani/api")+"/expert-assistant/";
   const pages={history:"بررسی سوابق",smart:"جستجوی هوشمند",quotes:"استعلامات",comm:"جدول کمیسیون",letter:"نامهٔ کمیسیون",tray:"کارتابل",account:"حساب من",team:"تیم کارشناسی",alerts:"اعلان‌ها",correspond:"مکاتبات",vendors:"فهرست تأمین‌کنندگان"};
+  // Public, fixed phrases voiced once with the same Aran voice as dynamic replies.
+  const prompts={
+    "vendors": "بالای کارتابل، کنار مکاتبات، روی وِندور لیست بزنید.",
+    "hello": "سلام، در خدمتم.",
+    "history": "بررسی سوابق باز شد.",
+    "quotes": "استعلامات باز شد.",
+    "tray": "کارتابل باز شد.",
+    "correspond": "مکاتبات باز شد.",
+    "layer": "نام و مقدار ویژگی را بگویید، مثلاً «ضخامت ۲ میلی‌متر».",
+    "reason": "برای ذخیرهٔ این تغییر، علت لازم است. علت را بگویید تا ادامه بدهم.",
+    "phone": "شمارهٔ همراه تأمین‌کننده را با صفر، رقم به رقم بگویید.",
+    "message": "پیام در مکاتبات ثبت شد.",
+    "pick": "کدام قلم؟ شمارهٔ ردیف را بگویید.",
+    "confirm": "ساختار را بررسی کنید و در صورت درست بودن، تأییدش کنید.",
+    "check": "قدم بعدی بررسی سوابق این قلم است.",
+    "supplier": "تأمین‌کننده و اقلام را انتخاب کنید و شرایط استعلام را بررسی کنید.",
+    "wait": "پاسخ تأمین‌کننده را در مکاتبات بررسی کنید.",
+    "compare": "قیمت‌ها و شرایط را در تب استعلامات مقایسه کنید.",
+    "choose": "ابتدا یک درخواست را از کارتابل باز کنید.",
+    "quoteIntro": "ارسال استعلام قیمت",
+    "messageIntro": "ارسال پیام",
+    "commissionIntro": "ساخت جدول کمیسیون",
+    "notesIntro": "افزودن توضیحات کمیسیون",
+    "smartIntro": "اجرای جستجوی هوشمند",
+    "featureHelp": "در بررسی سوابق، ویرایش ساختار را باز کنید و افزودن لایه را بزنید.",
+    "rfqHelp": "در بررسی سوابق، تأمین‌کننده و اقلام را انتخاب کنید. شرایط و متن را بررسی کنید و ارسال پیام را بزنید.",
+    "quotesHelp": "درخواست را باز کنید و به تب استعلامات بروید.",
+    "corrHelp": "بالای کارتابل، دکمهٔ مکاتبات را بزنید.",
+    "memoryEmpty": "در این محدوده هنوز کاری در حافظه ندارم.",
+    "memoryIntro": "آخرین فعالیت شما در سامانه",
+    "trayEmpty": "در کارتابل شما درخواستی با قلم باز نیست."
+  };
+  const clips=new Map(Object.entries(prompts).map(([key,text])=>[text,new URL("aran/"+key+".mp3",document.currentScript.src).href]));
+  function instantAnswer(text){
+    const q=text.replace(/[‌ٔ]/g," ").replace(/أ/g,"ا").replace(/[.!؟،?]/g," ").replace(/\s+/g," ").trim();
+    if(/^(?:سلام|سلام آر[َ]?ن|سلام آریانا|سلام خوبی|سلام وقت بخیر)$/.test(q))return {reply:prompts.hello};
+    if(/(?:فروشنده|تامین کننده|وندور|وندر|vendor list)/i.test(q)&&/(?:کجا|از کدوم قسمت|کدوم بخش)/.test(q)&&
+       /دیدن|ببین|لیست|فهرست|پیدا|وندور|وندر|vendor list/i.test(q)&&
+       !/درخواست|پیام|استعلام|قیمت|فاکتور|تلفن|شماره|ثبت|افزودن|اضافه|جدید|حذف|سوابق|همین|این فروشنده/.test(q))
+      return {reply:prompts.vendors};
+    if(/^(?:لطفا |بگو )?(?:چطور|چطوری|چگونه|از کجا) (?:یه |یک )?(?:لایه|ویژگی|لایه ویژگی)(?: جدید)? (?:اضافه کنم|بسازم|ثبت کنم)$/.test(q))return {reply:prompts.featureHelp};
+    if(/^(?:چطور|چطوری|چگونه|از کجا) (?:یه |یک )?استعلام(?: قیمت)? (?:بفرستم|بگیرم|ارسال کنم)$/.test(q))return {reply:prompts.rfqHelp};
+    if(/^(?:صفحه |تب )?استعلام(?:ات| ها)? (?:کجاست|کجاس|رو از کجا ببینم)$/.test(q))return {reply:prompts.quotesHelp};
+    if(/^(?:دکمه |صفحه |تب )?مکاتبات (?:کجاست|کجاس|رو از کجا ببینم)$/.test(q))return {reply:prompts.corrHelp};
+  }
   const micModule=document.currentScript.src.replace("expert-assistant.js","assistant-mic.js");
   // Each partial is a self-contained recording. Do not send fragments of WebM without headers.
   function wav(frames,rate) {
@@ -148,7 +193,7 @@
     </div>
     <div class="av-play" hidden></div>
     <button class="av-round av-exit" hidden aria-label="خروج از دستیار">${cross}</button>
-    <div class="av-dock" hidden><div class="av-dock-line"><span role="status"></span><button type="button" class="av-stop" aria-label="قطع مکالمه" hidden>${mic}</button></div></div>
+    <div class="av-dock" hidden><div class="av-dock-line"><span role="status"></span><button type="button" class="av-next">قدم بعد؟</button><button type="button" class="av-stop" aria-label="قطع مکالمه" hidden>${mic}</button></div></div>
     <div class="av-pointer" hidden>${svg("M3 2 21 14l-8 1 4 6-4 2-4-7-5 5Z")}</div>`;
     document.body.append(root);
     const $=s=>root.querySelector(s), launch=$(".av-launch"),overlay=$(".av-overlay"),dock=$(".av-dock"),exit=$(".av-exit");
@@ -177,13 +222,38 @@
       el.append(document.createTextNode(text));
       el.querySelector("button")?.addEventListener("click",()=>{if(mode==="idle"||mode==="speak")speak(text,true)});
       log.append(el);
-      if(remember){turns.push({role:user?"user":"assistant",text});turns=turns.slice(-10);}
+      if(remember){turns.push({role:user?"user":"assistant",text,scope:bridge.context().aid||0});turns=turns.slice(-10);}
       while(log.children.length>42)log.firstElementChild.remove();
       scroll();
     }
+    let writing=Promise.resolve(),journalFailed=false;
+    function remember(kind,aid=0,item=0,feature){
+      if(!kind)return;
+      const data={kind,aid,item,feature};
+      writing=writing.then(()=>request("memory",data)).then(()=>{journalFailed=false;},()=>{journalFailed=true;});
+    }
+    function memoryControls(){
+      const btn=document.createElement("button");
+      btn.className="av-forget";btn.type="button";btn.textContent="پاک کردن حافظهٔ دستیار";
+      btn.onclick=async()=>{
+        if(!confirm("سابقهٔ دستیار برای همهٔ درخواست‌های شما پاک شود؟ اطلاعات خرید و مکاتبات باقی می‌ماند."))return;
+        btn.disabled=true;
+        const n=epoch;
+        try{
+          await writing;
+          if(!active(n))return;
+          await request("memory",{kind:"clear"});
+          if(!active(n))return;
+          journalFailed=false;turns=[];log.replaceChildren();clearCard();bridge.clearStep?.();
+          sessionStorage.removeItem("av.turns");
+          stopVoice();bubble("حافظهٔ دستیار پاک شد.",false,false);resumeCall();
+        }catch(e){if(active(n)){btn.disabled=false;hint(e.message);}}
+      };
+      log.append(btn);scroll();
+    }
     async function request(path,data,signal){
       const r=await fetch(base+path,{method:"POST",headers:{...headers(),"Content-Type":data instanceof Blob?data.type:"application/json"},
-        body:data instanceof Blob?data:JSON.stringify(data),signal});
+        body:data instanceof Blob?data:JSON.stringify(data),keepalive:path==="memory",signal});
       if(!r.ok){const e=await r.json().catch(()=>({})); throw Error(e.error||"پاسخ سرور دریافت نشد.");}
       return path==="speak"?r:r.json();
     }
@@ -212,8 +282,8 @@
     }
     function warmCount(){
       const count=bridge.openCount?.();
-      if(count==null||!call||!auto)return;
-      const text=count ? "در کارتابل شما "+count+" درخواست با قلم باز وجود دارد." : "در کارتابل شما درخواستی با قلم باز نیست.";
+      if(!count||!call||!auto)return;
+      const text="در کارتابل شما "+count+" درخواست با قلم باز وجود دارد.";
       if(speechCache.has(text)||warming?.text===text)return;
       warming?.controller.abort();
       const controller=new AbortController();
@@ -228,6 +298,12 @@
       signal.throwIfAborted();
       const cached=speechCache.get(text);
       if(cached)return new Response(cached);
+      const url=clips.get(text);
+      if(url){
+        const local=await fetch(url,{signal,cache:"force-cache"}).catch(()=>null);
+        signal.throwIfAborted();
+        if(local?.ok&&local.headers.get("content-type")?.startsWith("audio/mpeg"))return local;
+      }
       const response=await request("speak",{text,model:"eleven_v3"},signal);
       response.clone().blob().then(blob=>{
         if(!signal.aborted)rememberSpeech(text,blob);
@@ -384,12 +460,12 @@
           interrupted=interrupted||gate.referenceTime>0;
         }
         const silence=time-last;
-        if(silence>.54||frames.length*dt>53){finish();return;}
+        if(silence>.43||frames.length*dt>53){finish();return;}
         // Start transcribing in a short pause. Only the final turn may act.
-        if(silence>.16&&early?.revision!==revision&&(!early||time-early.at>1.8)){
+        if(silence>=.14&&frames.length*dt>=.65&&early?.revision!==revision&&(!early||time-early.at>1.25)){
           early={revision,at:time,result:transcribe(wav(frames,rate))};
         }
-        if(time>=partialAt&&!partialBusy&&silence<.2){
+        if(time>=partialAt&&!partialBusy&&voiced&&(!early||time-early.at>.8)){
           partialAt=time+3.4;partialBusy=true;
           const clip=wav(frames.slice(partialStart),rate);
           partialStart=Math.max(0,frames.length-Math.ceil(.25/dt));
@@ -422,6 +498,11 @@
         const stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true,channelCount:1}});
         if(n!==callGeneration){stream.getTracks().forEach(t=>t.stop());return;}
         callStream=stream;warmCount();
+        // Preload only short, non-personal audio. No provider request on a cache hit.
+        for(const key of ["hello","vendors","history","quotes","layer","confirm","check"]){
+          const url=clips.get(prompts[key]);
+          fetch(url,{cache:"force-cache",priority:"low"}).then(r=>r.arrayBuffer()).catch(()=>{});
+        }
         gate=new TP.VoiceGate(context.sampleRate);
         const node=micNode=new AudioWorkletNode(context,"ariana-mic",{numberOfInputs:2,channelCount:1,channelCountMode:"explicit"});
         node.port.onmessage=onFrame;
@@ -530,7 +611,8 @@
         button("approve",["rfq","message"].includes(a.kind)?"تأیید و ارسال":"تأیید و اجرا","av-yes")+(s.text?button("edit","ویرایش"):""));
       state("idle");hint();
       const digits=s.phone?Array.from(s.phone).join("، "):"";
-      speak([title,a.request?"درخواست "+a.request:"",s.supplier,digits,s.items?.map(i=>i.title).join("، "),s.text?.slice(0,240),"آیا این کار را انجام بدهم؟"].filter(Boolean).join(". "));
+      const details=[a.request?"درخواست "+a.request:"",s.supplier,digits,s.items?.map(i=>i.title).join("، "),s.text?.slice(0,240),"آیا این کار را انجام بدهم؟"].filter(Boolean).join(". ");
+      speak(clips.has(title)?[title,details]:title+". "+details);
     }
     async function prepare(a,editing=false){
       const n=epoch;
@@ -553,7 +635,8 @@
       stopVoice();
       box.value="";box.style.height="";
       if(!dock.hidden)expand();
-      const n=epoch, history=turns.slice();
+      const scope=bridge.context().aid||0;
+      const n=epoch, history=turns.filter(row=>row.scope===scope);
 
       bubble(text,true);
       const cmd=text.replace(/[.،!؟\u200c\s]/g,"").replace(/تایید/g,"تأیید");
@@ -575,7 +658,9 @@
       const plan=call ? new AbortController() : null;
       pendingPlan=plan;
       try{
-        const local=!draft&&await bridge.quick?.(text);
+        const memoryQuestion=/حافظه|دفعه قبل|بار قبل|آخرین (?:کار|بار)|صحبت قبلی|مکالمه قبلی|یادت|قدم بعد|گام بعد|مرحله بعد|بعدش? چی|حالا چ|چی (?:خواست|ازت|گفت|کار کرد)|چیکار کرد|چه کار.*(?:کرد|خواست|انجام)|^ادامه بده/.test(text.replace(/‌/g," "));
+        const local=!draft&&!memoryQuestion&&(instantAnswer(text)||await bridge.quick?.(text));
+        if(memoryQuestion)await writing;
         if(!active(n)||plan?.signal.aborted)return;
         const r=local||await request("ask",{...c,text,history,draft},plan?.signal);
         if(!active(n))return;
@@ -585,8 +670,17 @@
           pendingPlan=null;
           return execute(r.action);
         }
+        if(r.activity==="list")remember("list");
         if(r.reply)bubble(r.reply);
-        if(r.action)await prepare(r.action);
+        if(r.memory){
+          if(journalFailed)bubble("ثبت آخرین فعالیت در حافظه ممکن نشد.",false,false);
+          memoryControls();
+        }
+        if(r.action){
+          const a=r.action;
+          if(!draft&&["rfq","message"].includes(a.kind)&&a.aid)remember(a.kind==="rfq"?"draft":"draftMessage",a.aid,a.ids?.length===1?a.ids[0]:0);
+          await prepare(a);
+        }
         else {hint(r.degraded?"راهنمای محلی فعال است. پاسخ مدل دریافت نشد.":"");speak(r.speech||r.reply);}
       }catch(e){if(active(n)){state("idle");bubble(e.message,false,false);box.value=text;endCall();}}
       finally{if(pendingPlan===plan)pendingPlan=null;}
@@ -673,9 +767,15 @@
         }
         check();
         report=report||(pages[a.page]?pages[a.page]+" باز شد.":"صفحه باز شد.");
+        if(!s.token){
+          const kind=a.kind==="open"&&Object.hasOwn(pages,a.page)&&!["alerts","team","account"].includes(a.page)?a.page:a.activity;
+          const scope=bridge.context();
+          if(kind)remember(kind,scope.aid,scope.item,a.key);
+        }
         bubble(report,false);compact(report);state("idle");speak(report);
       }catch(e){
         if(!active(n))return;
+        if(a.activity)remember(a.activity,a.aid,a.ids?.[0]);
         const msg=report||((committed&&e instanceof TypeError)?"پاسخ سرور نرسید. پیش از تلاش دوباره، نتیجه را در پنل بررسی کنید.":e.message);
         bubble(msg);compact(msg);state("idle");if(!document.querySelector(".tp-modal-bg"))expand();speak(msg);
       }finally{committed=false;if(active(n))cleanStage();}
@@ -692,6 +792,15 @@
     const hide=()=>{if(document.hidden&&call){const capturing=!!finishTurn;endCall();stopVoice();if(capturing)state("idle");}if(document.hidden&&recording){stopMic(true);state("idle");hint("ضبط متوقف شد. برای شروع دوباره روی گوی بزنید.");}};
     document.addEventListener("visibilitychange",hide);
     launch.onclick=()=>expand();exit.onclick=$(".av-close").onclick=close;
+    $(".av-next").onclick=()=>{
+      if(mode==="execute"||mode==="think"||committed)return;
+      if(mode==="listen"){
+        // A tap replaces just the current utterance, not the continuous call.
+        if(!call)return;
+        transcription?.abort();finishTurn=null;receiveFrame=null;gate?.reset();state("idle");
+      }
+      ask("قدم بعدی چیه؟");
+    };
     stopCall.onclick=()=>{if(call)startCall();};
     box.onfocus=()=>{
       if(call||mode==="speak"){endCall();stopVoice();}
@@ -723,7 +832,7 @@
         const carried=JSON.parse(sessionStorage.getItem("av.turns")||"null");
         sessionStorage.removeItem("av.turns");
         if(carried?.id===bridge.id&&carried.until>Date.now()&&Array.isArray(carried.turns)){
-          for(const row of carried.turns.slice(-10))if(typeof row?.text==="string")bubble(row.text,row.role==="user");
+          for(const row of carried.turns.slice(-10))if(typeof row?.text==="string"&&row.scope===(bridge.context().aid||0))bubble(row.text,row.role==="user");
           if(carried.auto===false)$(".av-sound").click();
           if(["gpt-4o-mini-transcribe","gpt-4o-transcribe"].includes(carried.stt))$(".av-voice").value=carried.stt;
         }

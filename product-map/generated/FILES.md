@@ -84,6 +84,7 @@
 | worker/alarms.js | notify.alarms |
 | worker/api.js | infra.core |
 | worker/assign.js | manager.desk |
+| worker/assistant-memory.js | expert.app |
 | worker/auth-guard.js | infra.auth |
 | worker/bot.js | bot.team |
 | worker/bundle.js | expert.comm |

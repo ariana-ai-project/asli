@@ -193,6 +193,8 @@ async function requireAny(request, env) {
 /* طرح پایگاه داده — خودکار در اولین فراخوانی                            */
 /* ------------------------------------------------------------------ */
 const SCHEMA = `
+CREATE TABLE IF NOT EXISTS assistant_steps (id INTEGER PRIMARY KEY, expert_id INTEGER NOT NULL, aid INTEGER NOT NULL, item_id INTEGER NOT NULL, kind TEXT NOT NULL, feature TEXT NOT NULL, at INTEGER NOT NULL);
+CREATE INDEX IF NOT EXISTS ix_assistant_expert ON assistant_steps(expert_id,id);
 CREATE TABLE IF NOT EXISTS experts (id INTEGER PRIMARY KEY, name TEXT NOT NULL UNIQUE, label TEXT, code TEXT NOT NULL UNIQUE, active INTEGER NOT NULL DEFAULT 1, speed REAL NOT NULL DEFAULT 1.0, telegram_chat TEXT, created_at INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS imports (id INTEGER PRIMARY KEY, filename TEXT, imported_at INTEGER NOT NULL, row_count INTEGER, request_count INTEGER, stats_json TEXT);
 CREATE TABLE IF NOT EXISTS requests (id TEXT PRIMARY KEY, date TEXT NOT NULL, party TEXT NOT NULL, party_type TEXT, center TEXT, requester TEXT, req_type TEXT, buy_type TEXT, buy_flow TEXT, urgency TEXT, first_import_id INTEGER, last_import_id INTEGER, head_req_type TEXT DEFAULT 'عادی', head_deal_type TEXT DEFAULT 'خرید', head_site TEXT);
@@ -2218,7 +2220,7 @@ async function route(request, env, ctx) {
     /* --- «دستیار سامانه» در کشوی راهنما (worker/help-bot.js): فقط کارکنان، هر کس با ورودِ نقشِ خودش --- */
     if (path.startsWith("/expert-assistant/")) {
       const ex = await requireExpert(request,env);
-      if (m === "POST" && ["/expert-assistant/ask","/expert-assistant/prepare","/expert-assistant/confirm"].includes(path)) {
+      if (m === "POST" && ["/expert-assistant/ask","/expert-assistant/prepare","/expert-assistant/confirm","/expert-assistant/memory"].includes(path)) {
         return await assistantRoute(request,env,ex,path,{json,readJson,commission,spRoute,ctx,requireExpert,flush:(k)=>flush(env,ctx,k)});
       }
       return await voiceRoute(request,env,ex,path,url,{json,readJson});

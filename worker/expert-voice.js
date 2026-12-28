@@ -12,7 +12,7 @@ export function limitAssistant(id, kind) {
   const k = id + "/" + kind;
   const entry = limits.get(k) || { n:0, until:now+60000 };
   limits.set(k,entry);
-  if (++entry.n > (kind === "models" ? 5 : kind === "speak" ? 45 : 20)) throw new HttpError("تعداد درخواست‌ها زیاد است. یک دقیقه دیگر تلاش کنید.",429);
+  if (++entry.n > (kind === "models" ? 5 : kind === "speak" || kind === "/expert-assistant/memory" ? 45 : 20)) throw new HttpError("تعداد درخواست‌ها زیاد است. یک دقیقه دیگر تلاش کنید.",429);
 }
 export function avalKey(env) {
   return env.AVALAI_API_KEY || (normalizeModelBase(env.ANTHROPIC_API_BASE) === "https://api.avalai.ir" && env.ANTHROPIC_API_KEY);

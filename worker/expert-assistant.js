@@ -2,6 +2,7 @@ import { HELP_KNOWLEDGE } from "./help-knowledge.js";
 import { HttpError } from "./http.js";
 import { chatCompletion, limitAssistant, avalKey } from "./expert-voice.js";
 import { nkey, normPhone, threadFor, RESERVED_PHONE } from "./sp-core.js";
+import { recent, recall, recallIntent, recordStep, remember } from "./assistant-memory.js";
 import { aiOwned } from "./ai-lock.js";
 
 const pages = ["tray","history","smart","quotes","comm","letter","account","team","alerts","correspond","vendors"];
@@ -15,11 +16,13 @@ function spokenDigits(value){
 }
 const words=s=>nkey(s).replace(/[^\p{L}\p{N}]+/gu," ").split(" ").filter(w=>w.length>2);
 const sections=HELP_KNOWLEDGE.split(/^### /m).filter(s=>/\((expert\.|corr\.|login.expert|bot.sp)/.test(s.split("\n")[0]));
+// Tokenize static help once per worker, not during every spoken turn.
+const indexed=sections.map(s=>({s,tokens:words(s.slice(0,1600)),heading:s.split("\n")[0]}));
 function guide(page,text) {
   const keys=new Set(words(text));
-  const score=s=> (s.startsWith(page+" ")||s.split("\n")[0].includes("("+page+")") ? 100:0) +
-    (s.includes("(expert.flow)")?6:0)+words(s.slice(0,1600)).reduce((n,w,i)=>n+(keys.has(w)?i<6?10:1:0),0);
-  return [...sections].map(s=>[score(s),s]).sort((a,b)=>b[0]-a[0]).slice(0,5).map(([,s])=>s.slice(0,2900)).join("\n");
+  const score=({s,heading,tokens})=> (s.startsWith(page+" ")||heading.includes("("+page+")") ? 100:0) +
+    (s.includes("(expert.flow)")?6:0)+tokens.reduce((n,w,i)=>n+(keys.has(w)?i<6?10:1:0),0);
+  return indexed.map(row=>[score(row),row.s]).sort((a,b)=>b[0]-a[0]).slice(0,3).map(([,s])=>s.slice(0,2200)).join("\n");
 }
 // Read the tray independently of the active detail page and the model's context limit.
 function listIntent(text) {
@@ -116,7 +119,10 @@ function offline(text,c){
 export async function plan(env,ex,b){
   const text=clean(b.text,1800);
   if(!text)throw new HttpError("درخواست را بنویسید.",422);
-  if(listIntent(text))return tray(env,ex);
+  const intent=recallIntent(text);
+  if(intent==="clear")return {memory:true,reply:"برای پاک کردن حافظه، از دکمهٔ پاک‌سازی حافظه استفاده کنید."};
+  if(intent)return {memory:true,...await recall(env,ex,b,intent)};
+  if(listIntent(text))return {...await tray(env,ex),activity:"list"};
   const number=requestedNumber(text);
   const draft=b.draft?.kind==="rfq" && Array.isArray(b.draft.ids) ? b.draft : null;
   const c=await context(env,ex,{...b,aid:draft?.aid||b.aid},number);
@@ -145,8 +151,9 @@ export async function plan(env,ex,b){
     return {reply:"درخواست "+number+" را باز کنم؟",action:{kind:"open",page:"history",request:number,aid:target,ids:[],itemTitle:targetRows[0].title}};
   }
   const turns=(Array.isArray(b.history)?b.history:[]).slice(-8).map(x=>({role:x?.role==="user"?"user":"assistant",content:clean(x?.text,600)})).filter(x=>x.content);
-  const messages=[{role:"system",content:instructions+"\nراهنمای سامانه:\n"+(wantQuote?"برای ارسال از rfq استفاده کن.":guide(c.page,text))},
-    ...turns,{role:"user",content:JSON.stringify({context:c,request:text,...(continuing?{draft:{supplier:clean(draft.supplier),ids:draft.ids,text:clean(draft.text,1200)}}:{})})}];
+  const activity=await recent(env,ex,target,c.item).catch(()=>[]);
+  const messages=[{role:"system",content:instructions+"\nفعالیت‌های پیشین فقط برای درک سابقه و پیشنهاد قدم بعدند. وضعیت کنونی اولویت دارد. هرگز بر اساس سابقه کاری انجام نده و از آن شماره یا گیرنده انتخاب نکن. پیشنهاد اقدام نیست." +"\nراهنمای سامانه:\n"+(wantQuote?"برای ارسال از rfq استفاده کن.":guide(c.page,text))},
+    ...turns,{role:"user",content:JSON.stringify({context:c,activity,request:text,...(continuing?{draft:{supplier:clean(draft.supplier),ids:draft.ids,text:clean(draft.text,1200)}}:{})})}];
   let p, degraded=false;
   try { if(avalKey(env)) p=await chatCompletion(env,messages); } catch (e) { if(!(e instanceof HttpError)) throw e; }
   if(!p){p=offline(text,c);degraded=true;}
@@ -236,6 +243,7 @@ export async function assistantRoute(request,env,ex,path,deps) {
   const {json,readJson}=deps;
   const b=await readJson(request);
   limitAssistant(ex.id,path);
+  if(path==="/expert-assistant/memory")return json(await recordStep(env,ex,b));
   if(path==="/expert-assistant/ask")return json(await plan(env,ex,b));
   for(const [id,t] of transactions)if(t.end<Date.now())transactions.delete(id);
   if(path==="/expert-assistant/prepare"){
@@ -253,14 +261,16 @@ export async function assistantRoute(request,env,ex,path,deps) {
   const s=t.s, ids=s.items?.map(i=>i.id);
   const fresh=await snapshot(env,ex,{...s,ids});
   if(JSON.stringify(s)!==JSON.stringify(fresh))throw new HttpError("درخواست یا مخاطب تغییر کرده است. دوباره بررسی کنید.",409);
+  // A journal failure must not make a completed send look like a failed send.
+  const recorded=()=>remember(env,ex,s.kind,s.aid,ids?.length===1?ids[0]:0).catch(()=>{});
   if(s.kind==="notes"){
     const notes=[s.previous,s.text].filter(Boolean).join("\n");
     const r=await env.DB.prepare("UPDATE assignments SET notes=? WHERE id=? AND expert_id=? AND closed_at IS NULL AND notes IS ?")
       .bind(notes,s.aid,ex.id,s.previous).run();
     if(!r.meta.changes)throw new HttpError("توضیحات تغییر کرده است. دوباره بررسی کنید.",409);
-    return json({ok:true});
+    await recorded();return json({ok:true});
   }
-  if(s.kind==="commission"){await deps.commission(env,ex,s.aid);return json({ok:true});}
+  if(s.kind==="commission"){await deps.commission(env,ex,s.aid);await recorded();return json({ok:true});}
   const dest=s.kind==="message"?"/sp/thread/"+s.thread+"/msg":"/sp/x/send";
   const payload=s.kind==="message"?{text:s.text}:{assignment_id:s.aid,item_ids:ids,supplier_name:s.supplier,phone:s.phone,text:s.text};
   const u=new URL(request.url);
@@ -270,5 +280,6 @@ export async function assistantRoute(request,env,ex,path,deps) {
   const response=await deps.spRoute(new Request(u,{method:"POST",headers,body:JSON.stringify(payload)}),env,deps.ctx,dest,"POST",u,deps);
   const r=await response.json();
   if(!response.ok||!r.ok)throw new HttpError("نتیجهٔ ثبت قطعی نیست. مکاتبات را بررسی کنید.",409);
+  await recorded();
   return json({ok:true,thread:r.thread_id||s.thread,sent:r.sms?.sent,note:r.sms?.note});
 }

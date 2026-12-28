@@ -16,6 +16,7 @@
 | alerts | bot.team، engine.ai، expert.alerts، expert.smart، infra.core، manager.desk، manager.log | — |
 | assignment_log | engine.records | — |
 | assignments | bot.team، engine.ai، engine.tender، expert.alerts، expert.app، expert.comm، expert.detail، expert.tray، infra.core، manager.asg، manager.desk، manager.log، notify.push، support.td | corr.main، engine.records، engine.structure، expert.account، expert.ai، expert.finalcall، expert.history، expert.letter، expert.picks، expert.quotes، expert.smart، expert.team، expert.terms، login.supplier، login.tender، manager.experts، manager.import، manager.reports، sup.panel، support.ai، support.app، support.chat، support.chg، support.cm، support.dl، support.exp، support.fb، support.req، support.use، tender.page |
+| assistant_steps | expert.app | — |
 | auth_fails | infra.auth، infra.site | — |
 | cat_codes | — | engine.catalog |
 | cat_guilds | — | engine.catalog |
@@ -94,7 +95,7 @@
 | sp_files | infra.core، sup.panel | bot.sp، support.app، support.chat |
 | sp_fixed_pins | sup.panel | — |
 | sp_line_history | corr.main، infra.core، sup.panel | — |
-| sp_lines | corr.main، engine.structure، expert.finalcall، infra.core، sup.panel | bot.sp، engine.ai، engine.strategy، expert.detail، expert.picks، expert.quotes، expert.terms، login.tender، notify.push، support.ai، support.app، support.chat، support.fb، support.rules، tender.page |
+| sp_lines | corr.main، engine.structure، expert.finalcall، infra.core، sup.panel | bot.sp، engine.ai، engine.strategy، expert.app، expert.detail، expert.picks، expert.quotes، expert.terms، login.tender، notify.push، support.ai، support.app، support.chat، support.fb، support.rules، tender.page |
 | sp_links | bot.sp، corr.main، sup.panel | — |
 | sp_msgs | expert.finalcall، infra.core، sup.panel، support.cm | bot.sp، corr.main، engine.ai، login.tender، notify.push، support.ai، support.app، support.chat، support.fb، tender.page |
 | sp_passes | corr.main، login.supplier، sup.panel | — |

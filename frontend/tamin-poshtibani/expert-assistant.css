@@ -97,6 +97,10 @@ body:has(#ava .av-launch:not([hidden])) #app.sp-app:has(.ph-compose){height:calc
 #ava .av-dock .av-note,#ava[data-mode=execute] .av-dock .av-bottom{display:none}
 #ava .av-pointer{position:fixed;left:50%;top:75%;z-index:5;pointer-events:none;transition:left .31s cubic-bezier(.27,.65,.29,1),top .31s cubic-bezier(.27,.65,.29,1);filter:drop-shadow(0 3px 3px #10245288)}
 #ava .av-pointer svg{width:31px;height:31px;fill:#135af3;stroke:white}
+#ava .av-next,#ava .av-forget{background:#234971;color:#d9f4ff;border-radius:20px;min-height:40px;padding:5px 12px;font-size:12px;flex:none}
+#ava .av-forget{align-self:flex-end;background:#28384d}
+#ava[data-mode=execute] .av-next,#ava[data-mode=think] .av-next{display:none}
+@media(max-width:420px){#ava .av-dock-line{gap:6px;padding-left:7px}#ava .av-next{padding:4px 8px}}
 #ava .av-dock-line .av-stop{flex:none;width:40px;height:40px;background:#74324a;border-radius:50%}
 @media(max-width:640px),(pointer:coarse){
  #ava .av-pointer{display:none!important}

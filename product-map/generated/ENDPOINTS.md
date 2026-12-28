@@ -8,6 +8,7 @@
 | `* /expert-assistant/ask` | expert.app | w/expert-assistant.js › assistantRoute |
 | `* /expert-assistant/confirm` | expert.app | w/expert-assistant.js › assistantRoute |
 | `* /expert-assistant/listen` | expert.app | w/expert-voice.js › voiceRoute |
+| `* /expert-assistant/memory` | expert.app | w/expert-assistant.js › assistantRoute |
 | `* /expert-assistant/models` | expert.app | w/expert-voice.js › voiceRoute |
 | `* /expert-assistant/prepare` | expert.app | w/expert-assistant.js › assistantRoute |
 | `* /expert-assistant/speak` | expert.app | w/expert-voice.js › voiceRoute |
