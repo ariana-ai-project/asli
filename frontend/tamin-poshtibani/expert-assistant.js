@@ -187,6 +187,7 @@
       return path==="speak"?r:r.json();
     }
     let speechController,call=false,micNode,callStream,callContext,callGeneration=0,transcription,finishTurn;
+    let gate,receiveFrame,pendingTranscript,pendingPlan,playbackNode;
     const callButton=$(".av-call");
     // Prefetch only the non-identifying count, never request numbers, titles or contacts.
     // The real answer must still match the server's fresh count exactly.
@@ -222,6 +223,7 @@
       return response;
     }
     function discardAudio(){
+      playbackNode?.disconnect();playbackNode=null;
       if(audio){
         audio.onended=audio.onerror=null;audio.pause();
         if(audio.src.startsWith("blob:"))URL.revokeObjectURL(audio.src);
@@ -238,6 +240,10 @@
       const controller=speechController=new AbortController(), signal=controller.signal;
       const load=i=>speechPart(parts[i],signal).catch(e=>({error:e}));
       state("speak");
+      if(call){
+        $(".av-state").textContent="دارم پاسخ می‌دهم · می‌توانید صحبت کنید";
+        hint("برای قطع پاسخ، شروع به صحبت کنید.");
+      }
       const pending=[];
       if(parts.length)pending.push(load(0));
       if(parts.length>1)pending.push(load(1));
@@ -248,6 +254,12 @@
           if(r.error)throw r.error;
           if(i>0&&i+1<parts.length)pending.push(load(i+1));
           const player=audio=new Audio();
+          if(call&&micNode){
+            // Tap only the assistant's own local MP3, never system audio.
+            playbackNode=callContext.createMediaElementSource(player);
+            playbackNode.connect(callContext.destination);
+            playbackNode.connect(micNode,0,1);
+          }
           const done=new Promise((ok,fail)=>{
             player.onended=ok;player.onerror=()=>fail(Error("صدا پخش نشد."));
             signal.addEventListener("abort",ok,{once:true});
@@ -263,74 +275,106 @@
     }
     function endCall(){
       call=false;callGeneration++;finishTurn=null;
+      abortPlan();receiveFrame=null;pendingTranscript=null;gate=null;
+      if(micNode)micNode.port.onmessage=null;
       warming?.controller.abort();warming=null;
       callButton.setAttribute("aria-pressed","false");
       callButton.textContent="مکالمه";
+      const capturing=!!transcription&&!transcription.signal.aborted;
       transcription?.abort();transcription=null;
       micNode?.disconnect();micNode=null;
       callStream?.getTracks().forEach(t=>t.stop());callStream=null;
       callContext?.close().catch(()=>{});callContext=null;
-      if(mode==="listen"&&!recording)state("idle");
+      if((mode==="listen"&&!recording)||(mode==="think"&&capturing))state("idle");
       level=0;
     }
-    function resumeCall(){
-      if(!call||!live||!micNode||mode!=="idle")return;
-      const generation=callGeneration;
-      // Let the last syllable leave the speaker before enabling the microphone.
-      setTimeout(()=>{
-        if(call&&generation===callGeneration&&mode==="idle"&&live)captureTurn(generation);
-      },240);
+    // The mic stays connected throughout a call. Only this dispatcher may
+    // interrupt a reply. Never interrupt a confirmed mutation in flight.
+    function onFrame({data}){
+      if(!live||!call||!gate)return;
+      // A cached single-input worklet can outlive an update of the page.
+      if(data instanceof Float32Array){
+        for(let i=0;i+512<=data.length;i+=512)handleFrame(data.subarray(i,i+512),silentBlock);
+      }else handleFrame(data.samples,data.reference);
     }
-    function captureTurn(generation){
-      const rate=callContext.sampleRate;
-      let frames=[],time=0,voice=0,last=0,started=false,noise=.003,partialAt=0,partialStart=0,partialBusy=false;
+    const silentBlock=new Float32Array(512);
+    function handleFrame(samples,reference){
+      if(!gate)return;
+      const frame=gate.push(samples,reference);
+      if(mode==="execute"||committed){gate.reset();return;}
+      if(mode==="listen"&&receiveFrame){receiveFrame(frame);return;}
+      if(!frame.started)return;
+      if(mode==="speak"||pendingPlan||pendingTranscript){
+        const previous=pendingTranscript;
+        if(previous && previous.frames.length*gate.dt>=53)return;
+        const interrupted=mode==="speak"||previous?.interrupted||gate.referenceTime>0;
+        stopVoice();
+        abortPlan();
+        if(previous){
+          transcription?.abort();pendingTranscript=null;
+        }
+        captureTurn(callGeneration,interrupted,previous?.frames);
+      }
+    }
+    function abortPlan(){
+      if(!pendingPlan)return;
+      pendingPlan.abort();pendingPlan=null;epoch++;
+      if(mode==="think")state("idle");
+    }
+    function resumeCall(){
+      if(call&&live&&micNode&&mode==="idle")captureTurn(callGeneration);
+    }
+    function captureTurn(generation,interrupted=false,previous=null){
+      const rate=callContext.sampleRate, dt=gate.dt;
+      const lead=gate.lead.slice();
+      const frames=previous?previous.concat(lead):lead;
+      let started=gate.duration>=.095;
+      let time=frames.length*dt,last=time,partialAt=time+2.25,partialStart=0,partialBusy=false;
       let revision=0,early,preview;
-      const currentTurn=()=>call&&live&&generation===callGeneration&&finishTurn===finish;
+      const controller=transcription=new AbortController();
+      const currentTurn=()=>call&&live&&generation===callGeneration&&finishTurn===finish&&!controller.signal.aborted;
       const transcribe=(data,partial=false)=>{
         const model=partial?"gpt-4o-mini-transcribe":$(".av-voice").value;
-        return request("listen?model="+model+(partial?"&partial=1":""),data,transcription.signal)
+        return request("listen?model="+model+(partial?"&partial=1":""),data,controller.signal)
           .catch(e=>({error:e}));
       };
       async function finish(){
-        if(!currentTurn())return;
+        if(!currentTurn()||pendingTranscript)return;
         if(!started){endCall();hint("مکالمه متوقف شد.");return;}
-        micNode.port.onmessage=null;level=0;state("think");
+        receiveFrame=null;gate.reset();level=0;state("think");
+        // If the user continues mid-transcription, append to this utterance
+        // instead of executing a truncated command or dropping a phone digit.
+        pendingTranscript={frames,interrupted};
         const result=await (early?.revision===revision?early.result:transcribe(wav(frames,rate)));
         if(!currentTurn())return;
-        finishTurn=null;transcription.abort();state("idle");
+        pendingTranscript=null;finishTurn=null;controller.abort();state("idle");
         if(result.error){endCall();hint(result.error.message);return;}
         if(!overlay.hidden)hint();else expand();
-        await ask(result.text);
+        await ask(result.text,interrupted);
       }
       finishTurn=finish;
-      transcription=new AbortController();
-      state("listen");hint("مکالمه روشن است. بعد از مکث شما پاسخ می‌دهم.");
+      state("listen");
+      hint(interrupted?"صدای شما را می‌شنوم. ادامه بدهید.":"وسط پاسخ هم می‌توانید صحبت کنید.");
       if(!dock.hidden)$(".av-dock span").textContent="گوش می‌دهم…";
-      micNode.port.onmessage=({data})=>{
-        if(!currentTurn()||mode!=="listen")return;
-        const dt=data.length/rate;
+      receiveFrame=({frame,level:rms,voice:voiced,started:detected})=>{
+        if(!currentTurn())return;
         time+=dt;
-        let energy=0;
-        for(const v of data)energy+=v*v;
-        const rms=Math.sqrt(energy/data.length);
         level=Math.min(1,rms*11);
-        const voiced=rms>Math.max(.009,noise*2.7);
-        if(!started&&!voiced)noise=noise*.93+rms*.07;
-        frames.push(data);
-        if(voiced){last=time;voice+=dt;revision++;}
-        else if(!started)voice=Math.max(0,voice-dt);
+        frames.push(frame);
+        if(voiced){last=time;revision++;}
         if(!started){
-          if(voice<.105){
-            if(frames.length*dt>.45)frames.shift();
+          if(!detected){
+            if(frames.length*dt>.36)frames.shift();
             if(time>35){endCall();hint("به دلیل سکوت طولانی، میکروفون خاموش شد.");}
             return;
           }
           started=true;partialAt=time+2.25;
+          interrupted=interrupted||gate.referenceTime>0;
         }
         const silence=time-last;
-        if(silence>.68 || time>53){finish();return;}
-        // Start the full transcription during a short pause. Only a final result can trigger an action.
-        if(silence>.21&&early?.revision!==revision&&(!early||time-early.at>1.8)){
+        if(silence>.54||frames.length*dt>53){finish();return;}
+        // Start transcribing in a short pause. Only the final turn may act.
+        if(silence>.16&&early?.revision!==revision&&(!early||time-early.at>1.8)){
           early={revision,at:time,result:transcribe(wav(frames,rate))};
         }
         if(time>=partialAt&&!partialBusy&&silence<.2){
@@ -366,9 +410,12 @@
         const stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true,channelCount:1}});
         if(n!==callGeneration){stream.getTracks().forEach(t=>t.stop());return;}
         callStream=stream;warmCount();
-        const node=micNode=new AudioWorkletNode(context,"ariana-mic");
+        gate=new TP.VoiceGate(context.sampleRate);
+        const node=micNode=new AudioWorkletNode(context,"ariana-mic",{numberOfInputs:2,channelCount:1,channelCountMode:"explicit"});
+        node.port.onmessage=onFrame;
+        node.onprocessorerror=()=>{if(n===callGeneration){endCall();stopVoice();hint("پردازش میکروفون متوقف شد. مکالمه را دوباره شروع کنید.");}};
         context.createMediaStreamSource(stream).connect(node);node.connect(context.destination);
-        stream.getAudioTracks()[0].onended=()=>{if(n===callGeneration)endCall();};
+        stream.getAudioTracks()[0].onended=()=>{if(n===callGeneration){endCall();stopVoice();}};
         if(mode==="idle")captureTurn(n);
       }catch{if(n===callGeneration){endCall();hint("مکالمه باز نشد. اجازهٔ میکروفون را بررسی کنید یا با گوی ضبط کنید.");}}
     }
@@ -471,7 +518,7 @@
         button("approve",["rfq","message"].includes(a.kind)?"تأیید و ارسال":"تأیید و اجرا","av-yes")+(s.text?button("edit","ویرایش"):""));
       state("idle");hint();
       const digits=s.phone?Array.from(s.phone).join("، "):"";
-      speak([title,a.request?"درخواست "+a.request:"",s.supplier,digits,s.items?.map(i=>i.title).join("، "),s.text?.slice(0,240),"اگر درست است بگویید تأیید می‌کنم."].filter(Boolean).join(". "));
+      speak([title,a.request?"درخواست "+a.request:"",s.supplier,digits,s.items?.map(i=>i.title).join("، "),s.text?.slice(0,240),"آیا این کار را انجام بدهم؟"].filter(Boolean).join(". "));
     }
     async function prepare(a,editing=false){
       const n=epoch;
@@ -484,11 +531,11 @@
       state("think");
       try{
         const {kind,aid,ids,text,supplier,phone,thread}=a;
-        const s=await request("prepare",{kind,aid,ids,text,supplier,phone,thread});
+        const s=await request("prepare",{kind,aid,ids,text,supplier,phone,thread},pendingPlan?.signal);
         if(active(n))summary(a,s);
       }catch(e){if(active(n)){state("idle");if(a.kind==="rfq"||editing)edit(a);bubble(e.message,false,false);hint(e.message);speak(e.message);}}
     }
-    async function ask(raw){
+    async function ask(raw,interrupted=false){
       const text=raw.trim();
       if(!text||!live||["listen","think","execute"].includes(mode))return;
       stopVoice();
@@ -498,18 +545,31 @@
 
       bubble(text,true);
       const cmd=text.replace(/[.،!؟\u200c\s]/g,"").replace(/تایید/g,"تأیید");
-      if(final&&["تأییدمیکنم","تأیید","بلهتأییدمیکنم","بلهانجامبده","تأییدوارسال"].includes(cmd))return approve(true);
+      if(final&&["تأییدمیکنم","تأیید","بلهتأییدمیکنم","بلهانجامبده","تأییدوارسال"].includes(cmd)){
+        // A fragment of the speaker's own output must never approve an action.
+        if(interrupted){
+          bubble("هنوز اجرا نکردم. پس از پایان صدا دوباره تأیید کنید یا دکمهٔ تأیید را بزنید.",false,false);
+          resumeCall();return;
+        }
+        return approve(true);
+      }
+      if(interrupted&&["صبرکن","صبرکنید","ساکت","بسکن","بسه","قطعکن","یهلحظه","توقف","وایسا"].includes(cmd)){
+        resumeCall();return;
+      }
       if(card&&["لغو","لغوکن","نه","انصراف"].includes(cmd))return cancel();
       const draft=current?.kind==="rfq"&&!final ? {kind:"rfq",aid:current.aid,supplier:current.supplier,phone:current.phone,ids:current.ids,text:current.text}:null;
       clearCard();state("think");
       const c=context();source=c;
+      const plan=call ? new AbortController() : null;
+      pendingPlan=plan;
       try{
-        const r=await request("ask",{...c,text,history,draft});
+        const r=await request("ask",{...c,text,history,draft},plan?.signal);
         if(!active(n))return;
         state("idle");bubble(r.reply);
         if(r.action)await prepare(r.action);
         else {hint(r.degraded?"راهنمای محلی فعال است. پاسخ مدل دریافت نشد.":"");speak(r.speech||r.reply);}
       }catch(e){if(active(n)){state("idle");bubble(e.message,false,false);box.value=text;endCall();}}
+      finally{if(pendingPlan===plan)pendingPlan=null;}
     }
     function compact(text){
       overlay.hidden=true;dock.hidden=false;exit.hidden=false;dock.prepend(ball);
