@@ -3,6 +3,7 @@ import { normalizeModelBase } from "./model-provider.js";
 
 export const CHAT = "deepseek-v4.1-flash";
 const STT = ["gpt-4o-transcribe","gpt-4o-mini-transcribe","whisper-1"];
+export const ARAN = "PEdcOLzbXYhL8IKOswXB"; // ElevenLabs Aran – Parsi
 const TTS = ["eleven_v3","gpt-4o-mini-tts"];
 const limits = new Map();
 export function limitAssistant(id, kind) {
@@ -11,7 +12,7 @@ export function limitAssistant(id, kind) {
   const k = id + "/" + kind;
   const entry = limits.get(k) || { n:0, until:now+60000 };
   limits.set(k,entry);
-  if (++entry.n > (kind === "models" ? 5 : 20)) throw new HttpError("تعداد درخواست‌ها زیاد است. یک دقیقه دیگر تلاش کنید.",429);
+  if (++entry.n > (kind === "models" ? 5 : kind === "speak" ? 45 : 20)) throw new HttpError("تعداد درخواست‌ها زیاد است. یک دقیقه دیگر تلاش کنید.",429);
 }
 export function avalKey(env) {
   return env.AVALAI_API_KEY || (normalizeModelBase(env.ANTHROPIC_API_BASE) === "https://api.avalai.ir" && env.ANTHROPIC_API_KEY);
@@ -61,7 +62,7 @@ async function audioFile(request) {
 }
 export async function voiceRoute(request,env,ex,path,url,{json,readJson}) {
   const mode=path.split("/").pop();
-  limitAssistant(ex.id,mode);
+  limitAssistant(ex.id,mode==="listen" && url.searchParams.has("partial") ? "partial" : mode);
   if(path==="/expert-assistant/models" && request.method==="GET") {
     const data=await (await aval(env,"models")).json();
     const ids=(data.data || []).map(x=>x.id).filter(x=>typeof x==="string");
@@ -80,11 +81,11 @@ export async function voiceRoute(request,env,ex,path,url,{json,readJson}) {
   if(path==="/expert-assistant/speak" && request.method==="POST") {
     const {text,model=TTS[0]}=await readJson(request);
     if(!TTS.includes(model)||typeof text!=="string"||!text.trim()||text.length>900) throw new HttpError("متن یا مدل صدا معتبر نیست.",422);
-    const opts=model==="eleven_v3"?{voice:"EXAVITQu4vr4xnSDxMaL"}:
+    const opts=model==="eleven_v3"?{voice:ARAN}:
       {voice:"coral",instructions:"به فارسی معیار ایران، آرام و واضح بخوان. شماره تلفن را رقم به رقم بخوان."};
     const r=await aval(env,"audio/speech",{model,...opts,input:text,response_format:"mp3"});
     if(!/^(audio\/|application\/octet-stream)/i.test(r.headers.get("content-type")||"")) throw new HttpError("صدای قابل پخش دریافت نشد.",502);
-    return new Response(r.body,{headers:{"Content-Type":"audio/mpeg","Cache-Control":"private, no-store","X-Content-Type-Options":"nosniff"}});
+    return new Response(r.body,{headers:{"Content-Type":"audio/mpeg","X-Accel-Buffering":"no","Cache-Control":"private, no-store","X-Content-Type-Options":"nosniff"}});
   }
   throw new HttpError("مسیر پیدا نشد.",404);
 }

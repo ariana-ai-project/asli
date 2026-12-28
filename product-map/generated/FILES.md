@@ -5,6 +5,7 @@
 | فایل | قابلیت |
 |---|---|
 | frontend/tamin-poshtibani/assign-rules.mjs | manager.asg |
+| frontend/tamin-poshtibani/assistant-mic.js | expert.app |
 | frontend/tamin-poshtibani/catalog-canon.mjs | engine.catalog |
 | frontend/tamin-poshtibani/catalog-head-rules.mjs | engine.catalog |
 | frontend/tamin-poshtibani/catalog-import.js | engine.catalog |

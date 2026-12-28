@@ -76,3 +76,22 @@
 @media(max-height:610px){#ava .av-ball{width:78px}#ava .av-hero{padding-bottom:5px}#ava .av-head{padding-top:6px}#ava .av-state{margin-top:0;font-size:12px}#ava .av-context{display:none}#ava .av-bottom{padding:4px 12px}#ava .av-note{padding:3px}}
 @media(prefers-reduced-motion:reduce){#ava *,#ava *::before,#ava *::after{animation:none!important;transition:none!important}}
 #ava .av-state{display:flex;align-items:center;justify-content:center;gap:6px}#ava .av-state svg{width:17px;color:#90e6ff}#ava .av-voice{font-size:12px;padding:5px 7px}#ava .av-voice option{color:#fff;background:#132e59}
+#ava .av-call{cursor:pointer;white-space:nowrap;display:inline-flex;align-items:center;gap:6px;border:1px solid #6be5de57;color:#a6f5eb;background:#15afa722;font-weight:600;font-size:12px;padding:7px 10px;border-radius:20px}
+#ava .av-call:before{content:"";width:7px;height:7px;border-radius:100%;background:#57dfcf}
+#ava .av-call[aria-pressed=true]{color:#ffdcdf;background:#ff829526;border-color:#ff829544}
+#ava .av-call[aria-pressed=true]:before{background:#ff8494}
+#ava .av-bubble{white-space:pre-line}
+#ava .av-note{overflow-wrap:anywhere;max-height:3.6em;overflow:auto}
+#app .av-inline form{display:grid;gap:14px;max-width:740px;margin:12px auto;padding:18px;border:1px solid #76adf49c;box-shadow:0 12px 40px #001c4830;border-radius:20px;background:#102441;color:#ebf6ff;pointer-events:none}
+#app .av-inline .av-contact{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:12px}
+#app .av-inline fieldset{display:grid;gap:6px;border:1px solid #6e9ada69;border-radius:14px;min-width:0}
+#app .av-inline .tp-input{display:block;width:100%;margin-top:5px;color:#fff;background:#091831}
+#app .av-inline .tp-btn{justify-self:end}
+@media(max-width:500px){
+ #ava .av-head{flex-wrap:wrap;justify-content:center;gap:6px}
+ #ava .av-head strong{font-size:13px}
+ #ava .av-head .av-controls{gap:4px}
+ #ava .av-head strong svg{display:none}
+ #ava .av-call{padding:6px;font-size:11px}
+ #ava .av-voice{max-width:64px}
+}

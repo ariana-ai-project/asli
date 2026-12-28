@@ -38,7 +38,7 @@ export const FEATURES = [
 
   /* ---------------- پنل کارشناس ---------------- */
   { id: "expert.app", title: "پوستهٔ پنل کارشناس", desc: "صفحه، ناوبری تب‌ها و رسمِ همهٔ تب‌های پنل کارشناس (یک فایل برای همهٔ تب‌ها).",
-    files: [`${F}expert.html`, `${F}expert.js`, `${F}manifest-expert.webmanifest`, `${W}expert-voice.js`, `${W}expert-assistant.js`, `${F}expert-assistant.js`, `${F}expert-assistant.css`], endpoints: ["/expert-assistant/*"] },
+    files: [`${F}expert.html`, `${F}expert.js`, `${F}manifest-expert.webmanifest`, `${W}expert-voice.js`, `${W}expert-assistant.js`, `${F}assistant-mic.js`, `${F}expert-assistant.js`, `${F}expert-assistant.css`], endpoints: ["/expert-assistant/*"] },
   { id: "expert.tray", endpoints: ["GET /tray", "POST /assignments/{}/viewed"] },
   { id: "expert.flow" },
   { id: "expert.detail", endpoints: ["GET /assignments/{}", "PUT /assignments/{}/notes", "PUT /requests/{}/head", "POST /items/{}/progress", "POST /assignments/{}/decision",

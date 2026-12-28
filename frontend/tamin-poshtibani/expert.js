@@ -3808,6 +3808,38 @@
           return S.hist[a.ids[0]]?"نتیجهٔ سوابق در صفحه است.":"نتیجه را در صفحه بررسی کنید.";
         }
       },
+      async inquiry(a,aim,check,type,s,play){
+        if(S.lt.on)throw Error("ابتدا ضبط نامه را پایان دهید.");
+        const ids=s.items.map(i=>i.id);
+        await detail({...a,ids,page:"history"},aim,check);
+        const invalid=inquiryError(ids);
+        if(invalid)throw Error(invalid);
+        const tabs=find(".tabs");
+        if(!tabs)throw Error("صفحهٔ درخواست آماده نیست.");
+        play.classList.add("av-inline");
+        play.innerHTML=`<form aria-label="استعلام تأییدشده">
+          <strong>ارسال استعلام · درخواست ${esc(String(s.request))}</strong>
+          <div class="av-contact"><label>تأمین‌کننده<input class="tp-input" name="supplier" readonly></label>
+          <label>شماره همراه<input class="tp-input" name="mobile" type="tel" dir="ltr" readonly></label></div>
+          <fieldset><legend>اقلام انتخاب‌شده</legend>${s.items.map(i=>`<label><input disabled type="checkbox" value="${i.id}"> ${esc(i.title)} · ${esc(String(i.qty??""))} ${esc(i.unit||"")}</label>`).join("")}</fieldset>
+          <label>پیام به تأمین‌کننده<textarea class="tp-input" name="message" rows="3" readonly></textarea></label>
+          <button type="button" class="tp-btn primary" tabindex="-1" aria-disabled="true">ارسال استعلام</button></form>`;
+        tabs.after(play);play.hidden=false;
+        const form=play.querySelector("form");
+        form.onsubmit=e=>e.preventDefault();
+        const fields=form.elements;
+        await type(fields.supplier,s.supplier);
+        await type(fields.mobile,s.phone);
+        for(const box of form.querySelectorAll("input[type=checkbox]")){
+          await aim(box.closest("label"));box.checked=true;
+        }
+        await type(fields.message,s.text);
+        await aim(form.querySelector("button"));
+        check();
+        if(!form.isConnected||A()?.id!==s.aid||S.tab!=="history"||inquiryError(ids)||
+          fields.supplier.value!==s.supplier||fields.mobile.value!==s.phone||fields.message.value!==s.text||
+          form.querySelectorAll("input:checked").length!==ids.length)throw Error("اطلاعات فرم تغییر کرد. دوباره بررسی کنید.");
+      },
       async before(a,aim,check,type,s){
         // The build command lives in Quotes. The generated sheet and notes live in Commission.
         await detail(a.kind==="commission"?{...a,page:"quotes"}:a,aim,check);
@@ -3824,6 +3856,7 @@
         }
       },
       async after(a){
+        if(a.kind==="rfq"&&A()?.id===a.aid)await reload();
         if(A()?.id===a.aid&&["commission","notes"].includes(a.kind)){S.tab="comm";S.sheets=null;await reload();}
       }
     };

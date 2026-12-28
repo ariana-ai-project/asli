@@ -916,6 +916,7 @@
    "help": false,
    "places": [],
    "files": [
+    "frontend/tamin-poshtibani/assistant-mic.js",
     "frontend/tamin-poshtibani/expert-assistant.css",
     "frontend/tamin-poshtibani/expert-assistant.js",
     "frontend/tamin-poshtibani/expert.html",
@@ -5524,6 +5525,7 @@
  ],
  "files": {
   "frontend/tamin-poshtibani/assign-rules.mjs": "manager.asg",
+  "frontend/tamin-poshtibani/assistant-mic.js": "expert.app",
   "frontend/tamin-poshtibani/catalog-canon.mjs": "engine.catalog",
   "frontend/tamin-poshtibani/catalog-head-rules.mjs": "engine.catalog",
   "frontend/tamin-poshtibani/catalog-import.js": "engine.catalog",

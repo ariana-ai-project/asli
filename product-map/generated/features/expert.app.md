@@ -5,13 +5,14 @@
 > صفحه، ناوبری تب‌ها و رسمِ همهٔ تب‌های پنل کارشناس (یک فایل برای همهٔ تب‌ها).
 
 ## فایل‌های این قابلیت (صاحب)
+- `frontend/tamin-poshtibani/assistant-mic.js` — ArianaMic
 - `frontend/tamin-poshtibani/expert-assistant.css`
-- `frontend/tamin-poshtibani/expert-assistant.js` — svg، delay، animate، disk، glow، draw، mount، $، active، headers، state، context، hint، scroll، bubble، request، stopVoice، speak، …
+- `frontend/tamin-poshtibani/expert-assistant.js` — svg، wav، put، u32، sentences، audioSource، delay، animate، disk، glow، draw، mount، $، active، headers، state، context، hint، …
 - `frontend/tamin-poshtibani/expert.html`
 - `frontend/tamin-poshtibani/expert.js` — okTick، settings، A، items، item، openItems، qCount، pCount، pfOf، isSenior، smOf، flagsOf، boxes، box، vLogin، dateList، trayRows، trayLeft، …
 - `frontend/tamin-poshtibani/manifest-expert.webmanifest`
 - `worker/expert-assistant.js` — assistantRoute، plan
-- `worker/expert-voice.js` — CHAT، avalKey، chatCompletion، limitAssistant، voiceRoute
+- `worker/expert-voice.js` — ARAN، CHAT، avalKey، chatCompletion، limitAssistant، voiceRoute
 
 ## مسیرهای سرور (6)
 | مسیر | پاسخ‌گو | ماژول‌هایی که صدا می‌زند | در تست |

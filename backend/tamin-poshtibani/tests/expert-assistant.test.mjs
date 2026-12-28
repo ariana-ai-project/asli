@@ -17,7 +17,10 @@ test("assistant voice, authenticated, bounded, dedicated AvalAI key only",async 
     assert.equal(o.headers.Authorization,"Bearer fake-key"); calls.push(u);
     if(u.endsWith("/models"))return Response.json({data:[{id:"deepseek-v4.1-flash"}]});
     if(u.endsWith("/transcriptions")){assert.equal(o.body.get("language"),"fa");return Response.json({text:"سلام"});}
-    if(u.endsWith("/speech"))return new Response("audio",{headers:{"content-type":"audio/mpeg"}});
+    if(u.endsWith("/speech")){
+      assert.equal(JSON.parse(o.body).voice,"PEdcOLzbXYhL8IKOswXB");
+      return new Response("audio",{headers:{"content-type":"audio/mpeg"}});
+    }
     assert.equal(JSON.parse(o.body).model,"deepseek-v4.1-flash");
     return Response.json({choices:[{message:{content:JSON.stringify({reply:"سلام"})}}]});
   });
@@ -83,7 +86,9 @@ test("spoken Persian phone, restricted model plans, and append-only commission n
   const r=await ask("استعلام از نمونه صفر، نه، یک، دو، صفر، صفر، صفر، یک، دو، سه، چهار.");
   assert.equal(r.action.phone,"09120001234");
   plan.phone="09120003456";
-  assert.equal((await ask("میلگرد را استعلام کن")).action.phone,"");
+  const missing=(await ask("میلگرد را استعلام کن")).action;
+  assert.equal(missing.phone,"");
+  assert.equal(missing.supplier,""); // Never accept a name invented by the model.
   plan.action="delete";
   assert.equal((await ask("راهنمایی")).action,undefined);
   plan.action="rfq";plan.ids=[2];
@@ -110,4 +115,39 @@ test("commission requires a fresh confirmation for the current quote set",async 
   const result=await api("confirm",await draft());
   assert.equal(result.status,200,await result.text());
   assert.ok(db.raw.prepare("SELECT commission_at FROM assignments WHERE id=1").get().commission_at);
+});
+test("own open requests, explicit number and voice follow-ups use live records without committing",async t=>{
+  db.raw.exec(`
+    INSERT INTO requests(id,date,party) VALUES ('1380138','1405/01/01','خرید'),('1380139','1405/01/01','خرید');
+    INSERT INTO assignments(id,request_id,expert_id,dispatched_at,created_at) VALUES (10,'1380138',1,10,1),(11,'1380139',2,10,1);
+    INSERT INTO items(id,request_id,assignment_id,item_key,line_no,title,qty,unit,state)
+    VALUES(10,'1380138',10,'a',1,'ورق فولاد',10,'تن','open'),(11,'1380138',10,'b',2,'تیرآهن',20,'شاخه','open'),
+    (12,'1380139',11,'c',1,'قلم خصوصی',50,'کیلو','open');
+  `);
+  const ask=async (text,draft)=> (await api("ask",{aid:1,page:"expert.quotes",text,draft})).json();
+  let requests=0;
+  t.mock.method(globalThis,"fetch",async (u,o)=>{
+    requests++;
+    assert.doesNotMatch(o.body,/قلم خصوصی/);
+    return Response.json({choices:[{message:{content:JSON.stringify({reply:"راهنمایی",action:"help"})}}]});
+  });
+  const result=await ask("من چه درخواست‌هایی دارم؟");
+  assert.match(result.reply,/۱۳۸۰۱۳۸|1380138/);
+  assert.match(result.reply,/تیرآهن/);
+  assert.doesNotMatch(result.reply,/قلم خصوصی|1380139/);
+  assert.ok(result.speech.length);
+  assert.equal((await ask("درخواست شماره ۱۳۸۰۱۳۸ رو باز کن")).action.aid,10);
+  assert.equal((await ask("درخواست ۱۳۸۰۱۳۹ رو باز کن")).action,undefined);
+  assert.equal(requests,0);
+  const count=()=>db.raw.prepare("SELECT COUNT(*) AS n FROM sp_sms").get().n;
+  const before=count();
+  const {action:a}=await ask("درخواست ۱۳۸۰۱۳۸ رو باز کن و برای همه اقلام استعلام بفرست");
+  assert.equal(a.kind,"rfq");assert.equal(a.aid,10);assert.deepEqual(a.ids,[10,11]);
+  assert.equal(a.phone,"");
+  const {action:b}=await ask("فروشگاه آزمایشی",a);
+  assert.equal(b.supplier,"فروشگاه آزمایشی");
+  const {action:c}=await ask("صفر نه یک دو صفر صفر صفر یک دو سه چهار",b);
+  assert.equal(c.phone,"09120001234");assert.equal(c.aid,10);assert.deepEqual(c.ids,[10,11]);
+  assert.equal((await api("prepare",c)).status,200);
+  assert.equal(count(),before);assert.equal(requests,1);
 });

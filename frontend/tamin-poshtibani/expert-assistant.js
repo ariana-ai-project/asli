@@ -10,6 +10,55 @@
   const arrow=svg("m14 6-6 6 6 6");
   const base=(window.TAMIN_POSHTIBANI_CONFIG.apiBase||"/tamin-poshtibani/api")+"/expert-assistant/";
   const pages={history:"بررسی سوابق",smart:"جستجوی هوشمند",quotes:"استعلامات",comm:"جدول کمیسیون",letter:"نامهٔ کمیسیون",tray:"کارتابل",account:"حساب من",team:"تیم کارشناسی",alerts:"اعلان‌ها",correspond:"مکاتبات",vendors:"فهرست تأمین‌کنندگان"};
+  const micModule=document.currentScript.src.replace("expert-assistant.js","assistant-mic.js");
+  // Each partial is a self-contained recording. Do not send fragments of WebM without headers.
+  function wav(frames,rate) {
+    const n=frames.reduce((s,f)=>s+f.length,0);
+    const buf=new ArrayBuffer(44+n*2), dv=new DataView(buf);
+    const put=(offset,s)=>[...s].forEach((ch,i)=>dv.setUint8(offset+i,ch.charCodeAt(0)));
+    const u32=(i,x)=>dv.setUint32(i,x,true), u16=(i,x)=>dv.setUint16(i,x,true);
+    put(0,"RIFF");u32(4,36+n*2);put(8,"WAVEfmt ");u32(16,16);u16(20,1);u16(22,1);
+    u32(24,rate);u32(28,rate*2);u16(32,2);u16(34,16);put(36,"data");u32(40,n*2);
+    let at=44;
+    for(const frame of frames)for(const v of frame){dv.setInt16(at,Math.round(Math.max(-1,Math.min(1,v))*32767),true);at+=2;}
+    return new Blob([buf],{type:"audio/wav"});
+  }
+  function sentences(text){
+    const out=[];
+    const lines=(Array.isArray(text)?text:[text]).flatMap(s=>s.split(/(?<=[.!؟؛])\s+|\n+/).filter(Boolean));
+    for(let line of lines){
+      line=line.replace(/(درخواست\s+)([0-9۰-۹]{5,})/g,(_,label,id)=>label+[...id].join("، "));
+      while(line.length>820){const k=Math.max(500,line.lastIndexOf(" ",820));out.push(line.slice(0,k));line=line.slice(k);}
+      if(out.length && out.at(-1).length+line.length<(out.length===1?80:310))out[out.length-1]+=" "+line;
+      else out.push(line);
+    }
+    return out;
+  }
+  // Start playback on the first playable MP3 frames, falling back to Blob on Safari.
+  async function audioSource(player,response,signal){
+    if(!window.MediaSource?.isTypeSupported?.("audio/mpeg") || !response.body){
+      const blob=await response.blob();signal.throwIfAborted();player.src=URL.createObjectURL(blob);return;
+    }
+    const media=new MediaSource();
+    const reader=response.body.getReader();
+    const pump=async()=>{
+      try{
+        const track=media.addSourceBuffer("audio/mpeg");
+        for(;;){
+          const {value,done}=await reader.read();
+          if(signal.aborted)return;
+          if(done){media.endOfStream();return;}
+          if(!value.length)continue;
+          await new Promise((ok,fail)=>{
+            track.onupdateend=ok;track.onerror=fail;
+            track.appendBuffer(value);
+          });
+        }
+      }catch{if(!signal.aborted)player.onerror?.();}
+    };
+    media.addEventListener("sourceopen",pump,{once:true});
+    player.src=URL.createObjectURL(media);
+  }
   const reduce=matchMedia("(prefers-reduced-motion: reduce)");
   const delay=ms=>new Promise(r=>setTimeout(r,reduce.matches?0:ms));
   let instance;
@@ -80,7 +129,8 @@
       <section class="av-panel" role="dialog" aria-modal="true" aria-label="دستیار خرید آریانا">
         <header class="av-head"><strong>${wave} دستیار خرید</strong>
         <div class="av-controls">
-          <select class="av-voice" aria-label="دقت شنیدن"><option value="gpt-4o-transcribe">دقیق</option><option value="gpt-4o-mini-transcribe">اقتصادی</option></select>
+          <button type="button" class="av-call" aria-pressed="false" title="مکالمهٔ پیوسته با آرَن">مکالمه</button>
+          <select class="av-voice" aria-label="دقت شنیدن"><option value="gpt-4o-mini-transcribe">سریع</option><option value="gpt-4o-transcribe">دقیق</option></select>
           <button class="av-round av-sound" aria-label="پخش خودکار پاسخ‌ها" aria-pressed="true">${speaker}</button>
           <button class="av-round av-close" aria-label="خروج از دستیار">${cross}</button>
         </div></header>
@@ -102,7 +152,7 @@
     document.body.append(root);
     const $=s=>root.querySelector(s), launch=$(".av-launch"),overlay=$(".av-overlay"),dock=$(".av-dock"),exit=$(".av-exit");
     const log=$(".av-log"), note=$(".av-note"),ball=$(".av-ball"), box=$(".av-compose textarea"),play=$(".av-play"), pointer=$(".av-pointer");
-    let mode="idle",level=0,stopDrawing,live=false,epoch=0,spoken=0,recorder,stream,ac,timer,audio,url,auto=true;
+    let mode="idle",level=0,stopDrawing,live=false,epoch=0,spoken=0,recorder,stream,ac,timer,audio,auto=true;
     let turns=[],current,card,final,source,committed=false,recording=false;
     const status={idle:"برای صحبت روی گوی بزنید",listen:"گوش می‌دهم… برای پایان دوباره بزنید",think:"در حال بررسی…",speak:"در حال پاسخ…",execute:"در حال اجرا…"};
     const active=n=>live&&n===epoch&&root.isConnected;
@@ -113,7 +163,8 @@
       ball.setAttribute("aria-label",s==="listen"?"پایان صحبت":s==="execute"?"بازگشت به دستیار":"شروع صحبت");
       box.disabled=["think","listen","execute"].includes(s);
       $(".av-submit").disabled=box.disabled;
-      if(card)card.inert=box.disabled;
+      if(card)card.inert=box.disabled&&!(call&&s==="listen");
+      if(call&&s==="listen")$(".av-state").textContent="گوش می‌دهم · پایان خودکار با مکث";
     }
     function context(){const c=bridge.context();$(".av-context").textContent=[c.request?"درخواست "+c.request:"",c.title||pages[c.page.split(".")[1]]||"پنل کارشناس"].filter(Boolean).join("  •  ");return c;}
     function hint(s){note.textContent=s||(final?"برای تأیید بگویید «تأیید می‌کنم» یا دکمه را بزنید.":"صدا و پاسخ با هوش مصنوعی پردازش می‌شوند.");}
@@ -133,23 +184,157 @@
       const r=await fetch(base+path,{method:"POST",headers:{...headers(),"Content-Type":data instanceof Blob?data.type:"application/json"},
         body:data instanceof Blob?data:JSON.stringify(data),signal});
       if(!r.ok){const e=await r.json().catch(()=>({})); throw Error(e.error||"پاسخ سرور دریافت نشد.");}
-      return path==="speak"?r.blob():r.json();
+      return path==="speak"?r:r.json();
+    }
+    let speechController,call=false,micNode,callStream,callContext,callGeneration=0,transcription,finishTurn;
+    const callButton=$(".av-call");
+    function discardAudio(){
+      if(audio){
+        audio.onended=audio.onerror=null;audio.pause();
+        if(audio.src.startsWith("blob:"))URL.revokeObjectURL(audio.src);
+        audio.removeAttribute("src");audio.load();audio=null;
+      }
     }
     function stopVoice(){
-      spoken++;if(audio){audio.pause();audio.onended=null;audio.onerror=null;audio=null;}
-      if(url){URL.revokeObjectURL(url);url=null;}
+      spoken++;speechController?.abort();speechController=null;discardAudio();
       if(mode==="speak")state("idle");
     }
     async function speak(text,force=false){
-      stopVoice();if(!live||(!force&&!auto))return;
-      const n=spoken,model="eleven_v3";
+      stopVoice();if(!live||(!force&&!auto)){resumeCall();return;}
+      const n=spoken,parts=sentences(text);
+      const controller=speechController=new AbortController(), signal=controller.signal;
+      const load=i=>request("speak",{text:parts[i],model:"eleven_v3"},signal).catch(e=>({error:e}));
+      state("speak");
+      let pending=parts.length?load(0):null;
       try{
-        const blob=await request("speak",{text:text.slice(0,900),model});
-        if(n!==spoken||!live||mode!=="idle")return;
-        url=URL.createObjectURL(blob);audio=new Audio(url);
-        audio.onended=audio.onerror=()=>{if(n===spoken)stopVoice();};
-        state("speak");await audio.play();
-      }catch{if(n===spoken){stopVoice();hint("صدا پخش نشد. دکمهٔ بلندگوی پاسخ را امتحان کنید.");}}
+        for(let i=0;i<parts.length;i++){
+          const r=await pending;
+          if(n!==spoken||!live)return;
+          if(r.error)throw r.error;
+          if(i+1<parts.length)pending=load(i+1);
+          const player=audio=new Audio();
+          const done=new Promise((ok,fail)=>{
+            player.onended=ok;player.onerror=()=>fail(Error("صدا پخش نشد."));
+            signal.addEventListener("abort",ok,{once:true});
+          });
+          await audioSource(player,r,signal);
+          if(n!==spoken||!live)return;
+          await Promise.all([player.play(),done]);
+          if(n!==spoken)return;
+          discardAudio();
+        }
+        if(n===spoken){stopVoice();resumeCall();}
+      }catch(e){if(n===spoken){stopVoice();endCall();hint("صدای آرَن پخش نشد. دکمهٔ بلندگوی پاسخ را امتحان کنید.");}}
+    }
+    function endCall(){
+      call=false;callGeneration++;finishTurn=null;
+      callButton.setAttribute("aria-pressed","false");
+      callButton.textContent="مکالمه";
+      transcription?.abort();transcription=null;
+      micNode?.disconnect();micNode=null;
+      callStream?.getTracks().forEach(t=>t.stop());callStream=null;
+      callContext?.close().catch(()=>{});callContext=null;
+      if(mode==="listen"&&!recording)state("idle");
+      level=0;
+    }
+    function resumeCall(){
+      if(!call||!live||!micNode||mode!=="idle")return;
+      const generation=callGeneration;
+      // Let the last syllable leave the speaker before enabling the microphone.
+      setTimeout(()=>{
+        if(call&&generation===callGeneration&&mode==="idle"&&live)captureTurn(generation);
+      },240);
+    }
+    function captureTurn(generation){
+      const rate=callContext.sampleRate;
+      let frames=[],time=0,voice=0,last=0,started=false,noise=.003,partialAt=0,partialStart=0,partialBusy=false;
+      let revision=0,early,preview;
+      const currentTurn=()=>call&&live&&generation===callGeneration&&finishTurn===finish;
+      const transcribe=(data,partial=false)=>{
+        const model=partial?"gpt-4o-mini-transcribe":$(".av-voice").value;
+        return request("listen?model="+model+(partial?"&partial=1":""),data,transcription.signal)
+          .catch(e=>({error:e}));
+      };
+      async function finish(){
+        if(!currentTurn())return;
+        if(!started){endCall();hint("مکالمه متوقف شد.");return;}
+        micNode.port.onmessage=null;level=0;state("think");
+        const result=await (early?.revision===revision?early.result:transcribe(wav(frames,rate)));
+        if(!currentTurn())return;
+        finishTurn=null;transcription.abort();state("idle");
+        if(result.error){endCall();hint(result.error.message);return;}
+        if(!overlay.hidden)hint();else expand();
+        await ask(result.text);
+      }
+      finishTurn=finish;
+      transcription=new AbortController();
+      state("listen");hint("مکالمه روشن است. بعد از مکث شما پاسخ می‌دهم.");
+      if(!dock.hidden)$(".av-dock span").textContent="گوش می‌دهم…";
+      micNode.port.onmessage=({data})=>{
+        if(!currentTurn()||mode!=="listen")return;
+        const dt=data.length/rate;
+        time+=dt;
+        let energy=0;
+        for(const v of data)energy+=v*v;
+        const rms=Math.sqrt(energy/data.length);
+        level=Math.min(1,rms*11);
+        const voiced=rms>Math.max(.009,noise*2.7);
+        if(!started&&!voiced)noise=noise*.93+rms*.07;
+        frames.push(data);
+        if(voiced){last=time;voice+=dt;revision++;}
+        else if(!started)voice=Math.max(0,voice-dt);
+        if(!started){
+          if(voice<.105){
+            if(frames.length*dt>.45)frames.shift();
+            if(time>35){endCall();hint("به دلیل سکوت طولانی، میکروفون خاموش شد.");}
+            return;
+          }
+          started=true;partialAt=time+2.25;
+        }
+        const silence=time-last;
+        if(silence>.68 || time>53){finish();return;}
+        // Start the full transcription during a short pause. Only a final result can trigger an action.
+        if(silence>.28&&early?.revision!==revision&&(!early||time-early.at>1.8)){
+          early={revision,at:time,result:transcribe(wav(frames,rate))};
+        }
+        if(time>=partialAt&&!partialBusy&&silence<.2){
+          partialAt=time+3.4;partialBusy=true;
+          const clip=wav(frames.slice(partialStart),rate);
+          partialStart=Math.max(0,frames.length-Math.ceil(.25/dt));
+          transcribe(clip,true).then(r=>{
+            partialBusy=false;
+            if(!currentTurn()||mode!=="listen"||!r.text)return;
+            preview=((preview||"")+" "+r.text).trim().slice(-96);
+            hint("در حال شنیدن… "+preview);
+            if(!dock.hidden)$(".av-dock span").textContent=preview;
+          });
+        }
+      };
+    }
+    async function startCall(){
+      if(call){
+        const capturing=!!finishTurn;
+        endCall();stopVoice();if(capturing)state("idle");hint("مکالمه پایان یافت.");return;
+      }
+      if(["think","execute","listen"].includes(mode))return;
+      stopVoice();
+      if(!window.AudioWorkletNode||!navigator.mediaDevices?.getUserMedia){hint("برای ضبط دستی روی گوی بزنید.");return;}
+      const n=++callGeneration;
+      if(!auto)$(".av-sound").click();
+      call=true;callButton.setAttribute("aria-pressed","true");callButton.textContent="قطع مکالمه";
+      try{
+        const context=callContext=new AudioContext({sampleRate:16000});
+        await context.resume();
+        await context.audioWorklet.addModule(micModule);
+        if(n!==callGeneration)return;
+        const stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true,channelCount:1}});
+        if(n!==callGeneration){stream.getTracks().forEach(t=>t.stop());return;}
+        callStream=stream;
+        const node=micNode=new AudioWorkletNode(context,"ariana-mic");
+        context.createMediaStreamSource(stream).connect(node);node.connect(context.destination);
+        stream.getAudioTracks()[0].onended=()=>{if(n===callGeneration)endCall();};
+        if(mode==="idle")captureTurn(n);
+      }catch{if(n===callGeneration){endCall();hint("مکالمه باز نشد. اجازهٔ میکروفون را بررسی کنید یا با گوی ضبط کنید.");}}
     }
     function release(){
       clearTimeout(timer);
@@ -167,7 +352,7 @@
     async function listen(){
       if(mode==="listen"){stopMic(false);return;}
       if(mode==="think"||mode==="execute")return;
-      stopVoice();state("think");
+      endCall();stopVoice();state("think");
       const n=epoch;
       try{
         if(!window.MediaRecorder||!navigator.mediaDevices?.getUserMedia)throw Error();
@@ -203,13 +388,15 @@
     }
     function clearCard(){card?.remove();card=null;final=null;current=null;hint();}
     function cancel(){
-      stopVoice();clearCard();state("idle");bubble("درخواست لغو شد. کاری انجام ندادم.");
+      stopVoice();clearCard();state("idle");bubble("درخواست لغو شد. کاری انجام ندادم.");speak("لغو شد.");
     }
     function makeCard(a,content,buttons){
       card?.remove();card=document.createElement("section");card.className="av-check";
       card.innerHTML=content+'<div class="av-actions">'+buttons+button("cancel","لغو")+'</div>';
       log.append(card);
+      card.onfocusin=e=>{if(call&&e.target.matches("input,textarea")){endCall();stopVoice();hint("مکالمه برای ویرایش دستی متوقف شد.");}};
       card.querySelectorAll("button").forEach(btn=>btn.onclick=()=>{
+        if(call&&mode==="listen"){endCall();}
         if(mode==="listen"||mode==="think")return;
         stopVoice();
         const key=btn.dataset.av;
@@ -248,21 +435,22 @@
         button("approve",["rfq","message"].includes(a.kind)?"تأیید و ارسال":"تأیید و اجرا","av-yes")+(s.text?button("edit","ویرایش"):""));
       state("idle");hint();
       const digits=s.phone?Array.from(s.phone).join("، "):"";
-      speak([title,s.supplier,digits,s.items?.map(i=>i.title).join("، "),s.text?.slice(0,240),"اگر درست است بگویید تأیید می‌کنم."].filter(Boolean).join(". "));
+      speak([title,a.request?"درخواست "+a.request:"",s.supplier,digits,s.items?.map(i=>i.title).join("، "),s.text?.slice(0,240),"اگر درست است بگویید تأیید می‌کنم."].filter(Boolean).join(". "));
     }
     async function prepare(a,editing=false){
       const n=epoch;
       current=a;
       if(["open","history","smart"].includes(a.kind))return summary(a,{});
       if(!editing && a.kind==="rfq"&&(!a.phone||!a.supplier||!a.ids.length)){
-        edit(a);speak("اطلاعات گیرنده و اقلام را کامل کنید.");return;
+        const missing=!a.ids.length?"کدام قلم را بفرستم؟ نام کالا یا «همه اقلام» را بگویید.":!a.supplier?"نام تأمین‌کننده چیست؟":"شمارهٔ همراه تأمین‌کننده را با صفر، رقم به رقم بگویید.";
+        bubble(missing);edit(a);speak(missing);return;
       }
       state("think");
       try{
         const {kind,aid,ids,text,supplier,phone,thread}=a;
         const s=await request("prepare",{kind,aid,ids,text,supplier,phone,thread});
         if(active(n))summary(a,s);
-      }catch(e){if(active(n)){state("idle");if(a.kind==="rfq"||editing)edit(a);bubble(e.message,false,false);hint(e.message);}}
+      }catch(e){if(active(n)){state("idle");if(a.kind==="rfq"||editing)edit(a);bubble(e.message,false,false);hint(e.message);speak(e.message);}}
     }
     async function ask(raw){
       const text=raw.trim();
@@ -276,15 +464,16 @@
       const cmd=text.replace(/[.،!؟\u200c\s]/g,"").replace(/تایید/g,"تأیید");
       if(final&&["تأییدمیکنم","تأیید","بلهتأییدمیکنم","بلهانجامبده","تأییدوارسال"].includes(cmd))return approve(true);
       if(card&&["لغو","لغوکن","نه","انصراف"].includes(cmd))return cancel();
+      const draft=current?.kind==="rfq"&&!final ? {kind:"rfq",aid:current.aid,supplier:current.supplier,phone:current.phone,ids:current.ids,text:current.text}:null;
       clearCard();state("think");
       const c=context();source=c;
       try{
-        const r=await request("ask",{...c,text,history});
+        const r=await request("ask",{...c,text,history,draft});
         if(!active(n))return;
         state("idle");bubble(r.reply);
         if(r.action)await prepare(r.action);
-        else {hint(r.degraded?"راهنمای محلی فعال است. پاسخ مدل دریافت نشد.":"");speak(r.reply);}
-      }catch(e){if(active(n)){state("idle");bubble(e.message,false,false);box.value=text;}}
+        else {hint(r.degraded?"راهنمای محلی فعال است. پاسخ مدل دریافت نشد.":"");speak(r.speech||r.reply);}
+      }catch(e){if(active(n)){state("idle");bubble(e.message,false,false);box.value=text;endCall();}}
     }
     function compact(text){
       overlay.hidden=true;dock.hidden=false;exit.hidden=false;dock.prepend(ball);
@@ -300,7 +489,7 @@
       if(!log.childElementCount){
         bubble("سلام، من دستیار خرید آریانا هستم. چه کاری برایتان انجام بدهم؟",false,false);
         const examples=document.createElement("div");examples.className="av-examples";
-        const chips=["در این مرحله چه‌کار کنم؟","می‌خواهم استعلام قیمت بگیرم","فهرست تأمین‌کنندگان را باز کن"];
+        const chips=["چه درخواست‌هایی دارم؟","می‌خواهم استعلام قیمت بگیرم","فهرست تأمین‌کنندگان را باز کن"];
         chips.forEach((s,i)=>{
           const btn=document.createElement("button");btn.className="av-chip";
           btn.innerHTML=[svg("M9 9a3 3 0 1 1 5 2l-2 2v1m0 3v.1M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0"),svg("M3 5h18v13H9l-5 4v-4H3ZM7 9h10m-10 4h6"),svg("M16 16l5 5M18 10a8 8 0 1 1-16 0 8 8 0 1 1 16 0")][i]+s+arrow;
@@ -309,9 +498,9 @@
       }
       scroll();ball.focus({preventScroll:true});
     }
-    function cleanStage(){pointer.hidden=true;play.hidden=true;play.replaceChildren();root.ownerDocument.querySelectorAll(".av-target").forEach(e=>e.classList.remove("av-target"));}
+    function cleanStage(){if(play.parentNode!==root)root.append(play);play.classList.remove("av-inline");pointer.hidden=true;play.hidden=true;play.replaceChildren();root.ownerDocument.querySelectorAll(".av-target").forEach(e=>e.classList.remove("av-target"));}
     function close(){
-      live=false;epoch++;stopMic(true);release();stopVoice();cleanStage();clearCard();
+      live=false;epoch++;endCall();stopMic(true);release();stopVoice();cleanStage();clearCard();
       overlay.hidden=dock.hidden=exit.hidden=true;launch.hidden=false;stopDrawing?.();stopDrawing=null;
       if(document.getElementById("app"))document.getElementById("app").inert=false;
       log.replaceChildren();box.value="";turns=[];state("idle");launch.focus({preventScroll:true});
@@ -347,7 +536,8 @@
       let report;
       try{
         if(s.token){
-          if(["commission","notes"].includes(a.kind))await bridge.before?.(a,aim,check,type,s);
+          if(a.kind==="rfq"&&bridge.inquiry)await bridge.inquiry(a,aim,check,type,s,play);
+          else if(["commission","notes"].includes(a.kind))await bridge.before?.(a,aim,check,type,s);
           else{
             play.innerHTML='<form aria-label="اجرای تأییدشده"><strong>درخواست '+esc(String(s.request))+' · '+(s.phone?"ارسال استعلام":"پیام به تأمین‌کننده")+'</strong>'+
               (s.items||[]).map(i=>'<label><input type="checkbox" disabled checked> '+row(i)+'</label>').join("")+
@@ -374,7 +564,7 @@
       }catch(e){
         if(!active(n))return;
         const msg=report||((committed&&e instanceof TypeError)?"پاسخ سرور نرسید. پیش از تلاش دوباره، نتیجه را در پنل بررسی کنید.":e.message);
-        bubble(msg);compact(msg);state("idle");expand();
+        bubble(msg);compact(msg);state("idle");expand();speak(msg);
       }finally{committed=false;if(active(n))cleanStage();}
     }
     function keys(e){
@@ -386,17 +576,21 @@
       }
     }
     document.addEventListener("keydown",keys,true);
-    const hide=()=>{if(document.hidden&&recording){stopMic(true);state("idle");hint("ضبط متوقف شد. برای شروع دوباره روی گوی بزنید.");}};
+    const hide=()=>{if(document.hidden&&call){const capturing=!!finishTurn;endCall();stopVoice();if(capturing)state("idle");}if(document.hidden&&recording){stopMic(true);state("idle");hint("ضبط متوقف شد. برای شروع دوباره روی گوی بزنید.");}};
     document.addEventListener("visibilitychange",hide);
     launch.onclick=expand;exit.onclick=$(".av-close").onclick=close;
+    callButton.onclick=startCall;
     ball.onclick=()=>{
-      if(!dock.hidden){if(committed)return;stopVoice();epoch++;cleanStage();expand();return;}
+      if(call&&mode==="listen"&&!dock.hidden){endCall();expand();return;}
+      if(call&&mode==="listen"){finishTurn?.();return;}
+      if(call&&mode==="speak"){stopVoice();resumeCall();return;}
+      if(!dock.hidden){if(committed)return;endCall();stopVoice();epoch++;cleanStage();expand();return;}
       listen();
     };
     $(".av-sound").onclick=e=>{
       auto=!auto;stopVoice();e.currentTarget.setAttribute("aria-pressed",String(auto));
       e.currentTarget.innerHTML=auto?speaker:svg("M3 9h4l5-4v14l-5-4H3Zm13 0 6 6m-6 0 6-6");
-      hint(auto?"پخش خودکار روشن شد.":"پخش خودکار خاموش شد.");
+      hint(auto?"پخش خودکار روشن شد.":"پخش خودکار خاموش شد.");resumeCall();
     };
     $(".av-compose").onsubmit=e=>{e.preventDefault();ask(box.value);};
     box.oninput=()=>{box.style.height="auto";box.style.height=Math.min(98,box.scrollHeight)+"px";};
@@ -410,7 +604,7 @@
         if(carried?.id===bridge.id&&carried.until>Date.now()&&Array.isArray(carried.turns)){
           for(const row of carried.turns.slice(-10))if(typeof row?.text==="string")bubble(row.text,row.role==="user");
           if(carried.auto===false)$(".av-sound").click();
-          if(carried.stt==="gpt-4o-mini-transcribe")$(".av-voice").value=carried.stt;
+          if(["gpt-4o-mini-transcribe","gpt-4o-transcribe"].includes(carried.stt))$(".av-voice").value=carried.stt;
         }
         const saved=JSON.parse(sessionStorage.getItem("av.page")||"null");
         sessionStorage.removeItem("av.page");
