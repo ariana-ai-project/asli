@@ -1763,3 +1763,70 @@ test("phone picker transfers one fresh PDF to the original Telegram supplier onl
   assert.equal(count(),before);
   DB.raw.prepare("DELETE FROM sp_tg WHERE chat=?").run(String(id));
 });
+
+test("پیش‌فاکتور در قطع انبار پس از دریافت کامل، روی سرور خصوصی می‌ماند و فقط به بستهٔ معتبر می‌رسد", { skip: SKIP }, async () => {
+  const { mkdtemp, readdir, rm } = await import("node:fs/promises");
+  const { tmpdir } = await import("node:os");
+  const { join } = await import("node:path");
+  const { invoiceFiles } = await import("../../../server/invoice-files.mjs");
+  const dir = await mkdtemp(join(tmpdir(), "asli-invoice-"));
+  const upstream = globalThis.fetch;
+  const local = () => invoiceFiles(dir, env.SITE_ORIGIN, "test-only-invoice-key");
+  const pdf = await readFile(new URL("./fixtures/supplier-upload.pdf", import.meta.url));
+  let attempts = 0;
+  try {
+    env.INVOICE_FILES = local();
+    globalThis.fetch = async (url, init) => {
+      if (String(url).startsWith("https://sb.test/") && init.method === "POST") {
+        assert.deepEqual(Buffer.from(await new Response(init.body).arrayBuffer()), pdf);
+        attempts++;
+        return new Response("Storage unavailable", {status:503});
+      }
+      return upstream(url, init);
+    };
+    const q = await call("/sp/x/send",{headers:EX,body:{assignment_id:1,item_ids:[12],supplier_name:"آزمایش پیوست محلی",phone:"09120000784",text:"آزمون",manual_sms:true}});
+    assert.equal(q.status,200,JSON.stringify(q.data));
+    const {thread_id:id,sms} = q.data;
+    const H = {"X-SP-Session":(await call("/sp/login",{body:{k:keyOf(sms.text),password:passOf(sms.text)}})).data.session};
+    const path = "/sp/thread/" + id;
+    const line = (await call(path,{headers:H})).data.lines[0].id;
+    const name = "پیش فاکتور شماره ۱۲.pdf";
+    const submit = raw => call(path + "/submit-pf?ids=" + line + "&filename=" + encodeURIComponent(name),
+      {headers:{...H,"Content-Type":"application/octet-stream"},raw});
+    assert.equal((await submit(new Uint8Array())).status,422);
+    assert.equal(attempts,0);
+    await call("/sp/line/"+line,{method:"PUT",headers:H,body:{qty:50,price:2900}});
+    await call(path+"/terms",{headers:H,body:{dtime:"5",pay:"نقدی",invoice:"رسمی",vat:"دارد",valid_days:7}});
+    assert.equal((await call("/sp/line/"+line+"/ready",{headers:H,body:{on:true}})).status,200);
+    const sub = await submit(pdf);
+    assert.equal(sub.status,200,JSON.stringify(sub.data));
+    assert.equal(attempts,1);
+    const file = "/sp/bundle/" + sub.data.bundle_id + "/pf-url";
+    assert.equal((await readdir(dir)).length,1);
+    env.INVOICE_FILES = local();
+    const get = (url, headers) => route(new Request(url, {headers}),env,ctx);
+    const panel = env.SITE_ORIGIN + "/tamin-poshtibani/api" + file + "?content=1";
+    assert.ok((await get(panel, {"X-Expert-Code":"9002"})).status >= 400);
+    for (const h of [EX,H]) {
+      const r = await get(panel,h);
+      assert.equal(r.status,200);
+      assert.equal(r.headers.get("content-type"),"application/pdf");
+      assert.deepEqual(Buffer.from(await r.arrayBuffer()),pdf);
+    }
+    const signed = (await call(file,{headers:H})).data;
+    assert.equal(signed.name,name);
+    assert.deepEqual(Buffer.from(await (await get(signed.url)).arrayBuffer()),pdf);
+    const bad = new URL(signed.url);
+    bad.searchParams.set("sig","0".repeat(64));
+    assert.equal((await get(bad)).status,404);
+    const expired = await env.INVOICE_FILES.signedUrl(bad.searchParams.get("key"),-1);
+    assert.equal((await get(expired)).status,404);
+    assert.ok((await submit(pdf)).status >= 400);
+    assert.equal((await readdir(dir)).length,1);
+    assert.equal((await call(path,{headers:EX})).data.bundles.length,1);
+  } finally {
+    globalThis.fetch = upstream;
+    delete env.INVOICE_FILES;
+    await rm(dir, {recursive:true,force:true});
+  }
+});

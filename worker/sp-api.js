@@ -6,7 +6,7 @@
  *   X-TG-Init     initData مینی‌اپ تلگرام — بات مکاتبات (نقشِ گفت‌وگوی وصل‌شده، sp_tg) یا بات کارشناسان (کارشناسِ همان گفت‌وگو)
  *   X-Expert-Code کد کارشناس (صفحهٔ مکاتبات در مرورگر) — همان کد پنل کارشناس
  *
- * فایل‌ها خام و جریانی به انبار می‌روند (مثل /proformas/upload) تا CPU صرف کدگذاری نشود.
+ * فایل‌ها خام به انبار می‌روند. سرور برای ذخیرهٔ جایگزین پیش‌فاکتور، نسخهٔ محدود به ۲۰ مگابایت را تا پایان بارگذاری نگه می‌دارد.
  * پخش به تلگرام بعد از پاسخ (waitUntil) — کندیِ تلگرام کاربر پنل را معطل نمی‌کند.
  */
 import { phonePicker, receivePhoneFile } from "./sp-picker.js";
@@ -104,17 +104,43 @@ const meOut = (s) => ({ name: s.name, phone: C.maskPhone(s.phone), label: s.labe
 async function storeBody(env, request, url, aid, prefix) {
   const store = storage(env);
   if (!store) throw new HttpError("انبار فایل هنوز به سامانه وصل نیست.", 503);
-  const size = int(request.headers.get("content-length")) || 0;
+  let size = int(request.headers.get("content-length")) || 0;
   if (size > MAX_BYTES) throw new HttpError(`حجم فایل بیشتر از ${Math.round(MAX_BYTES / 1048576)} مگابایت است.`, 413);
   if (!request.body) throw new HttpError("فایلی نرسید.");
   const filename = T(url.searchParams.get("filename")).slice(0, 120) || "file";
-  const mime = request.headers.get("content-type") || "application/octet-stream";
+  let mime = (request.headers.get("content-type") || "application/octet-stream").split(";")[0].trim().toLowerCase();
+  const fallback = (prefix === "sp-pf" || prefix === "offpf") && env.INVOICE_FILES;
+  let body = request.body;
+  if (fallback) {
+    // A failed remote PUT consumes its stream. Keep a bounded, replayable copy,
+    // counting actual bytes even for chunked requests from a reverse proxy.
+    const chunks = [];
+    let actual = 0;
+    for await (const chunk of body) {
+      actual += chunk.length;
+      if (actual > MAX_BYTES) throw new HttpError("حداکثر حجم فایل ۲۰ مگابایت است.", 413);
+      chunks.push(chunk);
+    }
+    if (!actual || (size && size !== actual)) throw new HttpError("فایل خالی یا ناقص است. دوباره انتخاب کنید.", 422);
+    size = actual;
+    body = new Uint8Array(size);
+    let at = 0;
+    for (const chunk of chunks) { body.set(chunk, at); at += chunk.length; }
+    if (String.fromCharCode(...body.subarray(0,5)) === "%PDF-") mime = "application/pdf";
+  }
   if (prefix === "sp-pf" && (request.headers.get("content-length")==="0" ||
       !(/^(application\/pdf|image\/[^;]+)/i.test(mime) || (mime==="application/octet-stream" && /\.(pdf|jpg|jpeg|png|webp)$/i.test(filename)))))
     throw new HttpError("پیش‌فاکتور را به‌صورت PDF یا تصویر بفرستید.",422);
-  const skey = storageKey(aid, `${prefix}-${filename}`);
+  let skey = storageKey(aid, `${prefix}-${filename}`);
   try {
-    await store.put(skey, request.body, { contentType: mime, size: size || undefined });
+    try {
+      await store.put(skey, body, { contentType: mime, size: size || undefined,
+        signal: fallback ? AbortSignal.timeout(15000) : undefined });
+    } catch (e) {
+      if (!fallback) throw e;
+      console.warn("Using private invoice fallback", {assignment:aid, error:e.name});
+      skey = await fallback.put(body, mime);
+    }
   } catch (error) {
     console.error("Supplier attachment upload failed", { path: url.pathname, assignment: aid, error: error.name });
     throw new HttpError("پیوست ذخیره نشد. لطفاً دوباره تلاش کنید.", 502);
@@ -153,6 +179,7 @@ export async function spRoute(request, env, ctx, path, m, url, deps) {
   let mm;
 
   /* --- عمومی --- */
+  if (path === "/sp/invoice-link" && m === "GET" && env.INVOICE_FILES) return env.INVOICE_FILES.download(url);
   if (path === "/sp/picker/file" && m === "POST") return receivePhoneFile(request);
   if (path === "/sp/info" && m === "GET") {
     const bot = await C.spBotUser(env);
@@ -402,8 +429,10 @@ export async function spRoute(request, env, ctx, path, m, url, deps) {
     if ((mm = /^\/sp\/bundle\/(\d+)\/proforma$/.exec(path)) && m === "POST") {
       const tg = await C.proformaTarget(env, sup, mm[1]);
       const f = await storeBody(env, request, url, tg.th.assignment_id, "sp-pf");
-      const r = await C.setProforma(env, tg, f);
       const store = storage(env);
+      let r;
+      try { r = await C.setProforma(env, tg, f); }
+      catch (e) { if (store) await later(ctx, () => store.remove(f.skey)); throw e; }
       if (r.old && store) await later(ctx, () => store.remove(r.old));
       await later(ctx, () => P.pushMsgs(env, r.thread, r.msgs));
       aiKick(env, ctx, r.thread.id);

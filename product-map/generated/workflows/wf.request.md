@@ -62,7 +62,7 @@
 |---|---|---|---|
 | [corr.main](../features/corr.main.md) | مکاتبات با تأمین‌کنندگان | 18 | 24 |
 | [login.supplier](../features/login.supplier.md) | ورود به پنل تأمین‌کنندگان | 4 | 4 |
-| [sup.panel](../features/sup.panel.md) | پاسخ به استعلام | 28 | 28 |
+| [sup.panel](../features/sup.panel.md) | پاسخ به استعلام | 29 | 28 |
 | [bot.sp](../features/bot.sp.md) | ربات تأمین‌کنندگان | 2 | 6 |
 | [expert.terms](../features/expert.terms.md) | 📋 شرایط خرید هر قلم | 1 | 5 |
 

@@ -18,7 +18,7 @@
 - `worker/sp-picker.js` — phonePicker، receivePhoneFile
 - `worker/sp-sms.js` — deliverPass، deliverSms، smsNote
 
-## مسیرهای سرور (28)
+## مسیرهای سرور (29)
 | مسیر | پاسخ‌گو | ماژول‌هایی که صدا می‌زند | در تست |
 |---|---|---|---|
 | `* /sp/thread/{}/picker` | w/sp-api.js › spRoute | w/sp-core.js#threadFor، w/sp-picker.js#phonePicker | ✓ |
@@ -26,6 +26,7 @@
 | `GET /sp/bundle/{}/pf-url` | w/sp-api.js › spRoute | w/sp-core.js#proformaOfBundle | ✓ |
 | `GET /sp/bundle/{}/proforma` | w/sp-api.js › spRoute | w/pfdoc.js#PROFORMA_CSS، w/pfdoc.js#proformaHtml، w/pfdoc.js#renderProformaDoc، w/sp-core.js#DOCX_MIME، w/sp-core.js#bundleProforma، w/sp-core.js#proformaInput | ✓ |
 | `GET /sp/file/{}/url` | w/sp-api.js › spRoute | w/sp-core.js#fileFor | ✓ |
+| `GET /sp/invoice-link` | w/sp-api.js › spRoute | — | — |
 | `GET /sp/me` | w/sp-api.js › spRoute | w/sp-core.js#COMPANY، w/sp-core.js#FILE_LABELS، w/sp-core.js#TERM_ENUMS، w/sp-core.js#TERM_FA، w/sp-core.js#TERM_REQUIRED، w/sp-core.js#botLink، … | ✓ |
 | `GET /sp/msg/{}/voice` | w/sp-api.js › spRoute | w/sp-core.js#voiceOf، w/storage.js#storage | ✓ |
 | `GET /sp/poll` | w/sp-api.js › spRoute | w/neg-view.js#NEG_SIG_SQL، w/neg-view.js#negSig، w/sp-core.js#poll، w/sp-core.js#threadFor | ✓ |
@@ -85,7 +86,7 @@
 
 جای راهنما در کد: supplier.js › renderAll
 
-متغیرهای Worker (نام): AI_MODEL، ANTHROPIC_API_BASE، ANTHROPIC_API_KEY، COMPANY، SITE_ORIGIN، SUPPLIER_PIN_SECRET، TG_BOT_TOKEN، TG_SP_BOT_TOKEN، TG_SP_BOT_USERNAME
+متغیرهای Worker (نام): AI_MODEL، ANTHROPIC_API_BASE، ANTHROPIC_API_KEY، COMPANY، INVOICE_FILES، SITE_ORIGIN، SUPPLIER_PIN_SECRET، TG_BOT_TOKEN، TG_SP_BOT_TOKEN، TG_SP_BOT_USERNAME
 
 ## جدول‌ها
 نوشتن: ai_runs، events، final_call_sups، item_models، offpf، outbox، proformas، quotes، settings، sp_bundles، sp_contact_names، sp_draft_reads، sp_files، sp_fixed_pins، sp_line_history، sp_lines، sp_links، sp_msgs، sp_passes، sp_phones، sp_phones_x، sp_sessions، sp_sms، sp_suppliers، sp_tg، sp_threads

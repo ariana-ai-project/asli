@@ -3,7 +3,7 @@
 > خودکار است؛ دستی ویرایش نکنید. منبع: `product-map/taxonomy.mjs` + کد. بازسازی: `node scripts/map/build.mjs`.
 > اثرِ یک تغییر: `node scripts/map/impact.mjs <فایل|فایل#تابع|مسیر|جدول|قابلیت>` یا `--changed`. راهنمای کامل: `product-map/README.md`.
 
-آمار: 78 قابلیت در 13 بخش | 169 فایل | 374 مسیر (287 در تست صدا زده می‌شوند) | 381 فراخوان پنل | 127 جدول | 92 تست
+آمار: 78 قابلیت در 13 بخش | 170 فایل | 375 مسیر (287 در تست صدا زده می‌شوند) | 381 فراخوان پنل | 127 جدول | 92 تست
 
 نقشه‌های دیگر: [PANELS.md](PANELS.md) پنل ← تب ← قابلیت | [BOTS.md](BOTS.md) دستور و دکمهٔ بات‌ها، Cron | کارتِ هر جریان: workflows/<شناسه>.md
 
@@ -100,7 +100,7 @@
 
 | شناسه | عنوان | فایل‌های صاحب | مسیر (بی‌تست) | تست |
 |---|---|---|---|---|
-| [sup.panel](features/sup.panel.md) | پاسخ به استعلام | sp.css، sup.css، supplier.html، supplier.js (+5) | 28 (3) | 28 |
+| [sup.panel](features/sup.panel.md) | پاسخ به استعلام | sp.css، sup.css، supplier.html، supplier.js (+5) | 29 (4) | 28 |
 
 ### پنل پشتیبانی (support)
 
@@ -176,7 +176,7 @@
 |---|---|---|---|---|
 | [infra.access](features/infra.access.md) | دسترسی و API | secure-admin.js، w/model-provider.js، w/secure-config.js | 4 (1) | 3 |
 | [infra.auth](features/infra.auth.md) | ورود با کد و تلگرام | w/auth-guard.js، w/tg-auth.js | 0 | 1 |
-| [infra.core](features/infra.core.md) | مسیریاب و هستهٔ سرور | server/assets.mjs، server/import-d1.mjs، server/index.mjs، server/sp-telegram.mjs (+10) | 4 (3) | 12 |
+| [infra.core](features/infra.core.md) | مسیریاب و هستهٔ سرور | server/assets.mjs، server/import-d1.mjs، server/index.mjs، server/invoice-files.mjs (+11) | 4 (3) | 13 |
 | [infra.help](features/infra.help.md) | متن‌های راهنما | guide-a4.html، help-content.js، help-flows.js | 0 | 3 |
 | [infra.site](features/infra.site.md) | دروازهٔ سایت | index.html، w/site.js | 5 | 5 |
 | [infra.ui](features/infra.ui.md) | کیت رابط کاربری مشترک | config.js، panel.css، shared.js، ui-kit.js (+3) | 0 | 9 |

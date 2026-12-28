@@ -1287,7 +1287,10 @@
       return `<section class="sp-card"><b>${esc(tag(l, 120))}</b><div class="sp-muted">عنوان در سند: ${esc(item.title || "—")}</div>
         <table class="sp-table"><thead><tr><th>انتخاب</th><th>فیلد</th><th>فعلی</th><th>پیشنهاد</th></tr></thead><tbody>${rows}</tbody></table></section>`;
     }).join("");
-    if (!entries.length) return say("اطلاعات قابل تطبیقی برای اقلام این استعلام پیدا نشد. فرم را دستی تکمیل کنید.");
+    if (!entries.length) {
+      return modal("تکمیل دستی پیش‌فاکتور", `<p>اطلاعات قابل تطبیقی پیدا نشد. می‌توانید فایل «${esc(file.name)}» را نگه دارید و قیمت‌ها را دستی وارد کنید.</p>`,
+        () => { if (S.th === thread) { S.pfFile = file; openFormSheet(); } }, "پیوست و تکمیل دستی", "بازگشت");
+    }
     const unmatched = S.d.lines.filter((l) => EDITABLE.includes(l.state) && !l.unavailable && !suggestions.some((s) => s.line_id === l.id));
     const required = suggestions.some(x=>requiresFile([x.line_id]));
     const d = modal("بررسی اطلاعات پیش‌فاکتور", `<p>پیشنهادهای قابل اعمال از ابتدا تیک دارند. تیک مواردی را که نمی‌خواهید بردارید. پس از تأیید می‌توانید پیش‌نویس را ویرایش کنید.</p>

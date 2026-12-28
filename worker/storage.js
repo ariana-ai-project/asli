@@ -29,9 +29,15 @@ const RE_UNSAFE = /[^A-Za-z0-9._-]+/g;
 export const MAX_BYTES = 20 * 1024 * 1024;
 
 export function storage(env) {
-  if (env.SUPABASE_URL && env.SUPABASE_SERVICE_KEY) return supabaseStore(env);
-  if (env.FILES) return kvStore(env);
-  return null;
+  const primary = env.SUPABASE_URL && env.SUPABASE_SERVICE_KEY ? supabaseStore(env) : env.FILES ? kvStore(env) : null;
+  const local = env.INVOICE_FILES;
+  if (!local || !primary) return primary;
+  const store = { ...primary };
+  for (const method of ["get", "remove", "signedUrl"]) {
+    if (primary[method]) store[method] = (key, ...args) =>
+      (key.startsWith("vps-invoice/") ? local : primary)[method](key, ...args);
+  }
+  return store;
 }
 
 /**
@@ -57,7 +63,7 @@ function supabaseStore(env) {
 
   return {
     backend: "supabase",
-    async put(key, body, { contentType, size } = {}) {
+    async put(key, body, { contentType, size, signal } = {}) {
       const r = await fetch(`${base}/${bucket}/${encodeURI(key)}`, {
         method: "POST",
         headers: {
@@ -66,7 +72,7 @@ function supabaseStore(env) {
           "x-upsert": "true",
           ...(size ? { "content-length": String(size) } : {}),
         },
-        body,
+        body, signal,
         duplex: "half",
       });
       if (!r.ok) throw new Error(`آپلود در Supabase شکست خورد (${r.status}): ${(await r.text()).slice(0, 200)}`);

@@ -5,6 +5,7 @@ import { randomBytes } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { Readable } from "node:stream";
 import worker from "../worker.js";
+import { invoiceFiles } from "./invoice-files.mjs";
 import { startSupplierPolling } from "./sp-telegram.mjs";
 import { createAssets } from "./assets.mjs";
 import { openSqliteD1 } from "./sqlite-d1.mjs";
@@ -57,6 +58,10 @@ export function createNodeServer(options = {}) {
   const assets = createAssets(options.assetsDirectory || process.env.ASSETS_DIRECTORY || resolve("frontend"),
     options.env?.ASLI_REVISION ?? process.env.ASLI_REVISION);
   const env = { ...process.env, ...options.env, DB: db, ASSETS: assets };
+  const database = options.databasePath || env.DATABASE_PATH;
+  if (database && database !== ":memory:") {
+    env.INVOICE_FILES = invoiceFiles(resolve(dirname(database), "supplier-invoices"), env.SITE_ORIGIN, env.SUPPLIER_PIN_SECRET);
+  }
   const pending = new Set();
   let timer = null;
   let schedulerRunning = false;

@@ -1662,6 +1662,7 @@
     "server/assets.mjs",
     "server/import-d1.mjs",
     "server/index.mjs",
+    "server/invoice-files.mjs",
     "server/sp-telegram.mjs",
     "server/sqlite-d1.mjs",
     "server/verify-db.mjs",
@@ -1692,6 +1693,7 @@
     "backend/tamin-poshtibani/tests/secure-admin.test.mjs",
     "backend/tamin-poshtibani/tests/sp-poll.test.mjs",
     "backend/tamin-poshtibani/tests/storage.test.mjs",
+    "backend/tamin-poshtibani/tests/supplier.test.mjs",
     "backend/tamin-poshtibani/tests/time.test.mjs"
    ],
    "tables": {
@@ -2724,6 +2726,7 @@
     "GET /sp/bundle/{}/pf-url",
     "GET /sp/bundle/{}/proforma",
     "GET /sp/file/{}/url",
+    "GET /sp/invoice-link",
     "GET /sp/me",
     "GET /sp/msg/{}/voice",
     "GET /sp/poll",
@@ -5536,6 +5539,7 @@
   "server/assets.mjs": "infra.core",
   "server/import-d1.mjs": "infra.core",
   "server/index.mjs": "infra.core",
+  "server/invoice-files.mjs": "infra.core",
   "server/sp-telegram.mjs": "infra.core",
   "server/sqlite-d1.mjs": "infra.core",
   "server/verify-db.mjs": "infra.core",
@@ -7291,6 +7295,19 @@
     "worker/sp-core.js#botLink",
     "worker/sp-core.js#spBotUser"
    ],
+   "tables": {
+    "r": [],
+    "w": []
+   }
+  },
+  {
+   "key": "GET /sp/invoice-link",
+   "file": "worker/sp-api.js",
+   "fn": "spRoute",
+   "features": [
+    "sup.panel"
+   ],
+   "uses": [],
    "tables": {
     "r": [],
     "w": []
@@ -15606,6 +15623,7 @@
     "expert.quotes",
     "expert.terms",
     "expert.tray",
+    "infra.core",
     "login.supplier",
     "login.support",
     "notify.sms",
@@ -15616,6 +15634,7 @@
    ],
    "imports": [
     "backend/tamin-poshtibani/tests/run.mjs",
+    "server/invoice-files.mjs",
     "worker/ai-md.js",
     "worker/api.js",
     "worker/bot.js",
