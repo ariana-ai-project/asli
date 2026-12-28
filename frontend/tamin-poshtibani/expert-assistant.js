@@ -29,7 +29,7 @@
     for(let line of lines){
       line=line.replace(/(درخواست\s+)([0-9۰-۹]{5,})/g,(_,label,id)=>label+[...id].join("، "));
       while(line.length>820){const k=Math.max(500,line.lastIndexOf(" ",820));out.push(line.slice(0,k));line=line.slice(k);}
-      if(out.length && out.at(-1).length+line.length<(out.length===1?80:310))out[out.length-1]+=" "+line;
+      if(out.length && !(Array.isArray(text)&&out.length===1) && out.at(-1).length+line.length<(out.length===1?80:240))out[out.length-1]+=" "+line;
       else out.push(line);
     }
     return out;
@@ -188,6 +188,39 @@
     }
     let speechController,call=false,micNode,callStream,callContext,callGeneration=0,transcription,finishTurn;
     const callButton=$(".av-call");
+    // Prefetch only the non-identifying count, never request numbers, titles or contacts.
+    // The real answer must still match the server's fresh count exactly.
+    const speechCache=new Map();
+    let warming;
+    function rememberSpeech(text,blob){
+      if(!blob?.size||blob.size>1000000||!live)return;
+      if(speechCache.size>=12)speechCache.delete(speechCache.keys().next().value);
+      speechCache.set(text,blob);
+    }
+    function warmCount(){
+      const count=bridge.openCount?.();
+      if(count==null||!call||!auto)return;
+      const text=count ? "در کارتابل شما "+count+" درخواست با قلم باز وجود دارد." : "در کارتابل شما درخواستی با قلم باز نیست.";
+      if(speechCache.has(text)||warming?.text===text)return;
+      warming?.controller.abort();
+      const controller=new AbortController();
+      const ready=request("speak",{text,model:"eleven_v3"},controller.signal).then(r=>r.blob())
+        .then(blob=>rememberSpeech(text,blob)).catch(()=>{}).finally(()=>{
+          if(warming?.controller===controller)warming=null;
+        });
+      warming={text,ready,controller};
+    }
+    async function speechPart(text,signal){
+      if(warming?.text===text)await warming.ready;
+      signal.throwIfAborted();
+      const cached=speechCache.get(text);
+      if(cached)return new Response(cached);
+      const response=await request("speak",{text,model:"eleven_v3"},signal);
+      response.clone().blob().then(blob=>{
+        if(!signal.aborted)rememberSpeech(text,blob);
+      }).catch(()=>{});
+      return response;
+    }
     function discardAudio(){
       if(audio){
         audio.onended=audio.onerror=null;audio.pause();
@@ -203,15 +236,17 @@
       stopVoice();if(!live||(!force&&!auto)){resumeCall();return;}
       const n=spoken,parts=sentences(text);
       const controller=speechController=new AbortController(), signal=controller.signal;
-      const load=i=>request("speak",{text:parts[i],model:"eleven_v3"},signal).catch(e=>({error:e}));
+      const load=i=>speechPart(parts[i],signal).catch(e=>({error:e}));
       state("speak");
-      let pending=parts.length?load(0):null;
+      const pending=[];
+      if(parts.length)pending.push(load(0));
+      if(parts.length>1)pending.push(load(1));
       try{
         for(let i=0;i<parts.length;i++){
-          const r=await pending;
+          const r=await pending[i];
           if(n!==spoken||!live)return;
           if(r.error)throw r.error;
-          if(i+1<parts.length)pending=load(i+1);
+          if(i>0&&i+1<parts.length)pending.push(load(i+1));
           const player=audio=new Audio();
           const done=new Promise((ok,fail)=>{
             player.onended=ok;player.onerror=()=>fail(Error("صدا پخش نشد."));
@@ -228,6 +263,7 @@
     }
     function endCall(){
       call=false;callGeneration++;finishTurn=null;
+      warming?.controller.abort();warming=null;
       callButton.setAttribute("aria-pressed","false");
       callButton.textContent="مکالمه";
       transcription?.abort();transcription=null;
@@ -294,7 +330,7 @@
         const silence=time-last;
         if(silence>.68 || time>53){finish();return;}
         // Start the full transcription during a short pause. Only a final result can trigger an action.
-        if(silence>.28&&early?.revision!==revision&&(!early||time-early.at>1.8)){
+        if(silence>.21&&early?.revision!==revision&&(!early||time-early.at>1.8)){
           early={revision,at:time,result:transcribe(wav(frames,rate))};
         }
         if(time>=partialAt&&!partialBusy&&silence<.2){
@@ -329,7 +365,7 @@
         if(n!==callGeneration)return;
         const stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true,channelCount:1}});
         if(n!==callGeneration){stream.getTracks().forEach(t=>t.stop());return;}
-        callStream=stream;
+        callStream=stream;warmCount();
         const node=micNode=new AudioWorkletNode(context,"ariana-mic");
         context.createMediaStreamSource(stream).connect(node);node.connect(context.destination);
         stream.getAudioTracks()[0].onended=()=>{if(n===callGeneration)endCall();};
@@ -503,7 +539,7 @@
       live=false;epoch++;endCall();stopMic(true);release();stopVoice();cleanStage();clearCard();
       overlay.hidden=dock.hidden=exit.hidden=true;launch.hidden=false;stopDrawing?.();stopDrawing=null;
       if(document.getElementById("app"))document.getElementById("app").inert=false;
-      log.replaceChildren();box.value="";turns=[];state("idle");launch.focus({preventScroll:true});
+      log.replaceChildren();speechCache.clear();box.value="";turns=[];state("idle");launch.focus({preventScroll:true});
     }
     async function approve(voice=false){
       if(!final||!current||committed)return;

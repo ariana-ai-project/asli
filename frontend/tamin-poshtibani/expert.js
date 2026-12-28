@@ -3769,6 +3769,7 @@
       }
     }
     return {
+      openCount:()=>S.tray.filter(a=>a.open_count>0).length,
       id:S.expert.id,context:()=>({aid:A()?.id||0,item:item()?.id||0,page:helpKey(),request:A()?.request_id,title:item()?.title}),
       async navigate(a,aim,type,check,carry){
         if(S.lt.on)throw Error("ابتدا ضبط نامه را پایان دهید.");

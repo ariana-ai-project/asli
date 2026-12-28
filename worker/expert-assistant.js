@@ -37,10 +37,10 @@ async function tray(env,ex) {
     groups.get(row.id).titles.push(clean(row.title,80));
   }
   if(!groups.size)return {reply:"در کارتابل شما درخواستی با قلم باز نیست."};
-  const intro=groups.size+" درخواست با قلم باز دارید.";
+  const intro="در کارتابل شما "+groups.size+" درخواست با قلم باز وجود دارد.";
   const list=[...groups.values()].map(({request,titles})=>"درخواست "+request+"، "+titles.slice(0,3).join("، ")+
     (titles.length>3?" و "+(titles.length-3)+" قلم دیگر":"")+".");
-  return {reply:[intro,...list].join("\n"), speech:[intro+" "+list[0],...list.slice(1)]};
+  return {reply:[intro,...list].join("\n"), speech:[intro,...list]};
 }
 function requestedNumber(text){
   const q=spokenDigits(text)
