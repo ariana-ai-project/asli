@@ -2813,6 +2813,9 @@
     return [M(net), M(tax), M(net + tax)];
   }
   const previewRows = new Set();
+  // Browsers flatten newlines in inputs and collapse whitespace in option text.
+  // Compare edits against the initial displayed value, never the raw database string.
+  const displayedQuoteValues = new WeakMap();
   const eye = '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M2 12Q12 -4 22 12Q12 28 2 12Z"/><circle cx="12" cy="12" r="3.2"/></svg>';
 
   function bindQuotePreview(app) {
@@ -2863,8 +2866,8 @@
     const chosen = new Set(ids);
     for (const input of document.querySelectorAll("#app [data-qf]")) {
       const [id, key] = input.dataset.qf.split("|");
-      if (chosen.has(+id) && input.value.trim() !== String(rows.get(+id)[key] ?? "").trim()) {
-        if (!document.querySelector(".tp-modal-bg")) TP.modal("ویرایش ذخیره نشده", "ابتدا مقدار خانهٔ ویرایش‌شده را اصلاح کنید.", () => input.focus(), "بازگشت به خانه", "");
+      if (chosen.has(+id) && displayedQuoteValues.has(input) && input.value.trim() !== displayedQuoteValues.get(input)) {
+        if (!document.querySelector(".tp-modal-bg")) TP.modal("ویرایش ذخیره نشده", `مقدار «${esc(LBL[key] || key)}» برای ${esc(rows.get(+id).supplier_name)} ذخیره نشده است. آن را اصلاح کنید.`, () => input.focus(), "بازگشت به خانه", "");
         return;
       }
     }
@@ -4133,6 +4136,7 @@
     bindQuotePreview(a);
     Q("[data-qf]").forEach((el) => {
       const [id, f] = el.dataset.qf.split("|");
+      displayedQuoteValues.set(el, el.value.trim());
       el.onchange = () => qSeq(() => saveField(el, +id, f));
       if (el.tagName !== "SELECT") el.oninput = () => { if (!el.dataset.opt) el.classList.toggle("bad", !el.value.trim()); if (["qty", "price", "discount"].includes(f)) liveTotal(id); };
     });
