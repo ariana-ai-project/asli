@@ -23,13 +23,14 @@
 نوشتن: —
 خواندن: —
 
-## تست‌ها (5)
+## تست‌ها (6)
 - docs.test.mjs
 - letter.test.mjs
 - multiprice.test.mjs
 - phase4.test.mjs
+- quote-preview.test.mjs
 - reports.test.mjs
 
 ```
-node --test backend/tamin-poshtibani/tests/docs.test.mjs backend/tamin-poshtibani/tests/letter.test.mjs backend/tamin-poshtibani/tests/multiprice.test.mjs backend/tamin-poshtibani/tests/phase4.test.mjs backend/tamin-poshtibani/tests/reports.test.mjs
+node --test backend/tamin-poshtibani/tests/docs.test.mjs backend/tamin-poshtibani/tests/letter.test.mjs backend/tamin-poshtibani/tests/multiprice.test.mjs backend/tamin-poshtibani/tests/phase4.test.mjs backend/tamin-poshtibani/tests/quote-preview.test.mjs backend/tamin-poshtibani/tests/reports.test.mjs
 ```

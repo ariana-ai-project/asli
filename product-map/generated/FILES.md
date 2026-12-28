@@ -119,6 +119,7 @@
 | worker/proforma.js | expert.quotes |
 | worker/push.js | notify.push |
 | worker/queue.js | notify.telegram |
+| worker/quote-preview.js | expert.quotes |
 | worker/quote-rules.js | expert.quotes |
 | worker/quote-src.js | expert.quotes |
 | worker/ranking.js | support.rank |

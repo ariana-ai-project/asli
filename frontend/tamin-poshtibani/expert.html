@@ -283,6 +283,41 @@
     .sitebtn .glb { color: var(--tp-accent); }
     /* «محل تحویل» + خانهٔ «سایر»: زیر هم، نه کنار هم — سلول‌های جدول nowrap اند و کادرِ
        تمام‌عرض روی یک خط، از سلول بیرون می‌زد و روی ستون‌های کناری می‌افتاد */
+    .q .q-pf-cell { position:sticky; left:0; z-index:2; background:#0f2140; box-shadow:2px 0 0 #7997c438; }
+    .q thead th { top:0; }
+    .q thead th.q-pf-cell { z-index:5; }
+    .q tbody tr:hover td.q-pf-cell { background:#162b4c; }
+    .q.tp-table input[type="checkbox"] { min-width:16px; width:16px; height:16px; }
+    :root[data-theme="light"] .q .q-pf-cell { background:#f0f6ff; }
+    .q .q-pf-cell input { min-width:16px; width:16px; height:16px; cursor:pointer; accent-color:#2084e9; margin:0; }
+    .q-pf-actions, .q-pf-actions button, button[data-pf-bulk] { display:inline-flex; align-items:center; gap:7px; }
+    .q .pf-selected td { box-shadow:inset 0 0 0 999px #3a91f61f; }
+    .q-pf-modal .tp-modal { max-width:820px; }
+    .q-pf-view { max-height:60vh; overflow:auto; background:#bcc7d6; border-radius:8px; padding:10px; }
+    .q-pf-view .pfdoc { min-width:580px; overflow-wrap:anywhere; }
+    .q-pf-view .pfdoc+.pfdoc { margin-top:12px; }
+    [data-pf-clear][hidden] { display:none; }
+    @media (max-width:680px) {
+      .q-pf-actions button span { display:none; }
+      .q-pf-modal.tp-modal-bg { padding:6px; }
+      .q-pf-modal .tp-modal { padding:14px 10px 22px; }
+      .q-pf-view { padding:3px; --u:.9mm; }
+      .q-pf-view .pfdoc { min-width:0; padding:12px; }
+      .q-pf-view .pf-head { flex-direction:column; gap:4px; }
+      .q-pf-view .pf-meta { text-align:right; }
+      .q-pf-view .pf-items, .q-pf-view .pf-items tbody { display:block; }
+      .q-pf-view .pf-items thead { display:none; }
+      .q-pf-view .pf-items tr { display:grid; grid-template-columns:26px minmax(0,1fr); border:1px solid #838b99; margin-bottom:8px; }
+      .q-pf-view .pf-items td { border:0; padding:6px; }
+      .q-pf-view .pf-items td:nth-child(-n+2) { background:#ebeff5; }
+      .q-pf-view .pf-items td:nth-child(n+3) { grid-column:1/-1; display:flex; flex-direction:row-reverse; direction:ltr; align-items:center; justify-content:space-between; }
+      .q-pf-view .pf-items td:nth-child(n+3)::before { content:attr(data-caption); direction:rtl; font-size:12px; }
+      .q-pf-view .pf-items tr.pf-sum { grid-template-columns:1fr auto; margin:0; border-top:none; }
+      .q-pf-view .pf-items tr.pf-sum td:first-child { text-align:right; }
+      .q-pf-view .pf-items tr.pf-sum:last-child td { background:#d8e6f9; }
+      .q-pf-view .pf-terms th { width:42%; }
+      .q-pf-modal .tp-acts .tp-btn { font-size:.8rem; padding:8px; }
+    }
     .q td .stack { display: flex; flex-direction: column; gap: 4px; align-items: stretch; }
     .q td .stack .tp-input { width: 100%; box-sizing: border-box; min-width: 0; }
     /* پیش‌نمایش نامهٔ کمیسیون — همان چیدمانی که روی سربرگ Word می‌نشیند:
@@ -401,6 +436,7 @@ ok=busy?0:ok+1;if(ok>1)return done();setTimeout(p,80)})()}})();</script>
   <script src="strategy-view.js"></script>
   <link rel="stylesheet" href="expert-assistant.css">
   <script src="expert-assistant.js"></script>
+  <script src="ph-chat.js"></script>
   <script src="expert.js"></script>
   <!-- حرکت (ui-motion.js): نشانگرِ لغزانِ تب‌ها، شمارشِ اعداد، شب و روزِ دایره‌ای؛ GSAP را خودش بعد از load بار می‌کند -->
   <script src="ui-motion.js" defer></script>

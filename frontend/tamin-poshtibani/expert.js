@@ -2812,18 +2812,103 @@
     const tax = vat === "دارد" ? Math.round(net * VAT_RATE) : 0;
     return [M(net), M(tax), M(net + tax)];
   }
+  const previewRows = new Set();
+  const eye = '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M2 12Q12 -4 22 12Q12 28 2 12Z"/><circle cx="12" cy="12" r="3.2"/></svg>';
+
+  function bindQuotePreview(app) {
+    const all = app.querySelector("[data-pf-all]");
+    if (!all) return;
+    const boxes = app.querySelectorAll("[data-pf-pick]");
+    const bulk = app.querySelector("[data-pf-bulk]");
+    const clear = app.querySelector("[data-pf-clear]");
+    const aid = A().id;
+    const sync = () => {
+      const n = previewRows.size;
+      all.checked = n === boxes.length;
+      all.indeterminate = n > 0 && !all.checked;
+      bulk.disabled = !n;
+      clear.hidden = !n;
+      bulk.querySelector("span").textContent = n ? `پیش‌نمایش ${M(n)} ردیف انتخابی` : "پیش‌نمایش انتخاب‌ها";
+      for (const box of boxes) {
+        box.checked = previewRows.has(+box.dataset.pfPick);
+        const row = box.closest("tr");
+        row.classList.toggle("pf-selected", box.checked);
+        row.querySelector("[data-pf-eye]").title = n ? `فقط ${M(n)} ردیف انتخابی` : "پیش‌نمایش همین ردیف";
+      }
+    };
+    for (const box of boxes) box.onchange = () => {
+      if (box.checked) previewRows.add(+box.dataset.pfPick);
+      else previewRows.delete(+box.dataset.pfPick);
+      sync();
+    };
+    all.onchange = () => {
+      previewRows.clear();
+      if (all.checked) for (const box of boxes) previewRows.add(+box.dataset.pfPick);
+      sync();
+    };
+    clear.onclick = () => { previewRows.clear(); sync(); };
+    for (const btn of app.querySelectorAll("[data-pf-eye], [data-pf-bulk]")) btn.onclick = () => {
+      const ids = previewRows.size ? [...previewRows] : [+btn.dataset.pfEye];
+      // The focused cell queues its save on blur. Read its new version only after that save finishes.
+      qSeq(() => showQuotePreview(aid, ids));
+    };
+    sync();
+  }
+
+  async function showQuotePreview(aid, ids) {
+    const current = () => S.screen === "detail" && S.tab === "quotes" && A()?.id === aid;
+    if (!current()) return;
+    const rows = new Map(S.d.quotes.map(q => [q.id, q]));
+    if (ids.some(id => !rows.has(id))) return TP.modal("پیش‌نمایش", "ردیف‌ها تغییر کرده‌اند. دوباره انتخاب کنید.", null, "بستن", "");
+    const chosen = new Set(ids);
+    for (const input of document.querySelectorAll("#app [data-qf]")) {
+      const [id, key] = input.dataset.qf.split("|");
+      if (chosen.has(+id) && input.value.trim() !== String(rows.get(+id)[key] ?? "").trim()) {
+        if (!document.querySelector(".tp-modal-bg")) TP.modal("ویرایش ذخیره نشده", "ابتدا مقدار خانهٔ ویرایش‌شده را اصلاح کنید.", () => input.focus(), "بازگشت به خانه", "");
+        return;
+      }
+    }
+    const selection = ids.map(id => ({ id, updated_at: rows.get(id).updated_at }));
+    const busy = TP.busy("در حال آماده‌سازی پیش‌فاکتور…");
+    try {
+      const r = await TP.api("/quotes/preview", { body: { assignment_id: aid, selection } });
+      if (!current()) return;
+      const d = TP.modal(`پیش‌نمایش پیش‌فاکتور · ${M(ids.length)} ردیف`,
+        `<style>${r.css}</style><div class="q-pf-view">${r.html}</div>`, null, "بستن", "");
+      d.classList.add("q-pf-modal");
+      for (const table of d.querySelectorAll(".pf-items")) {
+        const headers = table.querySelectorAll("th");
+        for (const cell of table.querySelectorAll("tbody td:nth-child(n+3)"))
+          cell.dataset.caption = headers[cell.cellIndex].textContent;
+      }
+      d.querySelector(".tp-acts").insertAdjacentHTML("afterbegin", '<button class="tp-btn" data-pf-word>دانلود Word</button><button class="tp-btn" data-pf-print>چاپ یا ذخیرهٔ PDF</button>');
+      d.querySelector("[data-pf-print]").onclick = () => PH.printDoc(r.name, r.css, r.html,
+        () => TP.modal("چاپ باز نشد", "فایل Word را دانلود کنید.", null, "بستن", ""));
+      d.querySelector("[data-pf-word]").onclick = () => {
+        const bytes = Uint8Array.from(atob(r.docx), c => c.charCodeAt(0));
+        PH.saveBlob(new Blob([bytes], { type: "application/vnd.openxmlformats-officedocument.wordprocessingml.document" }), r.name + ".docx");
+      };
+    } catch (e) {
+      if (current()) TP.modal("پیش‌نمایش آماده نشد", esc(e.message), null, "بستن", "");
+    } finally { busy.close(); }
+  }
+
   function vQuotes() {
+    const liveIds = new Set(S.d.quotes.map(q => q.id));
+    for (const id of previewRows) if (!liveIds.has(id)) previewRows.delete(id);
     const r = S.d.request, its = items(), Q = S.d.quotes;
     const itemTitle = (id) => { const x = its.find((i) => i.id === id); return x ? x.title : ""; };
     const ro = (q) => QF.map(([k, , w, ty, opt]) => roCell(q[k], !opt, { w, num: ty === "num", money: ["price", "qty", "discount"].includes(k), src: srcTag(q, k) })).join("")
       + `${roCell(q.invoice, true, { src: srcTag(q, "invoice") })}${roCell(q.pay, true, { src: srcTag(q, "pay") })}${roCell(q.vat, true, { src: srcTag(q, "vat") })}${roCell(q.deal, false, { src: srcTag(q, "deal") })}${roCell(q.place === "سایر" && q.place_other ? `سایر: ${q.place_other}` : q.place, false, { src: srcTag(q, "place") })}`;
     return `<div class="pad">
       <div class="toolrow"><button class="tp-btn" data-add-row>افزودن تأمین‌کننده</button>
+        ${Q.length ? `<button class="tp-btn sm" data-pf-bulk disabled>${eye}<span>پیش‌نمایش انتخاب‌ها</span></button><button class="tp-btn sm" data-pf-clear hidden>پاک کردن انتخاب</button>` : ""}
         <span class="chip">${qCount()} استعلام ثبت‌شده</span><span class="chip">${pCount()} پیش‌فاکتور</span>
         <span class="dim" style="font-size:.85rem">${TP.ui.info("expert.quotes", "راهنمای استعلامات")}</span></div>
       ${Q.length ? `<div class="qsrc-legend" aria-label="منبعِ خانه‌ها"><span><i class="qsrc s-manual">✋</i> دستی</span><span><i class="qsrc s-bundle_ai">🤖</i> بستهٔ مذاکرهٔ هوشمند</span><span><i class="qsrc s-bundle">📦</i> بستهٔ پنلِ تأمین‌کننده</span><span><i class="qsrc s-pf">📄</i> خوانشِ پیش‌فاکتور</span><span><i class="qsrc s-pf_off">🧾</i> پیش‌فاکتورِ رسمی</span><span><i class="qsrc s-tender">🏷</i> مناقصه</span><span><i class="qsrc s-company">🏢</i> شرطِ شرکت</span></div>
         <div class="tp-scroll" data-keep-scroll style="max-height:56vh"><table class="tp-table q"><thead><tr>
-        <th${manualA() ? ' title="اختیاری: بی تیک، همهٔ «ثبت موقت»ها به جدول کمیسیون می‌روند؛ اگر برای مدلی تیک بزنید، فقط تیک‌خورده‌های همان مدل"' : ""}>تأیید نهایی${manualA() ? OPTL : ""}</th><th class="rt">تأمین‌کننده</th><th>قلم</th><th>مدل</th>${QF.map((f) => `<th>${f[1]}${f[4] ? OPTL : ""}</th>`).join("")}<th>نوع فاکتور</th><th>شرایط تسویه</th><th>ارزش افزوده</th><th>محل معامله${OPTL}</th><th>محل تحویل${OPTL}</th><th>پس از تخفیف و پیش از مالیات (ریال)</th><th>مالیات ۱۰٪ (ریال)</th><th>جمع نهایی (ریال)</th><th>پیش‌فاکتور</th><th>استخراج</th><th>ثبت موقت</th><th></th></tr></thead><tbody>
+        <th${manualA() ? ' title="اختیاری: بی تیک، همهٔ «ثبت موقت»ها به جدول کمیسیون می‌روند؛ اگر برای مدلی تیک بزنید، فقط تیک‌خورده‌های همان مدل"' : ""}>تأیید نهایی${manualA() ? OPTL : ""}</th><th class="rt">تأمین‌کننده</th><th>قلم</th><th>مدل</th>${QF.map((f) => `<th>${f[1]}${f[4] ? OPTL : ""}</th>`).join("")}<th>نوع فاکتور</th><th>شرایط تسویه</th><th>ارزش افزوده</th><th>محل معامله${OPTL}</th><th>محل تحویل${OPTL}</th><th>پس از تخفیف و پیش از مالیات (ریال)</th><th>مالیات ۱۰٪ (ریال)</th><th>جمع نهایی (ریال)</th><th>پیش‌فاکتور</th><th>استخراج</th><th>ثبت موقت</th><th></th>
+          <th class="q-pf-cell"><label class="q-pf-actions"><input type="checkbox" data-pf-all aria-label="انتخاب همه برای پیش‌نمایش">همه</label></th></tr></thead><tbody>
         ${Q.map((q) => { const ed = qEditable(q); return `<tr>
           <td><input type="checkbox" data-fin="${q.id}" ${q.final ? "checked" : ""} ${q.ai ? "disabled title=\"خطِ کارشناس هوشمند — تأیید نهایی‌اش با خودِ اوست\"" : ""}></td>
           <td class="rt">${esc(q.supplier_name)}${ed ? `<input class="tp-input qcode num" data-qf="${q.id}|supplier_code" data-opt="1" value="${esc(q.supplier_code || "")}" placeholder="کد (اختیاری)" title="کد تأمین‌کننده — برای همهٔ خط‌های همین تأمین‌کننده" aria-label="کد تأمین‌کننده">` : q.supplier_code ? `<div class="dim num" style="font-size:.75rem">${esc(q.supplier_code)}</div>` : ""}${q.origin === "supplier" ? `<div><span class="chip ok" title="از پنل تأمین‌کننده، با تأیید نهایی کارشناس">پنل تأمین‌کننده</span></div>${!q.ai_live ? `<button type="button" class="tp-btn xs" data-renew-quote="${q.id}">استعلام مجدد</button>` : ""}` : q.origin === "tender" ? `<div><span class="chip" title="از مناقصهٔ آنلاین">مناقصه</span></div>` : ""}${q.ai_live ? `<div><span class="chip info" title="کارشناس هوشمند همین حالا با این تأمین‌کننده مذاکره می‌کند؛ تا پایانِ مذاکره یا «🚨 باز کردن» دستی عوض نمی‌شود">🤖 در حالِ مذاکره</span></div>` : q.ai ? `<div><span class="chip info" title="کارشناس هوشمند ساخته؛ مذاکره‌اش تمام شده و خانه‌ها دستی هم ویرایش می‌شوند">🤖 کارشناس هوشمند</span></div>` : aiMode() ? `<div><span class="chip warn" title="خطِ دستیِ خودِ کارشناس">✋ دستی</span></div>` : ""}</td>
@@ -2834,7 +2919,11 @@
           <td>${q.ai ? `<span class="dim">🤖</span>` : pfCell(q)}</td>
           <td>${q.ai ? `<span class="dim">🤖</span>` : exCell(q)}</td>
           <td>${q.unavailable ? `<span class="chip bad">تأمین نمی‌کند</span>` : q.saved ? `<span class="chip ok">ثبت شد</span>` : q.ai_live ? `<span class="dim">—</span>` : `<button class="tp-btn xs primary" data-save="${q.id}">ثبت موقت</button>`}${q.low_conf ? `<div><span class="chip warn">کم‌اطمینان</span></div>` : ""}</td>
-          <td>${q.ai ? "" : `<button class="tp-btn xs danger" data-del="${q.id}">حذف</button>`}</td></tr>`; }).join("")}
+          <td>${q.ai ? "" : `<button class="tp-btn xs danger" data-del="${q.id}">حذف</button>`}</td>
+          <td class="q-pf-cell"><div class="q-pf-actions">
+            <input type="checkbox" data-pf-pick="${q.id}" aria-label="انتخاب برای پیش‌نمایش ${esc(q.supplier_name)}، ${esc(itemTitle(q.item_id))}">
+            <button type="button" class="tp-btn xs" data-pf-eye="${q.id}" aria-label="پیش‌نمایش">${eye}<span>پیش‌نمایش</span></button>
+          </div></td></tr>`; }).join("")}
         </tbody></table></div>
         ${vFormHead(r)}${vGuard()}`
         : `<div class="empty"><b>هنوز استعلامی نیست.</b>با «افزودن تأمین‌کننده» شروع کنید، یا از «💬 مکاتبات» استعلام بفرستید. ${TP.ui.info("expert.quotes", "راهنمای استعلامات")}</div>`}</div>`;
@@ -3631,6 +3720,7 @@
   /* ---------- رندر ---------- */
   const PUSH_API = (p, b) => TP.api(p, b === undefined ? {} : { body: b });
   function render() {
+    if (S.screen !== "detail" || S.tab !== "quotes") previewRows.clear();
     const app = document.getElementById("app");
     if (!S.expert) S.screen = "login";
     TP.purchaseAssistant?.(S.screen==="login"?null:assistantBridge());
@@ -4040,6 +4130,7 @@
       const all = d.querySelector("#supall"); if (all) all.onchange = () => d.querySelectorAll("[data-supi]").forEach((c) => { c.checked = all.checked; });
     };
     /* خطِ استعلام: هر خانه با Enter یا رفتن از آن ذخیره می‌شود (saveField)؛ خطی که کارشناس هوشمند همین حالا رویش مذاکره می‌کند ورودی ندارد */
+    bindQuotePreview(a);
     Q("[data-qf]").forEach((el) => {
       const [id, f] = el.dataset.qf.split("|");
       el.onchange = () => qSeq(() => saveField(el, +id, f));

@@ -35,12 +35,23 @@ const layerLine = (l) => [...(l.layers || []), ...(l.extras || [])].filter((x) =
  */
 export function proformaData(d) {
   const t = { ...d.terms };
-  const lines = (d.lines || []).filter((l) => !l.unavailable).map((l, i) => {
+  const lines = (d.lines || []).filter((l) => d.fromQuotes || !l.unavailable).map((l, i) => {
     const qty = l.qty == null || l.qty === "" ? null : Number(l.qty), price = l.price == null || l.price === "" ? null : Number(l.price);
-    return { ...l, row: i + 1, qty, price, vat: l.vat ?? t.vat, total: qty != null && price != null ? Math.round(qty * price) : null, desc: layerLine(l), ptxt: pricesLine(l.prices) };
+    let total = qty != null && price != null ? Math.round(qty * price) : null;
+    if (d.fromQuotes) total = qty > 0 && price > 0 && total >= (l.discount || 0) ? total - (l.discount || 0) : null;
+    return { ...l, row: i + 1, qty, price, vat: l.vat ?? t.vat, total, desc: layerLine(l), ptxt: pricesLine(l.prices, d.fromQuotes) };
   });
   const statuses = new Set(lines.map((l) => l.vat));
   t.vat = statuses.size > 1 ? "طبق شرایط هر قلم" : lines[0]?.vat;
+  if (d.fromQuotes) {
+    const offered = lines.filter(l => !l.unavailable);
+    const incomplete = !offered.length || offered.some(l => l.total == null || !["دارد", "ندارد"].includes(l.vat));
+    const sum = offered.reduce((s, l) => s + (l.total || 0), 0);
+    const discount = offered.reduce((s, l) => s + (l.discount || 0), 0);
+    // Match quoteAmounts: round each line's VAT after its discount.
+    const vat = offered.reduce((s, l) => s + (l.vat === "دارد" ? Math.round(l.total * VAT_RATE) : 0), 0);
+    return { ...d, lines, terms: t, incomplete, sum, vat, grand: sum + vat, discount, credit: [] };
+  }
   const totals = (amount) => {
     let sum = 0, taxable = 0;
     for (const l of lines) {
@@ -61,18 +72,20 @@ export function proformaData(d) {
 
 function summaryRows(dt) {
   const tax = `ارزش افزوده (${Math.round(VAT_RATE * 100)}٪)`;
-  return [["جمع (بی ارزش افزوده)", dt.sum], [tax, dt.vat], ["جمع کل", dt.grand],
+  if (dt.incomplete) return [["جمع کل محاسبه نشد", null]];
+  const discounts = dt.discount && dt.fromQuotes ? [["جمع تخفیف ردیف‌ها", dt.discount]] : [];
+  return [...discounts, [discounts.length ? "جمع پس از تخفیف (بی ارزش افزوده)" : "جمع (بی ارزش افزوده)", dt.sum], [tax, dt.vat], ["جمع کل", dt.grand],
     ...dt.credit.flatMap((c) => [[`اعتباری ${c.m} ماهه (بی ارزش افزوده)`, c.sum],
       [tax, c.vat], [`جمع کل با قیمتِ اعتباری ${c.m} ماهه`, c.grand]])];
 }
 
 /* ردیف‌های قیمتِ نقد و اعتباری (sp_lines.prices_json): «نقد: ۵۲۰,۰۰۰ · اعتباری ۱ ماهه: ۵۳۵,۶۰۰ (۳٪+)» */
 const CREDIT_M = [1, 2];
-function pricesLine(p) {
+function pricesLine(p, showCash) {
   if (!p || typeof p !== "object") return "";
   const parts = [Number(p.cash) > 0 ? `نقد: ${money(p.cash)}` : null,
     ...CREDIT_M.map((m) => (Number(p[`c${m}`]) > 0 ? `اعتباری ${m} ماهه: ${money(p[`c${m}`])}${Number.isFinite(Number(p[`r${m}`])) && p[`r${m}`] !== null ? ` (${Number(p[`r${m}`])}٪+)` : ""}` : null))].filter(Boolean);
-  return parts.length > 1 || (parts.length === 1 && !(Number(p.cash) > 0)) ? `قیمت‌ها (ریال): ${parts.join(" · ")}` : "";
+  return parts.length > 1 || (parts.length === 1 && (showCash || !(Number(p.cash) > 0))) ? `قیمت‌ها (ریال): ${parts.join(" · ")}` : "";
 }
 
 /** شرایط به ترتیبِ چاپ؛ خالی‌ها نمی‌آیند */
@@ -127,7 +140,12 @@ function tbl(grid, rows, b) {
 }
 const split = (total, fr) => { const g = fr.map((f) => Math.round(total * f)); g.push(total - g.reduce((x, y) => x + y, 0)); return g; };
 
-export function proformaDocumentXml(dt) {
+function footnote(dt) {
+  return dt.fromQuotes ? "این پیش‌فاکتور از ردیف‌های انتخاب‌شدهٔ جدول استعلامات تهیه شده است."
+    : "این پیش‌فاکتور از اطلاعاتی ساخته شده که فروشنده خودش در سامانهٔ تأمین ثبت کرده است.";
+}
+
+function proformaBody(dt) {
   const g2 = split(USABLE, [0.5]);
   const head = tbl(g2, [tr([
     tc({ xml: para("پیش‌فاکتور", { bold: true, size: 36 }) + para(`فروشنده: ${dt.supplier || ""}`, { size: 22 }) }, { w: g2[0], vAlign: "top" }),
@@ -153,7 +171,12 @@ export function proformaDocumentXml(dt) {
   const body = head + para("", { after: 120 }) + items + para("", { after: 120 })
     + (terms.length ? para("شرایط", { bold: true, size: 22, after: 60 }) + termsTbl : "")
     + (dt.comment ? para("", { after: 60 }) + para(`توضیحات فروشنده: ${dt.comment}`, { size: 18 }) : "")
-    + para("", { after: 200 }) + para("این پیش‌فاکتور از اطلاعاتی ساخته شده که فروشنده خودش در سامانهٔ تأمین ثبت کرده است.", { size: 16, align: "center" });
+    + para("", { after: 200 }) + para(footnote(dt), { size: 16, align: "center" });
+  return body;
+}
+
+export function proformaDocumentXml(dt) {
+  const body = (Array.isArray(dt) ? dt : [dt]).map(proformaBody).join('<w:p><w:r><w:br w:type="page"/></w:r></w:p>');
   const sect = `<w:sectPr><w:pgSz w:w="${PAGE_W}" w:h="${PAGE_H}"/><w:pgMar w:top="${MARGIN}" w:right="${MARGIN}" w:bottom="${MARGIN}" w:left="${MARGIN}" w:header="0" w:footer="0" w:gutter="0"/><w:bidi/><w:docGrid w:linePitch="360"/></w:sectPr>`;
   return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>${body}${TINY_P}${sect}</w:body></w:document>`;
@@ -183,7 +206,7 @@ const STYLES = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 
 /** پیش‌فاکتور به‌صورت .docx */
 export async function renderProformaDoc(d) {
-  const parts = [["[Content_Types].xml", CONTENT_TYPES], ["_rels/.rels", RELS], ["word/document.xml", proformaDocumentXml(proformaData(d))],
+  const parts = [["[Content_Types].xml", CONTENT_TYPES], ["_rels/.rels", RELS], ["word/document.xml", proformaDocumentXml(Array.isArray(d) ? d.map(proformaData) : proformaData(d))],
     ["word/_rels/document.xml.rels", DOC_RELS], ["word/styles.xml", STYLES]];
   const entries = [];
   for (const [name, text] of parts) { const raw = te.encode(text); entries.push({ name, method: 8, raw: await deflateRaw(raw), size: raw.length, crc: crc32(raw) }); }
@@ -210,7 +233,7 @@ export function proformaHtml(d, { missing = [] } = {}) {
     ${terms.length || miss.size ? `<div class="pf-h2">شرایط</div><table class="pf-terms"><tbody>${terms.map(([k, v]) => `<tr><th>${k}</th><td>${txt(v)}</td></tr>`).join("")}
       ${[["valid_days", "اعتبار پیش‌فاکتور"], ["dtime", "زمان تحویل"], ["pay", "شرایط تسویه"], ["invoice", "نوع فاکتور"], ["vat", "ارزش افزوده"]].filter(([k]) => missingField(k)).map(([, l]) => `<tr class="pf-miss"><th>${l}</th><td>— لازم است</td></tr>`).join("")}</tbody></table>` : ""}
     ${dt.comment ? `<div class="pf-cmt">توضیحات فروشنده: ${txt(dt.comment)}</div>` : ""}
-    <div class="pf-foot">این پیش‌فاکتور از اطلاعاتی ساخته شده که فروشنده خودش در سامانهٔ تأمین ثبت کرده است.</div></div>`;
+    <div class="pf-foot">${footnote(dt)}</div></div>`;
 }
 
 export const PROFORMA_CSS = `.pfdoc{--mm:var(--u,1mm);width:calc(190*var(--mm));max-width:100%;box-sizing:border-box;background:#fff;color:#000;direction:rtl;margin:0 auto;padding:calc(6*var(--mm));`

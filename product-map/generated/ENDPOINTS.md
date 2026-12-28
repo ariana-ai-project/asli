@@ -247,6 +247,7 @@
 | `POST /push/test` | notify.push | w/api.js › route |
 | `POST /push/unsubscribe` | notify.push | w/api.js › route |
 | `POST /quotes` | expert.quotes | w/api.js › route |
+| `POST /quotes/preview` | expert.quotes | w/api.js › route |
 | `POST /reassign` | manager.desk | w/api.js › route |
 | `POST /relay/sync` | notify.sms | w/api.js › route |
 | `POST /relay/test` | notify.sms | w/api.js › route |

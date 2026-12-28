@@ -23,6 +23,7 @@ import { extractProforma, toRial, ExtractError } from "./extract.js";
 import { transcribe, writeLetter } from "./letter.js";
 import { renderLetter } from "./docx.js";
 import { HttpError } from "./http.js";
+import { quotePreview } from "./quote-preview.js";
 import { DEFAULTS, getSettings, settingsFromRows, managerCode, managerCodeStmt } from "./settings.js";
 import { bundleData, readiness, commissionGuard, recordCommission, missingText } from "./bundle.js";
 import { FC_DDL, callGuard, callView, startCall, closeEarly, callPhone, offpfIngest, offpfDecide, packageOf } from "./final-call.js";
@@ -2699,6 +2700,12 @@ async function route(request, env, ctx) {
       await env.DB.prepare("UPDATE requests SET head_req_type=COALESCE(?,head_req_type), head_deal_type=COALESCE(?,head_deal_type), head_site=COALESCE(?,head_site) WHERE id=?")
         .bind(T(b.req_type) || null, T(b.deal_type) || null, b.site !== undefined ? T(b.site) : null, decodeURIComponent(mm[1])).run();
       return json({ ok: true });
+    }
+    if (path === "/quotes/preview" && m === "POST") {
+      const ex = await requireExpert(request, env), b = await readJson(request);
+      const a = await env.DB.prepare("SELECT id, request_id, expert_id FROM assignments WHERE id=?").bind(int(b.assignment_id)).first();
+      if (!a || !(await canSee(env, { role: "expert", expert: ex }, a.expert_id))) throw new HttpError("این ارجاع متعلق به شما نیست.", 403);
+      return json(await quotePreview(env, a, b.selection));
     }
     if (path === "/quotes" && m === "POST") { const ex = await requireExpert(request, env); return json(await quoteCreate(env, ex, await readJson(request))); }
     if ((mm = /^\/quotes\/(\d+)$/.exec(path)) && m === "PUT") { const ex = await requireExpert(request, env); return json(await quoteUpdate(env, ex, int(mm[1]), await readJson(request))); }
