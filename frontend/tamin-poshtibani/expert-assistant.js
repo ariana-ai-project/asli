@@ -127,27 +127,28 @@
     <button class="av-launch" type="button" aria-label="دستیار"><i class="av-gem"></i>دستیار</button>
     <div class="av-overlay" hidden>
       <section class="av-panel" role="dialog" aria-modal="true" aria-label="دستیار خرید آریانا">
-        <header class="av-head"><strong>${wave} دستیار خرید</strong>
+        <header class="av-head">
         <div class="av-controls">
           <button type="button" class="av-call" aria-pressed="false" title="مکالمهٔ پیوسته با آرَن">مکالمه</button>
           <select class="av-voice" aria-label="دقت شنیدن"><option value="gpt-4o-mini-transcribe">سریع</option><option value="gpt-4o-transcribe">دقیق</option></select>
           <button class="av-round av-sound" aria-label="پخش خودکار پاسخ‌ها" aria-pressed="true">${speaker}</button>
+        </div>
           <button class="av-round av-close" aria-label="خروج از دستیار">${cross}</button>
-        </div></header>
+        </header>
+        <div class="av-log" role="log" aria-live="polite"></div>
         <div class="av-hero">
           <button class="av-ball" aria-label="شروع صحبت"><canvas aria-hidden="true"></canvas></button>
           <div class="av-state" role="status"></div><div class="av-context"></div>
         </div>
-        <div class="av-log" role="log" aria-live="polite"></div>
         <div class="av-bottom"><form class="av-compose">
-          <textarea rows="1" maxlength="1800" aria-label="پیام به دستیار" placeholder="پیامتان را بنویسید…"></textarea>
+          <textarea rows="1" maxlength="1800" aria-label="پیام به دستیار" placeholder="دستور یا سؤال خود را بنویسید…"></textarea>
           <button class="av-submit" aria-label="ارسال به دستیار">${send}</button>
         </form><div class="av-note"></div></div>
       </section>
     </div>
     <div class="av-play" hidden></div>
     <button class="av-round av-exit" hidden aria-label="خروج از دستیار">${cross}</button>
-    <div class="av-dock" hidden><span role="status"></span></div>
+    <div class="av-dock" hidden><div class="av-dock-line"><span role="status"></span><button type="button" class="av-stop" aria-label="قطع مکالمه" hidden>${mic}</button></div></div>
     <div class="av-pointer" hidden>${svg("M3 2 21 14l-8 1 4 6-4 2-4-7-5 5Z")}</div>`;
     document.body.append(root);
     const $=s=>root.querySelector(s), launch=$(".av-launch"),overlay=$(".av-overlay"),dock=$(".av-dock"),exit=$(".av-exit");
@@ -161,7 +162,7 @@
       mode=s;root.dataset.mode=s;
       $(".av-state").innerHTML=(s==="idle"?mic:"")+status[s];
       ball.setAttribute("aria-label",s==="listen"?"پایان صحبت":s==="execute"?"بازگشت به دستیار":"شروع صحبت");
-      box.disabled=["think","listen","execute"].includes(s);
+      box.disabled=["think","execute"].includes(s)||(s==="listen"&&!call);
       $(".av-submit").disabled=box.disabled;
       if(card)card.inert=box.disabled&&!(call&&s==="listen");
       if(call&&s==="listen")$(".av-state").textContent="گوش می‌دهم · پایان خودکار با مکث";
@@ -188,7 +189,18 @@
     }
     let speechController,call=false,micNode,callStream,callContext,callGeneration=0,transcription,finishTurn;
     let gate,receiveFrame,pendingTranscript,pendingPlan,playbackNode;
-    const callButton=$(".av-call");
+    const callButton=$(".av-call"),bottom=$(".av-bottom"),stopCall=$(".av-stop");
+    const viewport=window.visualViewport;
+    function fit(){
+      const h=viewport?.height||window.innerHeight;
+      root.style.setProperty("--av-height",h+"px");
+      root.style.setProperty("--av-top",(viewport?.offsetTop||0)+"px");
+      root.classList.toggle("av-short",h<560);
+    }
+    viewport?.addEventListener("resize",fit);
+    viewport?.addEventListener("scroll",fit);
+    const callLabel=()=>{callButton.innerHTML=wave+(call?"قطع مکالمه":"مکالمه");stopCall.hidden=!call;};
+    callLabel();
     // Prefetch only the non-identifying count, never request numbers, titles or contacts.
     // The real answer must still match the server's fresh count exactly.
     const speechCache=new Map();
@@ -279,7 +291,7 @@
       if(micNode)micNode.port.onmessage=null;
       warming?.controller.abort();warming=null;
       callButton.setAttribute("aria-pressed","false");
-      callButton.textContent="مکالمه";
+      callLabel();
       const capturing=!!transcription&&!transcription.signal.aborted;
       transcription?.abort();transcription=null;
       micNode?.disconnect();micNode=null;
@@ -401,7 +413,7 @@
       if(!window.AudioWorkletNode||!navigator.mediaDevices?.getUserMedia){hint("برای ضبط دستی روی گوی بزنید.");return;}
       const n=++callGeneration;
       if(!auto)$(".av-sound").click();
-      call=true;callButton.setAttribute("aria-pressed","true");callButton.textContent="قطع مکالمه";
+      call=true;callButton.setAttribute("aria-pressed","true");callLabel();
       try{
         const context=callContext=new AudioContext({sampleRate:16000});
         await context.resume();
@@ -540,7 +552,7 @@
       if(!text||!live||["listen","think","execute"].includes(mode))return;
       stopVoice();
       box.value="";box.style.height="";
-      $(".av-examples")?.remove();
+      if(!dock.hidden)expand();
       const n=epoch, history=turns.slice();
 
       bubble(text,true);
@@ -563,40 +575,41 @@
       const plan=call ? new AbortController() : null;
       pendingPlan=plan;
       try{
-        const r=await request("ask",{...c,text,history,draft},plan?.signal);
+        const local=!draft&&await bridge.quick?.(text);
+        if(!active(n)||plan?.signal.aborted)return;
+        const r=local||await request("ask",{...c,text,history,draft},plan?.signal);
         if(!active(n))return;
-        state("idle");bubble(r.reply);
+        state("idle");
+        const navigate=["open","history"].includes(r.action?.kind)&&!/چگونه|چطوری?|چرا|کجاست|راهنما|نکن|نرو|نزن|[؟?]/.test(text);
+        if(r.action&&(navigate||local?.direct)){
+          pendingPlan=null;
+          return execute(r.action);
+        }
+        if(r.reply)bubble(r.reply);
         if(r.action)await prepare(r.action);
         else {hint(r.degraded?"راهنمای محلی فعال است. پاسخ مدل دریافت نشد.":"");speak(r.speech||r.reply);}
       }catch(e){if(active(n)){state("idle");bubble(e.message,false,false);box.value=text;endCall();}}
       finally{if(pendingPlan===plan)pendingPlan=null;}
     }
     function compact(text){
-      overlay.hidden=true;dock.hidden=false;exit.hidden=false;dock.prepend(ball);
+      box.blur();
+      overlay.hidden=true;dock.hidden=false;exit.hidden=false;
+      $(".av-dock-line").prepend(ball);dock.append(bottom);
       $(".av-dock span").textContent=text;
       if(document.getElementById("app"))document.getElementById("app").inert=false;
     }
-    function expand(){
+    function expand(typing=false){
       live=true;launch.hidden=true;dock.hidden=true;exit.hidden=true;
-      $(".av-hero").prepend(ball);overlay.hidden=false;
+      $(".av-hero").prepend(ball);$(".av-panel").append(bottom);overlay.hidden=false;fit();
       if(document.getElementById("app"))document.getElementById("app").inert=true;
       context();state("idle");hint();
       if(!stopDrawing)stopDrawing=animate($("canvas"),()=>({mode,level}));
-      if(!log.childElementCount){
-        bubble("سلام، من دستیار خرید آریانا هستم. چه کاری برایتان انجام بدهم؟",false,false);
-        const examples=document.createElement("div");examples.className="av-examples";
-        const chips=["چه درخواست‌هایی دارم؟","می‌خواهم استعلام قیمت بگیرم","فهرست تأمین‌کنندگان را باز کن"];
-        chips.forEach((s,i)=>{
-          const btn=document.createElement("button");btn.className="av-chip";
-          btn.innerHTML=[svg("M9 9a3 3 0 1 1 5 2l-2 2v1m0 3v.1M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0"),svg("M3 5h18v13H9l-5 4v-4H3ZM7 9h10m-10 4h6"),svg("M16 16l5 5M18 10a8 8 0 1 1-16 0 8 8 0 1 1 16 0")][i]+s+arrow;
-          btn.onclick=()=>ask(s);examples.append(btn);
-        });log.append(examples);
-      }
-      scroll();ball.focus({preventScroll:true});
+      scroll();
+      (typing?box:ball).focus({preventScroll:true});
     }
     function cleanStage(){if(play.parentNode!==root)root.append(play);play.classList.remove("av-inline");pointer.hidden=true;play.hidden=true;play.replaceChildren();root.ownerDocument.querySelectorAll(".av-target").forEach(e=>e.classList.remove("av-target"));}
     function close(){
-      live=false;epoch++;endCall();stopMic(true);release();stopVoice();cleanStage();clearCard();
+      bridge.clearStep?.();live=false;epoch++;endCall();stopMic(true);release();stopVoice();cleanStage();clearCard();
       overlay.hidden=dock.hidden=exit.hidden=true;launch.hidden=false;stopDrawing?.();stopDrawing=null;
       if(document.getElementById("app"))document.getElementById("app").inert=false;
       log.replaceChildren();speechCache.clear();box.value="";turns=[];state("idle");launch.focus({preventScroll:true});
@@ -608,20 +621,23 @@
       if(c.aid!==source.aid||c.thread!==source.thread||c.item!==source.item||c.page!==source.page){
         clearCard();bubble("صفحه یا قلم تغییر کرده است. دوباره درخواست دهید.");return;
       }
-      stopVoice();if(!voice)bubble("تأیید می‌کنم",true);
+      return execute(a,s,!voice);
+    }
+    async function execute(a,s={},clicked=false){
+      stopVoice();if(clicked)bubble("تأیید می‌کنم",true);
       clearCard();const n=++epoch;
-      state("execute");compact("در حال اجرا…");
+      state("execute");compact(pages[a.page]||"در حال اجرا…");
       const check=()=>{if(!active(n))throw Error("متوقف شد.");};
       const aim=async el=>{
         check();if(!el||!el.isConnected||el.disabled)throw Error("این گزینه اکنون در صفحه در دسترس نیست.");
-        el.scrollIntoView({block:"nearest",inline:"nearest",behavior:"instant"});
-        await delay(55);check();
+        el.scrollIntoView({block:"center",inline:"nearest",behavior:reduce.matches?"instant":"smooth"});
+        await delay(210);check();
         if(!matchMedia("(pointer:coarse),(max-width:640px)").matches&&!reduce.matches){
           pointer.hidden=false;
           const r=el.getBoundingClientRect();pointer.style.left=(r.x+r.width*.51)+"px";pointer.style.top=(r.y+r.height*.53)+"px";
-          await delay(455);check();
+          await delay(320);check();
         }
-        el.classList.add("av-target");await delay(210);el.classList.remove("av-target");check();
+        el.classList.add("av-target");await delay(140);el.classList.remove("av-target");check();
       };
       const type=async(el,text)=>{
         await aim(el);el.value="";
@@ -633,6 +649,7 @@
       try{
         if(s.token){
           if(a.kind==="rfq"&&bridge.inquiry)await bridge.inquiry(a,aim,check,type,s,play);
+          else if(a.kind==="message"&&bridge.message)await bridge.message(a,aim,check,type,s);
           else if(["commission","notes"].includes(a.kind))await bridge.before?.(a,aim,check,type,s);
           else{
             play.innerHTML='<form aria-label="اجرای تأییدشده"><strong>درخواست '+esc(String(s.request))+' · '+(s.phone?"ارسال استعلام":"پیام به تأمین‌کننده")+'</strong>'+
@@ -655,12 +672,12 @@
           report=await bridge.navigate(a,aim,type,check,carry);
         }
         check();
-        report=report||"صفحه باز شد.";
+        report=report||(pages[a.page]?pages[a.page]+" باز شد.":"صفحه باز شد.");
         bubble(report,false);compact(report);state("idle");speak(report);
       }catch(e){
         if(!active(n))return;
         const msg=report||((committed&&e instanceof TypeError)?"پاسخ سرور نرسید. پیش از تلاش دوباره، نتیجه را در پنل بررسی کنید.":e.message);
-        bubble(msg);compact(msg);state("idle");expand();speak(msg);
+        bubble(msg);compact(msg);state("idle");if(!document.querySelector(".tp-modal-bg"))expand();speak(msg);
       }finally{committed=false;if(active(n))cleanStage();}
     }
     function keys(e){
@@ -674,10 +691,18 @@
     document.addEventListener("keydown",keys,true);
     const hide=()=>{if(document.hidden&&call){const capturing=!!finishTurn;endCall();stopVoice();if(capturing)state("idle");}if(document.hidden&&recording){stopMic(true);state("idle");hint("ضبط متوقف شد. برای شروع دوباره روی گوی بزنید.");}};
     document.addEventListener("visibilitychange",hide);
-    launch.onclick=expand;exit.onclick=$(".av-close").onclick=close;
+    launch.onclick=()=>expand();exit.onclick=$(".av-close").onclick=close;
+    stopCall.onclick=()=>{if(call)startCall();};
+    box.onfocus=()=>{
+      if(call||mode==="speak"){endCall();stopVoice();}
+      if(!dock.hidden&&mode==="idle")expand(true);
+    };
+    overlay.onclick=e=>{
+      if(e.target===overlay&&mode==="idle"&&!card)compact("دستیار خرید");
+    };
     callButton.onclick=startCall;
     ball.onclick=()=>{
-      if(call&&mode==="listen"&&!dock.hidden){endCall();expand();return;}
+      if(call&&mode==="listen"&&!dock.hidden){expand();state("listen");return;}
       if(call&&mode==="listen"){finishTurn?.();return;}
       if(call&&mode==="speak"){stopVoice();resumeCall();return;}
       if(!dock.hidden){if(committed)return;endCall();stopVoice();epoch++;cleanStage();expand();return;}
@@ -692,7 +717,7 @@
     box.oninput=()=>{box.style.height="auto";box.style.height=Math.min(98,box.scrollHeight)+"px";};
     box.onkeydown=e=>{if(e.key==="Enter"&&!e.shiftKey&&!e.isComposing){e.preventDefault();ask(box.value);}};
     state("idle");
-        try{
+    try{
       if(sessionStorage.getItem("av.dock")==="1"){
         sessionStorage.removeItem("av.dock");
         const carried=JSON.parse(sessionStorage.getItem("av.turns")||"null");
@@ -708,13 +733,11 @@
           if(!root.isConnected)return;
           expand();compact("دستیار خرید");
           if(saved&&saved.id===bridge.id&&Object.hasOwn(pages,saved.page)&&saved.page!=="correspond"&&Number.isSafeInteger(saved.aid)&&Array.isArray(saved.ids)&&saved.ids.every(Number.isSafeInteger)){
-            const n=epoch,check=()=>{if(!active(n))throw Error("لغو شد");};
-            try{await bridge.navigate({page:saved.page,aid:saved.aid,ids:saved.ids},async()=>check(),async()=>check(),check);}
-            catch(e){if(active(n))compact(e.message);}
+            await execute({kind:"open",page:saved.page,aid:saved.aid,ids:saved.ids,query:typeof saved.query==="string"?saved.query:""});
           }
         });
       }
     }catch{}
-    return {id:bridge.id,destroy(){close();document.removeEventListener("keydown",keys,true);document.removeEventListener("visibilitychange",hide);root.remove();}};
+    return {id:bridge.id,destroy(){close();viewport?.removeEventListener("resize",fit);viewport?.removeEventListener("scroll",fit);document.removeEventListener("keydown",keys,true);document.removeEventListener("visibilitychange",hide);root.remove();}};
   }
 })();

@@ -35,9 +35,10 @@
 خواندن: assignments، experts، hist_imports، items، purchases، supplier_grades، supplier_over، suppliers
 هم‌نویس‌های همین جدول‌ها: infra.core، manager.desk
 
-## تست‌ها (11)
+## تست‌ها (12)
 - ai-phase2.test.mjs
 - ai-phase3.test.mjs
+- assistant-workflow.test.mjs
 - catalog.test.mjs
 - history.test.mjs
 - phase4b.test.mjs
@@ -49,7 +50,7 @@
 - supplier.test.mjs
 
 ```
-node --test backend/tamin-poshtibani/tests/ai-phase2.test.mjs backend/tamin-poshtibani/tests/ai-phase3.test.mjs backend/tamin-poshtibani/tests/catalog.test.mjs backend/tamin-poshtibani/tests/history.test.mjs backend/tamin-poshtibani/tests/phase4b.test.mjs backend/tamin-poshtibani/tests/phase4b2.test.mjs backend/tamin-poshtibani/tests/ranking.test.mjs backend/tamin-poshtibani/tests/reports.test.mjs backend/tamin-poshtibani/tests/structure.test.mjs backend/tamin-poshtibani/tests/supplier-over.test.mjs backend/tamin-poshtibani/tests/supplier.test.mjs
+node --test backend/tamin-poshtibani/tests/ai-phase2.test.mjs backend/tamin-poshtibani/tests/ai-phase3.test.mjs backend/tamin-poshtibani/tests/assistant-workflow.test.mjs backend/tamin-poshtibani/tests/catalog.test.mjs backend/tamin-poshtibani/tests/history.test.mjs backend/tamin-poshtibani/tests/phase4b.test.mjs backend/tamin-poshtibani/tests/phase4b2.test.mjs backend/tamin-poshtibani/tests/ranking.test.mjs backend/tamin-poshtibani/tests/reports.test.mjs backend/tamin-poshtibani/tests/structure.test.mjs backend/tamin-poshtibani/tests/supplier-over.test.mjs backend/tamin-poshtibani/tests/supplier.test.mjs
 ```
 
 ## مرتبط

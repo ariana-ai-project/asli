@@ -19,7 +19,7 @@
   - 🤖 نوار کارشناس هوشمند، 🚀 شروع و 👁 نظارت → [expert.ai](features/expert.ai.md) — 4 مسیر، 15 تست | کد: expert.js › vRateBar، expert.js › vAiBar، expert.js › vAiLocked، expert.js › vGuard، …
   - 📋 شرایط خرید هر قلم → [expert.terms](features/expert.terms.md) — 1 مسیر، 5 تست | کد: expert.js › row
   - 📘 سند راهبرد → [engine.strategy](features/engine.strategy.md) — 0 مسیر، 12 تست
-  - بررسی سوابق `history` → [expert.history](features/expert.history.md) — 7 مسیر، 11 تست | کد: expert.js › vNorm، expert.js › msgFor
+  - بررسی سوابق `history` → [expert.history](features/expert.history.md) — 7 مسیر، 12 تست | کد: expert.js › vNorm، expert.js › msgFor
     - 🎯 فهرست دعوت → [expert.picks](features/expert.picks.md) — 2 مسیر، 16 تست | کد: expert.js › vPicks، expert.js › paint، expert.js › smPickNote
     - ✉️ قالب پیام → [expert.msgtpl](features/expert.msgtpl.md) — 4 مسیر، 2 تست
   - جستجوی هوشمند `smart` → [expert.smart](features/expert.smart.md) — 2 مسیر، 3 تست | کد: expert.js › dcBlock، expert.js › vSmart

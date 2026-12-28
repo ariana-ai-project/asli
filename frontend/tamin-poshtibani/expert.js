@@ -2115,10 +2115,10 @@
   const dropHist = (it) => { delete S.hist[it.id]; Object.keys(S.series).forEach((k) => { if (k.startsWith(`${it.id}|`)) delete S.series[k]; }); };
 
   /** ذخیره روی همین قلم و در دیتابیس اصلی؛ true اگر ذخیره شد */
-  async function confirmNormUI() {
+  async function confirmNormUI(assistant) {
     const it = item(), n = it && S.norm[it.id]; if (!n || !n.draft) return false;
     const dr = n.draft, layers = {};
-    const fail = (t, m) => { TP.modal(t, m, null, "باشد", ""); return false; };
+    const fail = (t, m) => { if(assistant)throw Error(t+" — "+m); TP.modal(t, m, null, "باشد", ""); return false; };
     for (const l of dr.layers) if (String(l.t || "").trim()) {
       if (layers[l.k] != null) return fail("لایهٔ تکراری", `لایهٔ «${esc(l.k)}» دو بار آمده است؛ یکی را حذف کنید.`);
       if (isQuant(l.k) && l.u && !RL().quantWith(l.k, l.t, l.u)) {
@@ -2133,10 +2133,12 @@
       const locks = { title: dr.tl !== false, qty: dr.ql !== false, layers: Object.fromEntries(dr.layers.filter((l) => l.k && String(l.t || "").trim()).map((l) => [l.k, l.lk !== false])) };
       const body = { head: dr.head, layers, rates: headChanged ? {} : dr.rates, residual: n.data.residual, source: n.data.source, code: n.data.code, locks };
       let r;
+      if(assistant?.reason)body.reason=assistant.reason;
       try { r = await TP.api(`/items/${it.id}/norm`, { method: "PUT", body }); }
       catch (e) {
         /* ساختار با پیشنهادِ سامانه فرق دارد: علتِ تغییر اجباری است (مهر ۱۴۰۵) — همان تغییرها نشان داده می‌شوند */
         if (!(e.status === 422 && e.data && e.data.need_reason)) throw e;
+        if(assistant){assistant.onReason();return false;}
         const why = await askWhy(e.data.lines || []);
         if (!why) return false;
         r = await TP.api(`/items/${it.id}/norm`, { method: "PUT", body: { ...body, reason: why } });
@@ -3747,8 +3749,155 @@
   }
 
   /* ---------- اتصال ---------- */
+  let assistantPending=null;
   function assistantBridge(){
     const find=s=>document.querySelector("#app "+s);
+    const flowNames=it=>[...new Set([...(S.norm[it.id]?.data?.layerNames||[]),...Object.keys(RL()?.QUANT||{}),"جنس","رنگ","برند","مدل","کشور سازنده","نوع پوشش"])];
+    async function quick(text){
+      const it=item(),a=A();
+      const scope=[S.expert.id,a?.id,it?.id,S.tab].join("/");
+      const pending=assistantPending?.scope===scope?assistantPending:null;
+      assistantPending=null;
+      const q=TP.digits(text);
+      if(/درخواست\s*(?:شماره\s*)?\d{5,}/.test(q))return null;
+      let step=TP.purchaseStep(text,{names:it?flowNames(it):[],pending:pending?.kind});
+      const choice=pending?.kind==="item"&&q.trim().match(/^(?:قلم |ردیف )?(اول|دوم|سوم|چهارم|پنجم|[0-9]+)[.!،]?$/);
+      if(choice)step=pending.step;
+      if(step?.kind==="cancel"&&pending)return {reply:"ادامهٔ کار لغو شد."};
+      if(step?.kind==="open"){
+        if(!a&&["history","smart","quotes","comm","letter"].includes(step.page))return null;
+        return {action:{...step,aid:a?.id||0,ids:it?[it.id]:[]},direct:true};
+      }
+      if(!it||!a||a.expert_id!==S.expert.id)return null;
+      const base={aid:a.id,page:"history",ids:[it.id],request:a.request_id,itemTitle:it.title};
+      const askFor=(kind,reply,more={})=>{
+        assistantPending={scope,kind,...more};
+        return {reply};
+      };
+      if(step?.kind==="reason"){
+        if(pending.draft!==JSON.stringify(S.norm[it.id]?.draft))
+          return {reply:"ساختار عوض شده است. دوباره دستور تأیید بدهید."};
+        return {action:{...base,kind:"structure",history:pending.history,reason:step.reason},direct:true};
+      }
+      const command=/پیام (?:بده|بفرست|ارسال کن)|براش بنویس/;
+      const follow=pending?.kind==="message"&&!step&&!command.test(text);
+      if(follow||command.test(text)){
+        if(S.tab!=="history")return null;
+        const state=historyMessages.get(S.expert.id+":"+a.id+":"+it.id);
+        if(state?.sending)return {reply:"ارسال قبلی هنوز تمام نشده است."};
+        const recipients=[...document.querySelectorAll("#app [data-hx-recipient]")].map(b=>state?.rows.get(b.dataset.hxRecipient)).filter(Boolean);
+        const to=follow?"":q.slice(0,q.search(command));
+        const names=recipients.filter(r=>TP.nrm(to).includes(TP.nrm(r.name)));
+        const ordinal=to.match(/(?:کننده|فروشنده|شرکت|ردیف)\s*(اول|دوم|سوم|چهارم|پنجم|\d{1,2})(?:\s|$)/)?.[1];
+        const selected=/(?:همین|این) (?:تامین|تأمین|فروشنده)|بهش|براش|انتخاب/.test(to)||/^براش بنویس/.test(q);
+        const matches=follow?recipients.filter(r=>r===pending.row):names.length?names:
+          ordinal?[recipients[({"اول":1,"دوم":2,"سوم":3,"چهارم":4,"پنجم":5}[ordinal]||+ordinal)-1]]:selected?recipients.filter(r=>r.on):[];
+        if(matches.length>1)return {reply:"چند گیرنده پیدا شد. نام یک تأمین‌کننده را همراه دستور بگویید."};
+        const row=matches[0];
+        if(!row)return follow||selected||ordinal?{reply:"گیرنده مشخص نیست. یک تأمین‌کننده را تیک بزنید یا نام او را همراه دستور بگویید."}:null;
+        if(row.busy)return {reply:"ارسال به این تأمین‌کننده هنوز تمام نشده است."};
+        const match=text.match(command);
+        const body=follow?text:text.slice(match.index+match[0].length).replace(/^[\s،:]+/,"").replace(/^(?:که |با متن |متن پیام )/,"").trim();
+        const number=follow?pending.number:to.match(/\b09\d{9}\b/)?.[0];
+        if(!body)return askFor("message","متن پیام به "+row.name+" را بگویید.",{row,number});
+        if(body.length>1200)return {reply:"متن پیام باید حداکثر ۱۲۰۰ نویسه باشد."};
+        let phone=number||row.phones?.find(p=>p.id===row.phone)?.phone||"";
+        if(!phone&&!row.loaded){
+          const d=await TP.api("/sp/x/phones?name="+encodeURIComponent(row.name));
+          if(d.phones?.length===1)phone=d.phones[0].phone;
+        }
+        return {action:{...base,kind:"rfq",supplier:row.name,phone,ids:row.on?[...row.ids]:[it.id],text:body,
+          items:inquiryChoices().map(({id,title,qty,unit})=>({id,title,qty,unit}))}};
+      }
+      if(!step||step.kind==="cancel")return null;
+      const index=choice?.[1]||q.match(/قلم\s*(اول|دوم|سوم|چهارم|پنجم|\d+)/)?.[1];
+      const named=items().filter(x=>x.title&&TP.nrm(text).includes(TP.nrm(x.title)));
+      if(named.length>1||/همه (?:اقلام|قلم)/.test(q))return {reply:"هر بار فقط یک قلم را انتخاب کنید."};
+      const chosen=index?items()[({"اول":1,"دوم":2,"سوم":3,"چهارم":4,"پنجم":5}[index]||+index)-1]:named[0]||it;
+      if(!chosen||(!index&&!named.length&&S.itemFolded&&items().length>1))
+        return askFor("item","کدام قلم؟ شمارهٔ ردیف را بگویید.",{step});
+      return {action:{...base,...step,ids:[chosen.id],itemTitle:chosen.title},direct:true};
+    }
+    async function structureStep(a,aim,type,check){
+      const it=item(),id=it.id;
+      const same=()=>{
+        check();
+        if(item()?.id!==id||A()?.id!==a.aid||S.tab!=="history")throw Error("قلم یا صفحه تغییر کرده است. عملیات متوقف شد.");
+      };
+      if(it.state!=="open"||frozen(it)||it.sp_lock||aiResearch()&&!itemFree(it))
+        throw Error("ساختار این قلم قفل است و امکان ویرایش ندارد.");
+      if(!(a.kind==="structure"&&normOk(it)&&!normDirty(it))){
+        const edit=find("[data-norm-on]");
+        if(edit){await aim(edit);same();S.normOn=true;delete S.normMin[id];render();}
+        if(!S.norm[id])await runNormalize(false);
+        for(let i=0;i<100&&S.norm[id]?.loading;i++){await new Promise(r=>setTimeout(r,80));same();}
+        same();
+        const n=S.norm[id];
+        if(!n?.draft||n.data.needsModel)throw Error(n?.error||"برای این قلم ابتدا «تفکیک با مدل» را در صفحه انجام دهید.");
+        if(a.kind==="needLayer"){
+          assistantPending={scope:[S.expert.id,a.aid,id,S.tab].join("/"),kind:"layer"};
+          await aim(find("[data-norm-ladd]"));same();
+          return "نام و مقدار ویژگی را بگویید، مثلاً «ضخامت ۲ میلی‌متر».";
+        }
+        if(a.kind==="layer"){
+          if(n.draft.layers.some(l=>TP.nrm(l.k)===TP.nrm(a.key)))throw Error("لایهٔ «"+a.key+"» از قبل وجود دارد. مقدار قبلی را تغییر ندادم.");
+          let value=a.value,unit="";
+          if(isQuant(a.key)){
+            const parsed=RL().quantWith(a.key,value,null);
+            if(!parsed||Array.isArray(parsed))throw Error("برای «"+a.key+"» عدد و واحد معتبر بگویید.");
+            value=String(parsed.v);unit=parsed.u||"";
+          }
+          await aim(find("[data-norm-ladd]"));same();
+          const i=n.draft.layers.length;
+          const layer={k:a.key,t:"",u:"",i:false,lk:true};
+          n.draft.layers.push(layer);render();
+          try{
+            await aim(find('[data-norm-lk="'+i+'"]'));same();
+            const field=find('[data-norm-lv="'+i+'"]');
+            await type(field,value);same();
+            if(unit){
+              const select=find('[data-norm-lu="'+i+'"]');
+              await aim(select);same();select.value=unit;
+              if(!select.value)throw Error("واحد ویژگی معتبر نیست.");
+              select.dispatchEvent(new Event("change",{bubbles:true}));
+            }
+            if(n!==S.norm[id]||layer.t!==value||layer.u!==unit)throw Error("فرم تغییر کرد. ویژگی را دوباره بررسی کنید.");
+            render();
+            return a.key+" "+value+(unit?" "+unit:"")+" به پیش‌نویس «"+it.title+"» اضافه شد.";
+          }catch(e){
+            if(n.draft.layers[i]===layer)n.draft.layers.splice(i,1);
+            if(item()?.id===id)render();
+            throw e;
+          }
+        }
+        const draft=JSON.stringify(n.draft);
+        await aim(find("[data-norm-confirm]"));same();
+        if(n!==S.norm[id]||JSON.stringify(n.draft)!==draft)throw Error("ساختار هنگام اجرا تغییر کرد.");
+        const saved=await confirmNormUI({reason:a.reason,onReason:()=>{
+          same();
+          assistantPending={scope:[S.expert.id,a.aid,id,S.tab].join("/"),kind:"reason",history:a.history,draft};
+        }});
+        same();
+        if(!saved)throw Error("برای ذخیرهٔ این تغییر، علت لازم است. علت را بگویید تا ادامه بدهم.");
+      }
+      if(!a.history)return "ساختار «"+it.title+"» تأیید شده است.";
+      return lookup(aim,same);
+    }
+    async function lookup(aim,check){
+      const it=item();
+      if(!normOk(it)||normDirty(it))return "ابتدا بگویید «ساختار را تأیید کن و سوابق را بررسی کن».";
+      const previous=S.hist[it.id];
+      await aim(find("[data-run-hist]"));check();
+      if(item()?.id!==it.id||S.tab!=="history"||normDirty(it))throw Error("قلم یا ساختار عوض شده است.");
+      await runHist(true);check();
+      const result=S.hist[it.id];
+      if(!result||result===previous)throw Error("بررسی سوابق کامل نشد. پیام صفحه را بررسی کنید.");
+      if(!result.available)return "اطلاعات سوابق در دسترس نیست.";
+      const count=result.suppliers?.length||0;
+      const first=find("[data-hx-recipient]");
+      if(first)await aim(first.closest("tr"));
+      return count?"سوابق «"+it.title+"» بررسی شد. "+count+" تأمین‌کننده پیدا شد.":"برای این قلم سابقه‌ای پیدا نشد.";
+    }
     async function detail(a,aim,check){
       if(A()?.id!==a.aid){
         const el=find('[data-req="'+a.aid+'"]');
@@ -3757,7 +3906,8 @@
       }
       if(A()?.id!==a.aid||A().expert_id!==S.expert.id)throw Error("درخواست در اختیار شما نیست.");
       const tab=find('[data-tab="'+a.page+'"]');
-      await aim(tab);tab.click();check();
+      if(S.tab!==a.page){await aim(tab);check();tab.click();check();}
+      else if(a.kind==="open")await aim(tab);
       if(a.ids?.length&&["history","smart"].includes(a.page)){
         const index=items().findIndex(it=>it.id===a.ids[0]);
         if(index<0)throw Error("قلم درخواست تغییر کرده است.");
@@ -3769,6 +3919,7 @@
       }
     }
     return {
+      quick,clearStep:()=>{assistantPending=null;},
       openCount:()=>S.tray.filter(a=>a.open_count>0).length,
       id:S.expert.id,context:()=>({aid:A()?.id||0,item:item()?.id||0,page:helpKey(),request:A()?.request_id,title:item()?.title}),
       async navigate(a,aim,type,check,carry){
@@ -3796,6 +3947,7 @@
           return;
         }
         await detail(a,aim,check);
+        if(["needLayer","layer","structure"].includes(a.kind))return structureStep(a,aim,type,check);
         if(a.kind==="smart"){
           const b=find("[data-run-smart]");
           if(!b||b.disabled)return "ابتدا شرایط جستجوی هوشمند را در صفحه تکمیل کنید.";
@@ -3803,11 +3955,7 @@
           await aim(b);check();await runSmart();
           return S.smart[id]?.searches?.[0]?.search_id!==previous?"نتیجهٔ جستجو آماده است.":"وضعیت جستجو را در صفحه بررسی کنید.";
         }
-        if(a.kind==="history"){
-          if(!normOk(item())||normDirty(item()))return "ابتدا ساختار قلم را در صفحه بررسی و تأیید کنید.";
-          const b=find("[data-run-hist]");await aim(b);check();await runHist(true);
-          return S.hist[a.ids[0]]?"نتیجهٔ سوابق در صفحه است.":"نتیجه را در صفحه بررسی کنید.";
-        }
+        if(a.kind==="history")return lookup(aim,check);
       },
       async inquiry(a,aim,check,type,s,play){
         if(S.lt.on)throw Error("ابتدا ضبط نامه را پایان دهید.");

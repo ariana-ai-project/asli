@@ -150,7 +150,52 @@
       if (S.aid && !S.reqs.some((g) => g.assignment_id === S.aid)) S.aid = null;
       if (!S.aid) { const g = S.reqs.find((x) => x.threads.length); if (g) S.aid = g.assignment_id; }
       if (S.th) { S.view = "chat"; await loadThread(); } else { S.view = S.aid ? "sup" : "req"; render(); }
+      let dictateFor=null;
       TP.purchaseAssistant?.({
+        clearStep:()=>{dictateFor=null;},
+        quick(text){
+          const pending=dictateFor;
+          dictateFor=null;
+          const step=TP.purchaseStep(text);
+          if(step?.kind==="open"&&step.page!=="correspond"&&(S.aid||["tray","vendors"].includes(step.page)))
+            return {action:{...step,aid:S.aid||0,ids:[]},direct:true};
+          if(step?.kind==="cancel"&&pending)return {reply:"نوشتن پیام لغو شد."};
+          const cmd=text.match(/^(?:لطفاً? |حالا )*(?:(?:به (?:این |همین )?(?:ت[أا]مین[‌ ]?کننده|فروشنده)|بهش|براش) )?(?:پیام بده|پیام بفرست|پیام ارسال کن|بنویس)(?:[\s،:]+(?:که |با متن |متن پیام )?|$)/);
+          if(!cmd&&(!pending||/^(?:برو |درخواست |لغو|انصراف|باز کن|نه$)/.test(text)))return null;
+          if(!S.th||S.d?.thread?.id!==S.th||S.view!=="chat"||pending&&pending!==S.th)
+            return {reply:"ابتدا گفت‌وگوی دریافت‌کننده را باز کنید و دوباره دستور بدهید."};
+          const body=text.slice(cmd?.[0].length||0).trim();
+          if(!body){
+            dictateFor=S.th;
+            return {reply:"متن پیام به "+S.d.thread.supplier+" را بگویید."};
+          }
+          if(body.length>1200)return {reply:"متن پیام باید حداکثر ۱۲۰۰ نویسه باشد."};
+          return {action:{kind:"message",page:"correspond",aid:S.aid,thread:S.th,request:S.reqs.find(r=>r.assignment_id===S.aid)?.request_id,text:body}};
+        },
+        async message(a,aim,check,type,s){
+          const same=()=>{
+            check();
+            if(S.th!==a.thread||S.d?.thread?.id!==a.thread||S.aid!==a.aid||S.view!=="chat")throw Error("گفت‌وگو تغییر کرد. پیام ارسال نشد.");
+          };
+          same();
+          if(S.tab!=="chat"){S.tab="chat";render();}
+          const field=$("#msgIn"),wrap=field?.closest(".ph-compose");
+          if(!wrap)throw Error("کادر پیام در دسترس نیست.");
+          // Keep the expert's own draft and the manual send handler out of the animation.
+          const visual=wrap.cloneNode(true);
+          visual.inert=true;
+          const input=visual.querySelector("#msgIn"),send=visual.querySelector("#sendMsg");
+          visual.querySelector("#micBtn")?.remove();
+          visual.querySelectorAll("[id]").forEach(el=>el.removeAttribute("id"));
+          input.value="";input.readOnly=true;
+          send.hidden=false;send.disabled=false;
+          wrap.style.display="none";wrap.after(visual);
+          try{
+            await type(input,s.text);same();
+            input.style.height=Math.min(110,input.scrollHeight)+"px";
+            await aim(send);same();
+          }finally{visual.remove();wrap.style.removeProperty("display");}
+        },
         id:ses?.id||"correspond",headers:()=>inTg?{"X-TG-Init":tgData}:TP.authHeaders(),
         context:()=>({aid:S.aid||0,thread:S.d?.thread?.id===S.th?S.th:0,page:"corr.main",
           request:S.reqs.find(x=>x.assignment_id===S.aid)?.request_id,title:S.d?.thread?.supplier||"مکاتبات"}),

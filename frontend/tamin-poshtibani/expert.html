@@ -139,6 +139,18 @@
     .lockbtn.on { border-color: rgba(245,158,11,.7); }
     .normgrid { display: grid; grid-template-columns: minmax(180px, 260px) 1fr; gap: 14px; align-items: start; }
     @media (max-width: 760px) { .normgrid { grid-template-columns: 1fr; } }
+    @media(max-width:760px){
+      #app .normlayer{display:grid;grid-template-columns:42px minmax(0,1fr) minmax(0,1fr) 42px;gap:7px;margin:10px 0}
+      #app .normlayer :is(input.tp-input,select.tp-input,button){min-width:0;width:100%;min-height:42px}
+      .normlayer .lockbtn{grid-area:1/1}
+      .normlayer [data-norm-lk]{grid-area:1/2/2/4}
+      .normlayer [data-norm-ldel]{grid-area:1/4}
+      .normlayer [data-norm-lv]{grid-area:2/1/3/-1}
+      .normlayer [data-norm-lv].num{grid-column:1/3}
+      .normlayer .nu{grid-area:2/3/3/-1}
+      .normlayer [data-pick-l]{grid-area:3/1;justify-self:center}
+      .normlayer span{grid-column:2/-1}
+    }
     .normlayer { display: flex; gap: 6px; align-items: center; margin-bottom: 4px; flex-wrap: wrap; }
     .normlayer select { width: 150px; }
     .normlayer input { flex: 1; min-width: 120px; }
@@ -438,6 +450,7 @@ ok=busy?0:ok+1;if(ok>1)return done();setTimeout(p,80)})()}})();</script>
   <script src="assistant-duplex.js"></script>
   <script src="expert-assistant.js"></script>
   <script src="ph-chat.js"></script>
+  <script src="assistant-workflow.js"></script>
   <script src="expert.js"></script>
   <!-- حرکت (ui-motion.js): نشانگرِ لغزانِ تب‌ها، شمارشِ اعداد، شب و روزِ دایره‌ای؛ GSAP را خودش بعد از load بار می‌کند -->
   <script src="ui-motion.js" defer></script>

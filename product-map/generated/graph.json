@@ -918,6 +918,7 @@
    "files": [
     "frontend/tamin-poshtibani/assistant-duplex.js",
     "frontend/tamin-poshtibani/assistant-mic.js",
+    "frontend/tamin-poshtibani/assistant-workflow.js",
     "frontend/tamin-poshtibani/expert-assistant.css",
     "frontend/tamin-poshtibani/expert-assistant.js",
     "frontend/tamin-poshtibani/expert.html",
@@ -936,6 +937,7 @@
    ],
    "tests": [
     "backend/tamin-poshtibani/tests/assistant-duplex.test.mjs",
+    "backend/tamin-poshtibani/tests/assistant-workflow.test.mjs",
     "backend/tamin-poshtibani/tests/expert-assistant.test.mjs",
     "backend/tamin-poshtibani/tests/help-glossary.test.mjs",
     "backend/tamin-poshtibani/tests/login.test.mjs",
@@ -1202,6 +1204,7 @@
    "tests": [
     "backend/tamin-poshtibani/tests/ai-phase2.test.mjs",
     "backend/tamin-poshtibani/tests/ai-phase3.test.mjs",
+    "backend/tamin-poshtibani/tests/assistant-workflow.test.mjs",
     "backend/tamin-poshtibani/tests/catalog.test.mjs",
     "backend/tamin-poshtibani/tests/history.test.mjs",
     "backend/tamin-poshtibani/tests/phase4b.test.mjs",
@@ -5529,6 +5532,7 @@
   "frontend/tamin-poshtibani/assign-rules.mjs": "manager.asg",
   "frontend/tamin-poshtibani/assistant-duplex.js": "expert.app",
   "frontend/tamin-poshtibani/assistant-mic.js": "expert.app",
+  "frontend/tamin-poshtibani/assistant-workflow.js": "expert.app",
   "frontend/tamin-poshtibani/catalog-canon.mjs": "engine.catalog",
   "frontend/tamin-poshtibani/catalog-head-rules.mjs": "engine.catalog",
   "frontend/tamin-poshtibani/catalog-import.js": "engine.catalog",
@@ -12780,6 +12784,14 @@
    ]
   },
   {
+   "from": "frontend/tamin-poshtibani/expert.js#quick",
+   "path": "/sp/x/phones",
+   "routes": [
+    "GET /sp/x/phones",
+    "POST /sp/x/phones"
+   ]
+  },
+  {
    "from": "frontend/tamin-poshtibani/expert.js#rebuild",
    "path": "/cr/doc/build",
    "routes": [
@@ -14701,6 +14713,14 @@
    "file": "backend/tamin-poshtibani/tests/assistant-duplex.test.mjs",
    "features": [
     "expert.app"
+   ],
+   "imports": []
+  },
+  {
+   "file": "backend/tamin-poshtibani/tests/assistant-workflow.test.mjs",
+   "features": [
+    "expert.app",
+    "expert.history"
    ],
    "imports": []
   },

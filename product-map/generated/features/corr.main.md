@@ -39,7 +39,7 @@
 | `POST /sp/x/thread/{}/remind` | w/sp-api.js › spRoute | w/sp-core.js#maskPhone، w/sp-core.js#reminderSms، w/sp-core.js#threadFor، w/sp-sms.js#deliverSms، w/sp-sms.js#smsNote | — |
 | `POST /sp/x/thread/{}/takeover` | w/sp-api.js › spRoute | w/ai-takeover.js#takeoverThread، w/sp-core.js#threadFor | ✓ |
 
-## فراخوان در پنل‌ها (30)
+## فراخوان در پنل‌ها (31)
 - correspond.js › act → `POST /sp/x/bundle/{}/ai`، `POST /sp/x/bundle/{}/accept`، `POST /sp/x/bundle/{}/decide` (صفحه: correspond.html)
 - correspond.js › bind → `POST /sp/x/thread/{}/hide`، `POST /sp/x/bundle/{}/accept` (صفحه: correspond.html)
 - correspond.js › connectTg → `POST /sp/x/tglink` (صفحه: correspond.html)
@@ -64,6 +64,7 @@
 - expert.js › field → `POST /sp/x/phones`، `GET /sp/x/phones` (صفحه: expert.html)
 - expert.js › loadSpPhones → `GET /sp/x/phones` (صفحه: expert.html)
 - expert.js › pkPhoneUI → `POST /sp/x/phones` (صفحه: expert.html)
+- expert.js › quick → `GET /sp/x/phones`، `POST /sp/x/phones` (صفحه: expert.html)
 - expert.js › reqCommentUI → `POST /sp/x/rate` (صفحه: expert.html)
 - expert.js › saveLetterRate → `POST /sp/x/rate` (صفحه: expert.html)
 - expert.js › showNew → `GET /sp/x/phones`، `POST /sp/x/send` (صفحه: expert.html)
