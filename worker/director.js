@@ -17,9 +17,9 @@ const stamp=ms=>ms?day(ms)+" "+new Date(ms+12600000).toISOString().slice(11,16):
 const views={requests:"وضعیت درخواست‌ها",projects:"مقایسه پروژه‌ها",experts:"عملکرد کارشناسان",items:"اقلام خرید",activity:"رویدادها",quotes:"استعلام قیمت",suppliers:"پاسخ تأمین‌کنندگان",decisions:"تصمیم‌های مدیریتی",alerts:"هشدارها",results:"نتایج کمیسیون",tenders:"مناقصات",files:"پیش‌فاکتورها",messages:"مکاتبات",trend:"روند درخواست‌ها",assignments:"سوابق ارجاع",commission:"جدول‌های کمیسیون"};
 const stages={waiting:"در انتظار ارجاع",working:"در حال انجام",commission:"در کمیسیون",hold:"معلق",closed:"بسته شده",stop:"متوقف شده",open:"باز",late:"عقب‌افتاده"};
 const actions={end:"خاتمه",stop:"توقف",hold:"تعلیق",manual:"انجام دستی",supervise:"نظارت",open:"بازگشایی"};
-const events={...actions,dispatch:"ارجاع و ارسال",reassign:"تغییر کارشناس",unassign:"لغو ارجاع",delete:"حذف",import:"ورود اکسل",close:"خاتمه",closed:"بستن",decision_requested:"درخواست تصمیم",decision_rejected:"رد تصمیم",viewed:"مشاهده درخواست",hist:"بررسی سوابق",smart:"جستجوی هوشمند",manual_quote:"ثبت دستی قیمت",quote_saved:"ذخیره استعلام",quote_deleted:"حذف استعلام",proforma:"پیش‌فاکتور",extract_applied:"انتقال از پیش‌فاکتور",commission:"کمیسیون",commission_ok:"تأیید کمیسیون",commission_result:"نتیجه کمیسیون",commission_table:"ساخت جدول کمیسیون",letter:"نامه",deliver:"تحویل",item_terms:"تنظیم شرایط",support_login:"ورود پشتیبانی",tender_new:"مناقصه جدید",tender_start:"آغاز مناقصه",tender_end:"پایان مناقصه",tender_invite:"دعوت به مناقصه",code_reset:"بازنشانی دسترسی",norm_ai:"ساختار هوشمند",ai_tick:"بررسی خودکار"};
+const events={...actions,ai_rate:"ارزیابی دستیار",ai_sup_cfg:"تنظیم نظارت هوشمند",ai_answer:"پاسخ دستیار",ai_optin:"فعال‌سازی دستیار",dispatch:"ارجاع و ارسال",reassign:"تغییر کارشناس",unassign:"لغو ارجاع",delete:"حذف",import:"ورود اکسل",close:"خاتمه",closed:"بستن",decision_requested:"درخواست تصمیم",decision_rejected:"رد تصمیم",viewed:"مشاهده درخواست",hist:"بررسی سوابق",smart:"جستجوی هوشمند",manual_quote:"ثبت دستی قیمت",quote_saved:"ذخیره استعلام",quote_deleted:"حذف استعلام",proforma:"پیش‌فاکتور",extract_applied:"انتقال از پیش‌فاکتور",commission:"کمیسیون",commission_ok:"تأیید کمیسیون",commission_result:"نتیجه کمیسیون",commission_table:"ساخت جدول کمیسیون",letter:"نامه",deliver:"تحویل",item_terms:"تنظیم شرایط",support_login:"ورود پشتیبانی",tender_new:"مناقصه جدید",tender_start:"آغاز مناقصه",tender_end:"پایان مناقصه",tender_invite:"دعوت به مناقصه",code_reset:"بازنشانی دسترسی",norm_ai:"ساختار هوشمند",ai_tick:"بررسی خودکار"};
 const roles={expert:"کارشناس",manager:"مدیر تدارکات",support:"پشتیبانی",supplier:"تأمین‌کننده",system:"سامانه",ai:"دستیار"};
-const states={new:"جدید",draft:"پیش‌نویس",ready:"آماده ارسال",pending:"در انتظار بررسی",final:"نهایی",returned:"برگشتی",rejected:"رد شده",approved:"تأیید شده",active:"فعال",ended:"پایان یافته",sent:"ارسال شده",proforma:"پیش‌فاکتور",cancelled:"لغو شده",open:"باز",closed:"بسته",stop:"متوقف",hold:"معلق"};
+const states={submitted:"ارسال شده",new:"جدید",draft:"پیش‌نویس",ready:"آماده ارسال",pending:"در انتظار بررسی",final:"نهایی",returned:"برگشتی",rejected:"رد شده",approved:"تأیید شده",active:"فعال",ended:"پایان یافته",sent:"ارسال شده",proforma:"پیش‌فاکتور",cancelled:"لغو شده",open:"باز",closed:"بسته",stop:"متوقف",hold:"معلق"};
 const roleName=(actor,experts)=>{
   const [r,id]=String(actor||"system").split(":");
   return (r==="expert"&&experts.get(+id))||roles[r]||"سایر";
@@ -53,11 +53,11 @@ function parse(q,prev,projects,people,ai={}) {
   const expert=people.find(e=>[e.name,e.label].some(k=>!["کارشناس","کارشناس خرید","خرید"].includes(norm(k))&&mentions(q,k)));
   const req=q.match(/(?:درخواست|شماره|کد)\s*(?:شماره\s*)?([0-9]{5,14})(?![\/0-9])/)?.[1]||q.match(/^\d{5,14}$/)?.[0];
   const reset=/کل شرکت|همه پروژه|کل پروژه|کل سامانه|از اول|بدون فیلتر|نمای کلی|گزارش کلی/.test(q);
-  const follow=!reset&&!!prev&&(ai.follow===true||/همین|قبلی|اون|همون|اینا|از بین|همینها|^فقط|^حالا|^بعدش|هاش|شون|هایش|^نمودار|^جدول|^مقایسه کن|^و |چندتاش|^بازها|^کدوما|^تفکیک|^پس /.test(q));
+  const follow=!reset&&!!prev&&(ai.follow===true||/همین|قبلی|اون|همون|اینا|از بین|همینها|^فقط|^حالا|^بعدش|هاش|شون|هایش|^نمودار|^جدول(?! های کمیسیون)|^مقایسه کن|^و |چندتاش|^بازها|^کدوما|^تفکیک|^پس /.test(q));
   const f=follow?{...prev}:{};
   const match=rules=>rules.find(([re])=>re.test(q))?.[1];
-  const role=match([[/مدیر (پشتیبانی|تدارکات)|مدیریت تدارکات/,"manager"],[/پشتیبان|مدیر پروژه|مدیر کمیسیون/,"support"],[/کارشناس/,"expert"],[/تامین کننده|فروشنده/,"supplier"]]);
-  const view=match([[/نتایج کمیسیون|نتیجه کمیسیون|برنده/,"results"],[/جدول های کمیسیون|جداول کمیسیون|گزارش کمیسیون/,"commission"],[/سوابق ارجاع|تاریخچه ارجاع/,"assignments"],[/رویداد|فعالیت|چه کار|چیکار|اقدام|چه کرد|اتفاق|لاگ|کارهای مدیر/,"activity"],[/تصمیم|منتظر تایید|تایید مدیر/,"decisions"],[/هشدار|اعلان|اخطار/,"alerts"],[/مناقصه|مناقصات/,"tenders"],[/پیام|مکاتبات|گفتگو/,"messages"],[/پیش ?فاکتور/,"files"],[/قیمت|استعلام|تخفیف/,"quotes"],[/تامین کننده|فروشنده|بدون پاسخ/,"suppliers"],[/روند|روزانه|ماهانه/,"trend"],[/اقلام|کالاها/,"items"],[/عملکرد کارشناس|تفکیک کارشناس|کارشناسان|بار کاری|کارشناس ها/,"experts"],[/مقایسه پروژه|پروژه ها|تفکیک پروژه/,"projects"],[/درخواست|پروژه|نمای کلی/,"requests"]]);
+  const role=match([[/مدیر (پشتیبانی|تدارکات)|مدیریت تدارکات/,"manager"],[/پشتیبان|مدیر پروژه|مدیر کمیسیون/,"support"],[/کارشناس/,"expert"],[/تامین ?کنند|فروشند/,"supplier"]]);
+  const view=match([[/نتایج کمیسیون|نتیجه کمیسیون|برنده/,"results"],[/جدول های کمیسیون|جداول کمیسیون|گزارش کمیسیون/,"commission"],[/سوابق ارجاع|تاریخچه ارجاع/,"assignments"],[/رویداد|فعالیت|چه کار|چیکار|اقدام|چه کرد|اتفاق|لاگ|کارهای مدیر/,"activity"],[/تصمیم|منتظر تایید|تایید مدیر/,"decisions"],[/هشدار|اعلان|اخطار/,"alerts"],[/مناقصه|مناقصات/,"tenders"],[/پیام|مکاتبات|گفتگو/,"messages"],[/پیش ?فاکتور/,"files"],[/پاسخ تامین ?کنند|بی پاسخ|بدون پاسخ/,"suppliers"],[/قیمت|استعلام|تخفیف/,"quotes"],[/تامین ?کنند|فروشند|بدون پاسخ/,"suppliers"],[/روند|روزانه|ماهانه/,"trend"],[/اقلام|کالاها/,"items"],[/عملکرد کارشناس|تفکیک کارشناس|کارشناسان|بار کاری|کارشناس ها/,"experts"],[/مقایسه پروژه|پروژه ها|تفکیک پروژه/,"projects"],[/درخواست|پروژه|نمای کلی/,"requests"]]);
   f.view=view||allowed(views,ai.view)||f.view||"requests";
   if(specific.length>1&&(!view||view==="requests"))f.view="projects";
   if(role&&f.view==="activity")f.role=role;
@@ -80,6 +80,7 @@ function parse(q,prev,projects,people,ai={}) {
   if(expert||ai.expert)f.expert=expert?.name||trim(ai.expert);
   if(req||/^\d{5,14}$/.test(ai.request))f.request=req||String(ai.request);
   for(const k of ["supplier","item"])if(typeof ai[k]==="string"&&trim(ai[k]))f[k]=trim(ai[k]);
+  if(f.view==="requests"&&f.supplier)f.view="suppliers";
   const span=q.match(/(\d{1,3})\s*روز/);
   const days=/امروز/.test(q)?1:/دیروز/.test(q)?2:span?+span[1]:/هفته اخیر|هفته گذشته/.test(q)?7:/ماه اخیر|ماه گذشته/.test(q)?30:Number(ai.days);
   if(Number.isInteger(days)&&days>0&&days<=3650){f.days=days;f.yesterday=/دیروز/.test(q);delete f.from;delete f.to;}
@@ -204,7 +205,7 @@ export async function makeReport(env,f,projects,people,page=0) {
       (!f.role||r.actor?.split(":")[0]===f.role)&&(!f.expert||expertIds.has(r.expert_id||(r.actor?.startsWith("expert:")&&Number(r.actor.split(":")[1]))))&&
       matches(r.supplier,f.supplier)&&(!f.item||!r.title||matches(r.title,f.item))&&
       !(f.pending&&((f.view==="decisions"&&(r.approved_at||r.rejected_at))||(f.view==="alerts"&&r.ack_m)))&&
-      !(f.unanswered&&f.view==="suppliers"&&!["new","draft","ready","returned"].includes(r.state)));
+      !(f.unanswered&&f.view==="suppliers"&&(r.unavailable||!["new","draft","ready","returned"].includes(r.state))));
     const rid=r=>r.request_id||"—",ex=r=>experts.get(r.expert_id)||"—",by=r=>roleName(r.actor,experts),date=r=>stamp(r.at);
     const schemas={
       activity:[["زمان","انجام‌دهنده","رویداد","درخواست","پروژه"],r=>[date(r),by(r),events[r.kind]||r.kind,rid(r),dict.get(r.request_id)?.name],2],
@@ -224,6 +225,11 @@ export async function makeReport(env,f,projects,people,page=0) {
     if(f.view==="decisions"||f.view==="alerts")links=data.map(r=>f.view==="alerts"?!r.ack_m&&r.id:!(r.approved_at||r.rejected_at)&&r.id);
     if(f.view==="activity")details="گزارش رویدادهای ثبت‌شدهٔ سامانه. سابقهٔ تنظیمات محرمانه و محتوای پیام‌ها نمایش داده نمی‌شود.";
     if(f.view==="suppliers"||f.view==="quotes")kpis=[["فروشنده",new Set(data.map(r=>r.supplier)).size],[unit,rows.length],["نهایی",count(data,r=>!r.unavailable&&(r.final||r.state==="final"))],["عدم تأمین",count(data,r=>r.unavailable)]];
+  }
+  if(f.view==="suppliers"&&rows.length){
+    const waiting=rows.filter(r=>["جدید","پیش‌نویس","آماده ارسال","برگشتی"].includes(r[3])).length;
+    reply=(suffix?suffix+"، ":"")+n(kpis[0][1])+" تأمین‌کننده برای "+n(rows.length)+" ردیف دعوت شده‌اند. "+n(kpis[2][1])+" ردیف نهایی و "+n(waiting)+" ردیف در انتظار پاسخ است.";
+    details="هر ردیف یک قلم از دعوت یک فروشنده است. پیش‌نویس، آمادهٔ ارسال، برگشتی و جدید در انتظار پاسخ هستند.";
   }
   if(!kpis.length)kpis=[[unit,rows.length],...chart.slice(0,3)];
   if(!reply)reply=title+(suffix?"، "+suffix:"")+"، "+n(rows.length)+" "+unit+" ثبت شده است."+(chart.length?" بیشترین تعداد مربوط به "+chart[0][0]+" با "+n(chart[0][1])+" مورد است.":"");

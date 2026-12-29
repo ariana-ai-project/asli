@@ -10,7 +10,7 @@
 
 ## فایل‌های این قابلیت (صاحب)
 - `frontend/tamin-poshtibani/director-orb.js` — makeVolume، compile، resize، wave، y، draw
-- `frontend/tamin-poshtibani/director-voice.js` — wav، state، stopAudio، unlock، stop، chime، listen، think، respond، prepare، begin، finish، feed، toggle
+- `frontend/tamin-poshtibani/director-voice.js` — wav، warm، state، stopAudio، unlock، stop، chime، listen، think، respond، prepare، begin، finish، feed، toggle
 - `frontend/tamin-poshtibani/director.css`
 - `frontend/tamin-poshtibani/director.html`
 - `frontend/tamin-poshtibani/director.js` — $، icon، esc، num، show، time، date، clock، notify، api، interrupt، lock، stateHome، ask، refresh، draw، control، update، …

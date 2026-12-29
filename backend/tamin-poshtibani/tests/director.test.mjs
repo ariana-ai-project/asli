@@ -83,3 +83,17 @@ test("live refresh keeps scope, rejects stale results, remembers across sessions
  assert.equal((await login(g)).status,401);
  assert.equal((await api("decisions",undefined,token)).status,401);
 });
+test("each director shortcut selects its intended report and plural supplier forms never fall back to all requests",async()=>{
+ const {token}=await login(await grant());
+ const cases=[
+  ["وضعیت درخواست‌ها","requests"],["مقایسه پروژه‌ها","projects"],["عملکرد کارشناسان","experts"],["درخواست‌های عقب‌افتاده","requests"],
+  ["تصمیم‌های مدیریتی","decisions"],["نتایج کمیسیون","results"],["فعالیت مدیر پشتیبانی","activity"],["فعالیت پشتیبان","activity"],
+  ["رویدادها","activity"],["استعلام قیمت","quotes"],["پاسخ تأمین‌کنندگان","suppliers"],["مکاتبات","messages"],["هشدارها","alerts"],
+  ["پیش‌فاکتورها","files"],["مناقصات","tenders"],["روند درخواست‌ها","trend"],["فروشندگان","suppliers"],["تامین کنندگان","suppliers"],
+  ["سوابق ارجاع","assignments"],["جدول‌های کمیسیون","commission"]
+ ];
+ for(const [text,view] of cases){
+  const r=await api("director/ask",{text},token);
+  assert.equal(r.view,view,text);
+ }
+});

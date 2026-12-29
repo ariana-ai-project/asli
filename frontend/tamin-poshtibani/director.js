@@ -117,7 +117,7 @@ async function ask(text,detail=null){
       draw(true);$("#report").scrollTop=0;
     }
     if(data.panel){openDesk(data.panel);return;}
-    voice.respond(data.reply);
+    voice.respond(data.reply,data.total>0?data.view:null);
   }catch(e){
     if(my===revision){voice.listen();$("#said").textContent=e.name==="AbortError"?"پاسخ طول کشید. دوباره تلاش کنید.":e.message;}
   }finally{clearTimeout(timeout);if(my===revision){controller=null;$("#send").disabled=false;}}
