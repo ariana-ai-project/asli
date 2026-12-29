@@ -16,7 +16,14 @@ test("assistant voice, authenticated, bounded, dedicated AvalAI key only",async 
   t.mock.method(globalThis,"fetch",async (u,o)=>{
     assert.equal(o.headers.Authorization,"Bearer fake-key"); calls.push(u);
     if(u.endsWith("/models"))return Response.json({data:[{id:"deepseek-v4.1-flash"}]});
-    if(u.endsWith("/transcriptions")){assert.equal(o.body.get("language"),"fa");return Response.json({text:"سلام"});}
+    if(u.endsWith("/transcriptions")){
+      assert.equal(o.body.get("language"),"fa");
+      if(o.body.has("prompt")){
+        assert.match(o.body.get("prompt"),/کارتابل.*استعلامات/);
+        assert.doesNotMatch(o.body.get("prompt"),/تأیید می‌کنم|[0-9]/);
+      }
+      return Response.json({text:"سلام"});
+    }
     if(u.endsWith("/speech")){
       assert.equal(JSON.parse(o.body).voice,"PEdcOLzbXYhL8IKOswXB");
       return new Response("audio",{headers:{"content-type":"audio/mpeg"}});
@@ -30,6 +37,7 @@ test("assistant voice, authenticated, bounded, dedicated AvalAI key only",async 
   assert.equal(calls.length,0);
   assert.equal((await (await api("models")).json()).count,1);
   assert.equal((await (await api("listen",new Uint8Array(300),"9012","audio/webm")).json()).text,"سلام");
+  assert.equal((await api("listen?model=gpt-4o-transcribe&turn=1",new Uint8Array(300),"9012","audio/wav")).status,200);
   assert.equal(await (await api("speak",{text:"سلام"})).text(),"audio");
   assert.equal((await chatCompletion(env,[])).reply,"سلام");
   assert.ok(calls.every(u=>u.startsWith("https://api.avalai.ir/v1/")));

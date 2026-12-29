@@ -15,6 +15,23 @@ test("explicit panel navigation takes precedence over a follow-up",()=>{
   ])assert.deepEqual(step(text,{pending:"reason"}),{kind:"open",page},text);
 });
 
+test("spoken requests and colloquial tab names resolve without a model",()=>{
+  for(const [text,page] of [
+    ["برو به صفحه‌ی استعلام‌ها","quotes"],["لطفاً برو توی بخش جست و جوی هوشمند","smart"],
+    ["می‌تونی تب بررسی سوابق رو برام باز کنی؟","history"],["برگرد به صفحه اصلی","tray"],
+    ["برو تو پنل کارشناس","tray"],["برو تو حساب من","account"],["مکاتبات","correspond"],
+    ["لیست تأمین‌کننده‌ها رو بیار","vendors"],["جدول کمیسیون رو باز کن","comm"]
+  ])assert.deepEqual(step(text),{kind:"open",page},text);
+  assert.deepEqual(step("درخواست ۵۸۰۰۱۰۰ رو باز کن",{pending:"reason"}),{kind:"open",page:"history",number:"5800100"});
+  assert.deepEqual(step("برو تو استعلامات درخواست شماره ۵ ۸ ۰ ۰ ۱ ۰ ۰"),{kind:"open",page:"quotes",number:"5800100"});
+  assert.deepEqual(step("درخواست اولم رو برام باز کن"),{kind:"open",page:"history",ordinal:1});
+  assert.deepEqual(step("قلم دوم را باز کن"),{kind:"open",page:"history",line:2});
+  assert.deepEqual(step("دومی",{requestPage:"quotes"}),{kind:"open",page:"quotes",ordinal:2});
+  assert.deepEqual(step("درخواست دوم رو باز کن و استعلام بگیر"),null);
+  for(const text of ["برو تو استعلامات نرو","کارتابل رو باز نکن","چطور مکاتبات رو باز کنم؟","پیام بده که برو به مکاتبات","چه درخواست‌هایی دارم؟"])
+    assert.equal(step(text),null,text);
+});
+
 test("layer prompts, units, multiword names and Persian spelling",()=>{
   assert.deepEqual(step("برو تو بررسی سوابق و یه لایه ویژگی اضافه کن"),{kind:"needLayer"});
   assert.deepEqual(step("ضخامت ۲ میلی‌متر",{pending:"layer"}),{kind:"layer",key:"ضخامت",value:"2 میلی متر"});
@@ -37,6 +54,6 @@ test("save, history, and reason follow-up are distinct steps",()=>{
 test("do not infer a local write from chat, negation, questions or external sends",()=>{
   for(const text of ["ساختار را تایید نکن","چطور ساختار را تأیید کنم","آیا ساختار را تایید کنم؟","نیازی نیست ساختار را تایید کنی","بهش پیام بده","اگر ساختار را تایید کن گفت چی","ساختار را تایید کن و پیام بفرست","چطور لایه رنگ اضافه کنم","تایید ساختار را توضیح بده","سوابق را بررسی نکن"])
     assert.equal(step(text),null,text);
-  for(const text of ["بله","باشه","اوکی","تایید میکنم","صبر کن","درخواست ۵۸۰۰۱۰۰ رو باز کن"])
+  for(const text of ["بله","باشه","اوکی","تایید میکنم","صبر کن"])
     assert.equal(step(text,{pending:"reason"}),null,text);
 });

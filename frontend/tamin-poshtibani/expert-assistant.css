@@ -43,8 +43,9 @@
 body:has(#ava .av-launch[hidden]) .tp-help-fab{visibility:hidden}
 body:has(#ava .av-overlay:not([hidden])){overflow:hidden}
 body:has(#ava .av-dock:not([hidden])) #app .tp-top.ui{padding-left:calc(68px + env(safe-area-inset-left))}
+#ava[data-mode=execute] .av-overlay{display:none!important}
 #ava .av-overlay{position:fixed;inset:auto 0 auto;top:var(--av-top,0);height:var(--av-height,100dvh);display:flex;align-items:flex-end;justify-content:center;isolation:isolate;padding:calc(76px + env(safe-area-inset-top)) 16px max(16px,env(safe-area-inset-bottom));background:linear-gradient(180deg,#04112336,#05132836 46%,#0310218a 85%,#020d20c4);backdrop-filter:blur(1.8px);-webkit-backdrop-filter:blur(1.8px);animation:av-show .18s ease-out}
-@keyframes av-show{from{opacity:0}to{opacity:1}}
+@keyframes av-show{from{opacity:.15}to{opacity:1}}
 #ava .av-panel{display:flex;flex-direction:column;align-items:stretch;width:min(680px,100%);min-height:0;max-height:100%;font-size:14px;pointer-events:none}
 #ava .av-panel>*{pointer-events:auto}
 #ava .av-head{position:absolute;top:calc(14px + env(safe-area-inset-top));left:0;right:0;display:flex;justify-content:center;align-items:center;pointer-events:none;z-index:3}
@@ -70,6 +71,7 @@ body:has(#ava .av-dock:not([hidden])) #app .tp-top.ui{padding-left:calc(68px + e
 #ava .av-user{background:linear-gradient(115deg,#244685f7,#164c93f5);align-self:flex-start;border-radius:20px 20px 6px 20px}
 #ava .av-bubble small{display:flex;justify-content:space-between;align-items:center;gap:20px;color:#a6e6ff;font-size:12px}
 #ava .av-replay{min-width:34px;min-height:32px}
+#ava .av-retry{position:fixed;top:calc(76px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);z-index:6;border:1px solid #89c9ff80;border-radius:22px;min-height:44px;background:#16365e;color:#fff;padding:6px 16px;box-shadow:0 6px 22px #091f4259;white-space:nowrap}
 #ava .av-replay svg{width:16px;height:16px}
 #ava .av-bottom{width:100%;flex:none;pointer-events:auto}
 #ava .av-compose{display:flex;align-items:flex-end;gap:8px;border-radius:29px;padding:8px;background:linear-gradient(120deg,#162d4df7,#081831ef)}

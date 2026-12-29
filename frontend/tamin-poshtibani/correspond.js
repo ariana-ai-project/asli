@@ -156,9 +156,27 @@
         quick(text){
           const pending=dictateFor;
           dictateFor=null;
+          const chat=TP.digits(text).replace(/[\u200cٔ]/g," ").replace(/أ/g,"ا").trim()
+            .match(/^(?:لطفاً? |حالا )?(?:برو (?:تو |به )?)?(?:چت|گفت ?و ?گو|مکاتبات) (?:با )?(.+?) (?:رو |را )?(?:باز کن|بیار|نشون بده)[.!؟]?$/);
+          if(chat&&S.aid){
+            const name=chat[1].replace(/^(?:تامین کننده|فروشنده) /,"").trim();
+            const rows=[...document.querySelectorAll("#app [data-th]")];
+            const threads=S.reqs.find(g=>g.assignment_id===S.aid)?.threads||[];
+            const ord=["اول","دوم","سوم","چهارم","پنجم"].indexOf(name);
+            const matches=threads.filter(t=>ord>=0?t.id===Number(rows[ord]?.dataset.th):TP.nrm(t.supplier)===TP.nrm(name));
+            if(matches.length!==1)return {reply:"گفت‌وگو مشخص نیست. نام کامل تأمین‌کننده یا ردیف او را بگویید."};
+            return {action:{kind:"open",page:"correspond",aid:S.aid,thread:matches[0].id},direct:true};
+          }
           const step=TP.purchaseStep(text);
-          if(step?.kind==="open"&&step.page!=="correspond"&&(S.aid||["tray","vendors"].includes(step.page)))
-            return {action:{...step,aid:S.aid||0,ids:[]},direct:true};
+          if(step?.kind==="open"){
+            const group=step.number?S.reqs.find(g=>String(g.request_id)===step.number):
+              step.ordinal!=null?S.reqs.find(g=>g.assignment_id===Number(document.querySelectorAll("#app [data-aid]")[step.ordinal-1]?.dataset.aid)):null;
+            if((step.number||step.ordinal!=null)&&!group)return {reply:"درخواست مورد نظر در این فهرست نیست. از کارتابل آن را باز کنید."};
+            const aid=group?.assignment_id||S.aid||0;
+            if(step.line)return {reply:"ابتدا به بررسی سوابق برگردید و بعد شمارهٔ قلم را بگویید."};
+            if(aid||["tray","vendors","account","team","alerts"].includes(step.page))
+              return {action:{kind:"open",page:step.page,aid,ids:[]},direct:true};
+          }
           if(step?.kind==="cancel"&&pending)return {reply:"نوشتن پیام لغو شد."};
           const cmd=text.match(/^(?:لطفاً? |حالا )*(?:(?:به (?:این |همین )?(?:ت[أا]مین[‌ ]?کننده|فروشنده)|بهش|براش) )?(?:پیام بده|پیام بفرست|پیام ارسال کن|بنویس)(?:[\s،:]+(?:که |با متن |متن پیام )?|$)/);
           if(!cmd&&(!pending||/^(?:برو |درخواست |لغو|انصراف|باز کن|نه$)/.test(text)))return null;
@@ -203,6 +221,16 @@
         async navigate(a,aim,type,check,carry){
           if(["history","smart"].includes(a.kind))throw Error("برای اجرای جستجو از صفحهٔ درخواست اقدام کنید.");
           if(a.page==="correspond"){
+            if(a.thread){
+              const threadRow=()=>document.querySelector('[data-th="'+a.thread+'"]');
+              if(S.aid!==a.aid||!threadRow())throw Error("گفت‌وگو در این درخواست پیدا نشد.");
+              if(S.view!=="sup"){S.view="sup";render();}
+              await aim(threadRow());check();
+              if(S.aid!==a.aid||findThread(a.thread)?.g.assignment_id!==a.aid)throw Error("درخواست تغییر کرد.");
+              await openThread(a.thread);check();
+              if(S.th!==a.thread||S.d?.thread?.id!==a.thread)throw Error("گفت‌وگو باز نشد.");
+              return "گفت‌وگوی "+S.d.thread.supplier+" باز شد.";
+            }
             if(a.aid){const row=document.querySelector('[data-aid="'+a.aid+'"]');await aim(row);row.click();}
             return;
           }
@@ -210,7 +238,7 @@
           const link=document.querySelector('#app a[href="expert"]');if(link)await aim(link);
           check();carry?.();sessionStorage.setItem("av.dock","1");
           sessionStorage.setItem("av.page",JSON.stringify({page:a.page,aid:a.aid,ids:a.ids,query:a.query,id:ses?.id}));
-          location.assign("expert");
+          location.assign("expert");return {leaving:true};
         },
         async after(a,r){await loadList();if(r.thread)openThread(r.thread);else render();}
       });
@@ -259,7 +287,7 @@
     S.d = null;
     S.th = id; S.view = "chat"; S.tab = "chat"; S.mainScroll = 0; S.unseen = 0;
     render();
-    loadThread().catch(e => { if (S.th === id) shut(e.message, "باز کردن گفت‌وگو"); });
+    return loadThread().catch(e => { if (S.th === id) shut(e.message, "باز کردن گفت‌وگو"); });
   }
   /** گفت‌وگوی بستهٔ کارشناس هوشمند (۴۲۳): از صفحه بیرون می‌رود و فهرست تازه می‌شود */
   async function shut(msg, title) {

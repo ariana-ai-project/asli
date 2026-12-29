@@ -3759,15 +3759,40 @@
       const pending=assistantPending?.scope===scope?assistantPending:null;
       assistantPending=null;
       const q=TP.digits(text);
+      let step=TP.purchaseStep(text,{names:it?flowNames(it):[],pending:pending?.kind,requestPage:pending?.page});
+      if(step?.kind==="open"){
+        const page=step.page;
+        const open=(aid,ids=[])=>({action:{kind:"open",page,aid,ids},direct:true});
+        if(["tray","team","alerts","account","vendors"].includes(page))return open(0);
+        const cards=[...document.querySelectorAll("#app .tp-rcard[data-req]")];
+        const shown=cards.map(el=>S.tray.find(row=>row.id===Number(el.dataset.req))).filter(Boolean);
+        const rows=S.screen==="list"&&helpKey()==="expert.tray"?shown:S.tray;
+        if(step.number){
+          const matches=S.tray.filter(row=>String(row.request_id)===step.number);
+          if(matches.length===1)return open(matches[0].id);
+          return {reply:matches.length?"این شماره چند ارجاع دارد. کارت مورد نظر را انتخاب کنید.":"این شماره را در کارتابل شما پیدا نکردم."};
+        }
+        if(step.ordinal!=null){
+          const row=rows[step.ordinal-1];
+          if(row)return open(row.id);
+          assistantPending={scope,kind:"request",page};
+          return {reply:"این ردیف در فهرست نیست. شمارهٔ درخواست را بگویید."};
+        }
+        if(step.line){
+          const selected=items()[step.line-1];
+          if(!a||!selected)return {reply:"این قلم در صفحهٔ فعلی نیست. ابتدا درخواست را باز کنید و شمارهٔ ردیف را بگویید."};
+          return open(a.id,[selected.id]);
+        }
+        if(a||page==="correspond")return open(a?.id||0,it?[it.id]:[]);
+        if(rows.length===1)return open(rows[0].id);
+        if(!rows.length)return {reply:"درخواستی در فهرست فعلی نیست. فیلترهای کارتابل را بررسی کنید."};
+        assistantPending={scope,kind:"request",page};
+        return {reply:"کدام درخواست؟ شمارهٔ درخواست یا ردیف آن، مثلاً «اولی» را بگویید."};
+      }
       if(/درخواست\s*(?:شماره\s*)?\d{5,}/.test(q))return null;
-      let step=TP.purchaseStep(text,{names:it?flowNames(it):[],pending:pending?.kind});
       const choice=pending?.kind==="item"&&q.trim().match(/^(?:قلم |ردیف )?(اول|دوم|سوم|چهارم|پنجم|[0-9]+)[.!،]?$/);
       if(choice)step=pending.step;
       if(step?.kind==="cancel"&&pending)return {reply:"ادامهٔ کار لغو شد."};
-      if(step?.kind==="open"){
-        if(!a&&["history","smart","quotes","comm","letter"].includes(step.page))return null;
-        return {action:{...step,aid:a?.id||0,ids:it?[it.id]:[]},direct:true};
-      }
       if(!it||!a||a.expert_id!==S.expert.id)return null;
       const base={aid:a.id,page:"history",ids:[it.id],request:a.request_id,itemTitle:it.title};
       const askFor=(kind,reply,more={})=>{
@@ -3914,7 +3939,13 @@
       }
       if(A()?.id!==a.aid||A().expert_id!==S.expert.id)throw Error("درخواست در اختیار شما نیست.");
       const tab=find('[data-tab="'+a.page+'"]');
-      if(S.tab!==a.page){await aim(tab);check();tab.click();check();}
+      if(!tab)throw Error("این بخش در درخواست فعلی در دسترس نیست.");
+      if(S.tab!==a.page){
+        await aim(tab);check();
+        if(A()?.id!==a.aid)throw Error("درخواست تغییر کرد. دوباره دستور بدهید.");
+        find('[data-tab="'+a.page+'"]')?.click();check();
+        if(S.tab!==a.page)throw Error("تب مورد نظر باز نشد. صفحه را بررسی کنید.");
+      }
       else if(a.kind==="open")await aim(tab);
       if(a.ids?.length&&["history","smart"].includes(a.page)){
         const index=items().findIndex(it=>it.id===a.ids[0]);
@@ -3932,6 +3963,9 @@
       id:S.expert.id,context:()=>({aid:A()?.id||0,item:item()?.id||0,dirty:!!item()&&normDirty(item()),pendingStep:assistantPending?.scope===[S.expert.id,A()?.id,item()?.id,S.tab].join("/")?assistantPending.kind:null,page:helpKey(),request:A()?.request_id,title:item()?.title}),
       async navigate(a,aim,type,check,carry){
         if(S.lt.on)throw Error("ابتدا ضبط نامه را پایان دهید.");
+        // A previous vendor dialog must not cover the page we just navigated to.
+        const vendorDialog=document.querySelector(".vl-modal");
+        if(vendorDialog)vendorDialog.querySelector("[data-y]")?.click();
         if(a.page==="vendors"){
           const button=find("[data-vendors]");if(button)await aim(button);
           check();openVendors();
@@ -3945,13 +3979,14 @@
         }
         if(a.page==="correspond"){
           await aim(find("[data-corr]"));check();
-          carry?.();sessionStorage.setItem("av.dock","1");location.assign("correspond"+(a.aid?"?avAid="+a.aid:""));return;
+          carry?.();sessionStorage.setItem("av.dock","1");location.assign("correspond"+(a.aid?"?avAid="+a.aid:""));return {leaving:true};
         }
         if(["tray","account","team","alerts"].includes(a.page)){
           if(["team","alerts"].includes(a.page)&&!isSenior())throw Error("این بخش برای کارشناس ارشد است.");
-          if(A()){const back=find("[data-back]");await aim(back);back.click();}
+          if(A()){const back=find("[data-back]");if(back)await aim(back);check();S.letter=null;S.fromTeam=false;}
           check();S.screen="list";S.d=null;S.tab=a.page==="tray"?"history":a.page;
           if(a.page==="team")await loadTeam();else await loadTray();
+          if(S.error)throw Error(S.error);
           return;
         }
         await detail(a,aim,check);

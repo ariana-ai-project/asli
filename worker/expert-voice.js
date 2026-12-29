@@ -74,6 +74,11 @@ export async function voiceRoute(request,env,ex,path,url,{json,readJson}) {
     const form=new FormData();
     form.set("file",await audioFile(request));
     form.set("language","fa"); form.set("model",model);
+    // Keep this vocabulary independent of the current expert, speech and intent.
+    // In particular, do not prime the recognizer with approvals or recipient data.
+    if(url.searchParams.get("turn")==="1"&&model!=="whisper-1"){
+      form.set("prompt","گفت‌وگو به فارسی دربارهٔ پنل کارشناس خرید. واژگان: کارتابل، درخواست، قلم، تب، بررسی سوابق، لایه ویژگی، ساختار، جستجوی هوشمند، استعلامات، پیش‌فاکتور، جدول کمیسیون، نامه، مکاتبات، تأمین‌کننده، وندور لیست، حساب کاربری.");
+    }
     const d=await (await aval(env,"audio/transcriptions",form)).json().catch(()=>null);
     if(!d?.text?.trim()) throw new HttpError("گفتار تشخیص داده نشد. دوباره صحبت کنید.",422);
     return json({text:d.text.trim().slice(0,1800),model});

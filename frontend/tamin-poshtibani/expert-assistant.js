@@ -175,7 +175,7 @@
         <header class="av-head">
         <div class="av-controls">
           <button type="button" class="av-call" aria-pressed="false" title="مکالمهٔ پیوسته با آرَن">مکالمه</button>
-          <select class="av-voice" aria-label="دقت شنیدن"><option value="gpt-4o-mini-transcribe">سریع</option><option value="gpt-4o-transcribe">دقیق</option></select>
+          <select class="av-voice" aria-label="دقت شنیدن"><option value="gpt-4o-mini-transcribe">سریع</option><option value="gpt-4o-transcribe" selected>دقیق</option></select>
           <button class="av-round av-sound" aria-label="پخش خودکار پاسخ‌ها" aria-pressed="true">${speaker}</button>
         </div>
           <button class="av-round av-close" aria-label="خروج از دستیار">${cross}</button>
@@ -191,6 +191,7 @@
         </form><div class="av-note"></div></div>
       </section>
     </div>
+    <button class="av-retry" type="button" hidden>پخش دوبارهٔ پاسخ</button>
     <div class="av-play" hidden></div>
     <button class="av-round av-exit" hidden aria-label="خروج از دستیار">${cross}</button>
     <div class="av-dock" hidden><div class="av-dock-line"><span role="status"></span><button type="button" class="av-next">قدم بعد؟</button><button type="button" class="av-stop" aria-label="قطع مکالمه" hidden>${mic}</button></div></div>
@@ -206,7 +207,8 @@
     function state(s){
       mode=s;root.dataset.mode=s;
       $(".av-state").innerHTML=(s==="idle"?mic:"")+status[s];
-      ball.setAttribute("aria-label",s==="listen"?"پایان صحبت":s==="execute"?"بازگشت به دستیار":"شروع صحبت");
+      ball.setAttribute("aria-label",s==="listen"?"پایان صحبت و دریافت پاسخ":s==="execute"?"در حال اجرا":s==="speak"?"قطع پاسخ و شروع صحبت":"شروع صحبت");
+      ball.setAttribute("aria-pressed",String(s==="listen"));
       box.disabled=["think","execute"].includes(s)||(s==="listen"&&!call);
       $(".av-submit").disabled=box.disabled;
       if(card)card.inert=box.disabled&&!(call&&s==="listen");
@@ -269,7 +271,7 @@
     }
     viewport?.addEventListener("resize",fit);
     viewport?.addEventListener("scroll",fit);
-    const callLabel=()=>{callButton.innerHTML=wave+(call?"قطع مکالمه":"مکالمه");stopCall.hidden=!call;};
+    const callLabel=()=>{callButton.innerHTML=wave+(call?"قطع مکالمه":"پیوسته");stopCall.hidden=!call;};
     callLabel();
     // Prefetch only the non-identifying count, never request numbers, titles or contacts.
     // The real answer must still match the server's fresh count exactly.
@@ -310,7 +312,80 @@
       }).catch(()=>{});
       return response;
     }
+    // Mobile browsers can reject a fresh audio element after the network round trip.
+    // Open the output path on the gesture itself and reuse it across microphone stops.
+    let output,outputNode,unlockedPlayer,retrySpeech,meterInput;
+    const retry=$(".av-retry");
+    let savedSession;
+    function routeAudio(type){
+      try{
+        const session=navigator.audioSession;
+        if(!session)return;
+        if(type&&!savedSession)savedSession=session.type;
+        if(type||savedSession)session.type=type||savedSession;
+        if(!type)savedSession=null;
+      }catch{} // Older WebKit builds manage the route themselves.
+    }
+    function primeElement(){
+      if(unlockedPlayer)return;
+      const player=unlockedPlayer=new Audio();
+      player.playsInline=true;player.preload="auto";player.hidden=true;
+      root.append(player);
+      const url=URL.createObjectURL(wav([new Float32Array(400)],16000));
+      player.src=url;
+      Promise.resolve(player.play()).catch(()=>{}).finally(()=>URL.revokeObjectURL(url));
+    }
+    function unlock(){
+      if(call)return;
+      // Safari may interrupt Web Audio when capture ends. Prime a reusable HTML
+      // element in the same gesture, before any async permission or network work.
+      if(navigator.audioSession||window.webkitAudioContext)primeElement();
+      try{
+        const AudioCtx=window.AudioContext||window.webkitAudioContext;
+        if(!output||output.state==="closed")output=new AudioCtx();
+        if(output.state!=="running")output.resume().catch(()=>{});
+        const prime=output.createBufferSource();
+        prime.buffer=output.createBuffer(1,1,output.sampleRate);
+        prime.connect(output.destination);prime.onended=()=>prime.disconnect();prime.start();
+      }catch{primeElement();}
+    }
+    function closeOutput(){
+      output?.close().catch(()=>{});output=null;
+      unlockedPlayer?.pause();unlockedPlayer?.remove();unlockedPlayer=null;
+      routeAudio(null);
+    }
+    async function playDecoded(response,signal){
+      const ctx=output;
+      if(!ctx||ctx.state==="closed")return false;
+      let buffer;
+      try{
+        const data=await response.arrayBuffer();signal.throwIfAborted();
+        if(ctx.state!=="running"){
+          await Promise.race([ctx.resume(),new Promise(resolve=>setTimeout(resolve,450))]);
+          if(ctx.state!=="running")return false;
+        }
+        buffer=await ctx.decodeAudioData(data);
+      }catch{return false;}
+      signal.throwIfAborted();
+      if(ctx!==output||ctx.state!=="running"||!buffer?.duration)return false;
+      const src=outputNode=ctx.createBufferSource();
+      src.buffer=buffer;src.connect(ctx.destination);
+      await new Promise((resolve,reject)=>{
+        const timeout=setTimeout(()=>reject(Error("پخش متوقف شد.")),buffer.duration*1000+3000);
+        const done=()=>{clearTimeout(timeout);signal.removeEventListener("abort",done);resolve();};
+        src.onended=done;signal.addEventListener("abort",done,{once:true});src.start();
+      });
+      return true;
+    }
+    retry.onclick=()=>{
+      if(!retrySpeech||mode!=="idle")return;
+      unlock();speak(retrySpeech,true);
+    };
     function discardAudio(){
+      if(outputNode){
+        try{outputNode.stop();}catch{}
+        outputNode.disconnect();outputNode=null;
+      }
       playbackNode?.disconnect();playbackNode=null;
       if(audio){
         audio.onended=audio.onerror=null;audio.pause();
@@ -319,11 +394,13 @@
       }
     }
     function stopVoice(){
+      retry.hidden=true;retrySpeech=null;
       spoken++;speechController?.abort();speechController=null;discardAudio();
-      if(mode==="speak")state("idle");
+      if(mode==="speak"){if(!call)routeAudio(null);state("idle");}
     }
     async function speak(text,force=false){
       stopVoice();if(!live||(!force&&!auto)){resumeCall();return;}
+      if(!call)routeAudio("playback");
       const n=spoken,parts=sentences(text);
       const controller=speechController=new AbortController(), signal=controller.signal;
       const load=i=>speechPart(parts[i],signal).catch(e=>({error:e}));
@@ -341,7 +418,12 @@
           if(n!==spoken||!live)return;
           if(r.error)throw r.error;
           if(i>0&&i+1<parts.length)pending.push(load(i+1));
-          const player=audio=new Audio();
+          if(!call&&output){
+            if(await playDecoded(r.clone(),signal)){discardAudio();continue;}
+            if(n!==spoken||!live)return;
+          }
+          const player=audio=(!call&&unlockedPlayer)||new Audio();
+          player.playsInline=true;
           if(call&&micNode){
             // Tap only the assistant's own local MP3, never system audio.
             playbackNode=callContext.createMediaElementSource(player);
@@ -352,14 +434,30 @@
             player.onended=ok;player.onerror=()=>fail(Error("صدا پخش نشد."));
             signal.addEventListener("abort",ok,{once:true});
           });
-          await audioSource(player,r,signal);
+          if(call)await audioSource(player,r,signal);
+          else {
+            const blob=await r.blob();signal.throwIfAborted();
+            player.src=URL.createObjectURL(blob);
+          }
           if(n!==spoken||!live)return;
-          await Promise.all([player.play(),done]);
+          let watchdog;
+          try{
+            const started=new Promise((resolve,reject)=>{
+              watchdog=setTimeout(()=>reject(Error("پخش پاسخ شروع نشد.")),6500);
+              player.play().then(resolve,reject);
+            });
+            await Promise.all([started,done]);
+          }finally{clearTimeout(watchdog);}
           if(n!==spoken)return;
           discardAudio();
         }
         if(n===spoken){stopVoice();resumeCall();}
-      }catch(e){if(n===spoken){stopVoice();endCall();hint("صدای آرَن پخش نشد. دکمهٔ بلندگوی پاسخ را امتحان کنید.");}}
+      }catch(e){
+        if(n!==spoken||!live)return;
+        stopVoice();endCall();state("idle");
+        retrySpeech=text;retry.hidden=false;
+        hint("پخش خودکار انجام نشد. «پخش دوبارهٔ پاسخ» را بزنید.");
+      }
     }
     function endCall(){
       call=false;callGeneration++;finishTurn=null;
@@ -426,9 +524,9 @@
         return request("listen?model="+model+(partial?"&partial=1":""),data,controller.signal)
           .catch(e=>({error:e}));
       };
-      async function finish(){
+      async function finish(manual=false){
         if(!currentTurn()||pendingTranscript)return;
-        if(!started){endCall();hint("مکالمه متوقف شد.");return;}
+        if(!started){endCall();state("idle");hint("مکالمه متوقف شد.");return;}
         receiveFrame=null;gate.reset();level=0;state("think");
         // If the user continues mid-transcription, append to this utterance
         // instead of executing a truncated command or dropping a phone digit.
@@ -436,6 +534,7 @@
         const result=await (early?.revision===revision?early.result:transcribe(wav(frames,rate)));
         if(!currentTurn())return;
         pendingTranscript=null;finishTurn=null;controller.abort();state("idle");
+        if(manual)endCall();
         if(result.error){endCall();hint(result.error.message);return;}
         if(!overlay.hidden)hint();else expand();
         await ask(result.text,interrupted);
@@ -515,7 +614,8 @@
     function release(){
       clearTimeout(timer);
       stream?.getTracks().forEach(x=>x.stop());stream=null;
-      ac?.close().catch(()=>{});ac=null;level=0;
+      meterInput?.disconnect();meterInput=null;
+      if(ac&&ac!==output)ac.close().catch(()=>{});ac=null;level=0;
     }
     function stopMic(cancel){
       if(!recording)return;
@@ -523,7 +623,33 @@
       if(cancel&&recorder)recorder.onstop=null;
       if(recorder?.state==="recording")recorder.stop();
       recorder=null;release();
-      if(!cancel)state("think");
+      if(cancel)routeAudio(null);
+      else {if(auto){routeAudio("playback");unlock();}else routeAudio(null);state("think");}
+    }
+    // The final recording can be WebM on Chrome or M4A on Safari. Supply the
+    // transcription service with uniform mono PCM when the browser can decode it.
+    async function turnAudio(blob){
+      if(!output||!blob.size)return blob;
+      let decoded;
+      try{decoded=await output.decodeAudioData(await blob.arrayBuffer());}
+      catch{return blob;}
+      const input=decoded.getChannelData(0),scale=decoded.sampleRate/16000;
+      const samples=new Float32Array(Math.floor(input.length/scale));
+      let peak=0,voiced=0;
+      for(let i=0,k=0;i<samples.length;i++){
+        const end=Math.min(input.length,Math.round((i+1)*scale));
+        let v=0,start=k;
+        while(k<end)v+=input[k++];
+        samples[i]=v/Math.max(1,k-start);
+        peak=Math.max(peak,Math.abs(samples[i]));
+        if(Math.abs(samples[i])>.003)voiced++;
+      }
+      if(peak<.006||voiced<120)throw Error("صدایی دریافت نشد. اجازهٔ میکروفون و ورودی صدا را بررسی کنید.");
+      if(peak<.35){
+        const gain=Math.min(5,.6/peak);
+        for(let i=0;i<samples.length;i++)samples[i]*=gain;
+      }
+      return wav([samples],16000);
     }
     async function listen(){
       if(mode==="listen"){stopMic(false);return;}
@@ -531,30 +657,40 @@
       endCall();stopVoice();state("think");
       const n=epoch;
       try{
-        if(!window.MediaRecorder||!navigator.mediaDevices?.getUserMedia)throw Error();
-        const s=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true}});
-        if(!active(n)){s.getTracks().forEach(t=>t.stop());return;}
+        if(!window.MediaRecorder||!navigator.mediaDevices?.getUserMedia){
+          state("idle");hint("ضبط صدا در این مرورگر در دسترس نیست. از مرورگر اصلی گوشی یا نوار تایپ استفاده کنید.");return;
+        }
+        routeAudio("play-and-record");
+        const s=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true,channelCount:1}});
+        if(!active(n)||document.hidden){s.getTracks().forEach(t=>t.stop());if(active(n)){routeAudio(null);state("idle");}return;}
         stream=s;
-        const mimeType=["audio/webm;codecs=opus","audio/mp4","audio/ogg;codecs=opus"].find(t=>MediaRecorder.isTypeSupported(t));
+        const mimeType=["audio/webm;codecs=opus","audio/mp4","audio/ogg;codecs=opus"].find(t=>MediaRecorder.isTypeSupported?.(t));
         const rec=recorder=new MediaRecorder(s,mimeType?{mimeType}:{}), chunks=[];
         rec.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};
+        rec.onerror=()=>{
+          if(!active(n)||recorder!==rec)return;
+          stopMic(true);state("idle");hint("ضبط صدا متوقف شد. دوباره روی گوی بزنید.");
+        };
         rec.onstop=async()=>{
           if(!active(n))return;
           recording=false;release();state("think");
           try{
-            const r=await request("listen?model="+$(".av-voice").value,new Blob(chunks,{type:rec.mimeType||chunks[0]?.type||"audio/webm"}));
+            const data=await turnAudio(new Blob(chunks,{type:rec.mimeType||chunks[0]?.type||"audio/webm"}));
+            if(!active(n))return;
+            const r=await request("listen?model="+$(".av-voice").value+"&turn=1",data);
             if(active(n)){state("idle");ask(r.text);}
-          }catch(e){if(active(n)){state("idle");hint(e.message);}}
+          }catch(e){if(active(n)){routeAudio(null);state("idle");hint(e.message);}}
         };
-        rec.start();recording=true;state("listen");hint("حداکثر ۶۰ ثانیه • برای توقف روی گوی بزنید.");
+        rec.start();recording=true;state("listen");hint("برای پایان صحبت و دریافت پاسخ، دوباره گوی را بزنید.");
+        if(!auto)hint("پخش صدا خاموش است. برای شنیدن پاسخ، بلندگو را روشن کنید.");
         timer=setTimeout(()=>stopMic(false),60000);
         try{
-          ac=new AudioContext();const a=ac.createAnalyser();a.fftSize=256;ac.createMediaStreamSource(s).connect(a);
+          ac=output||new AudioContext();const a=ac.createAnalyser();a.fftSize=256;meterInput=ac.createMediaStreamSource(s);meterInput.connect(a);
           const bins=new Uint8Array(128);
           function sample(){if(!recording||rec!==recorder)return;a.getByteFrequencyData(bins);level=Math.min(1,bins.reduce((x,y)=>x+y,0)/8500);requestAnimationFrame(sample);}
           sample();
         }catch{}
-      }catch{release();if(active(n)){state("idle");hint("اجازهٔ میکروفون را بررسی کنید یا پیام را بنویسید.");}}
+      }catch{release();if(active(n)){routeAudio(null);state("idle");hint("اجازهٔ میکروفون را بررسی کنید یا پیام را بنویسید.");}}
     }
     const button=(k,label,cls="")=>'<button type="button" class="'+cls+'" data-av="'+k+'">'+label+'</button>';
     function carry(){
@@ -682,7 +818,7 @@
           await prepare(a);
         }
         else {hint(r.degraded?"راهنمای محلی فعال است. پاسخ مدل دریافت نشد.":"");speak(r.speech||r.reply);}
-      }catch(e){if(active(n)){state("idle");bubble(e.message,false,false);box.value=text;endCall();}}
+      }catch(e){if(active(n)){state("idle");bubble(e.message,false,false);box.value=text;endCall();speak(e.message);}}
       finally{if(pendingPlan===plan)pendingPlan=null;}
     }
     function compact(text){
@@ -703,7 +839,7 @@
     }
     function cleanStage(){if(play.parentNode!==root)root.append(play);play.classList.remove("av-inline");pointer.hidden=true;play.hidden=true;play.replaceChildren();root.ownerDocument.querySelectorAll(".av-target").forEach(e=>e.classList.remove("av-target"));}
     function close(){
-      bridge.clearStep?.();live=false;epoch++;endCall();stopMic(true);release();stopVoice();cleanStage();clearCard();
+      bridge.clearStep?.();live=false;epoch++;endCall();stopMic(true);release();stopVoice();closeOutput();cleanStage();clearCard();
       overlay.hidden=dock.hidden=exit.hidden=true;launch.hidden=false;stopDrawing?.();stopDrawing=null;
       if(document.getElementById("app"))document.getElementById("app").inert=false;
       log.replaceChildren();speechCache.clear();box.value="";turns=[];state("idle");launch.focus({preventScroll:true});
@@ -764,6 +900,7 @@
           cleanStage();await bridge.after?.(a,r);
         }else{
           report=await bridge.navigate(a,aim,type,check,carry);
+          if(report?.leaving)return;
         }
         check();
         report=report||(pages[a.page]?pages[a.page]+" باز شد.":"صفحه باز شد.");
@@ -791,6 +928,9 @@
     document.addEventListener("keydown",keys,true);
     const hide=()=>{if(document.hidden&&call){const capturing=!!finishTurn;endCall();stopVoice();if(capturing)state("idle");}if(document.hidden&&recording){stopMic(true);state("idle");hint("ضبط متوقف شد. برای شروع دوباره روی گوی بزنید.");}};
     document.addEventListener("visibilitychange",hide);
+    root.addEventListener("click",e=>{
+      if(e.target.closest(".av-launch,.av-ball,.av-submit,.av-replay,.av-next,.av-sound,[data-av]"))unlock();
+    },true);
     launch.onclick=()=>expand();exit.onclick=$(".av-close").onclick=close;
     $(".av-next").onclick=()=>{
       if(mode==="execute"||mode==="think"||committed)return;
@@ -811,10 +951,10 @@
     };
     callButton.onclick=startCall;
     ball.onclick=()=>{
-      if(call&&mode==="listen"&&!dock.hidden){expand();state("listen");return;}
-      if(call&&mode==="listen"){finishTurn?.();return;}
-      if(call&&mode==="speak"){stopVoice();resumeCall();return;}
-      if(!dock.hidden){if(committed)return;endCall();stopVoice();epoch++;cleanStage();expand();return;}
+      if(call&&mode==="listen"){finishTurn?.(true);return;}
+      if(call&&mode==="speak"){endCall();stopVoice();unlock();}
+      if(committed||mode==="execute"||mode==="think")return;
+      if(!dock.hidden){stopVoice();expand();}
       listen();
     };
     $(".av-sound").onclick=e=>{
@@ -824,7 +964,7 @@
     };
     $(".av-compose").onsubmit=e=>{e.preventDefault();ask(box.value);};
     box.oninput=()=>{box.style.height="auto";box.style.height=Math.min(98,box.scrollHeight)+"px";};
-    box.onkeydown=e=>{if(e.key==="Enter"&&!e.shiftKey&&!e.isComposing){e.preventDefault();ask(box.value);}};
+    box.onkeydown=e=>{if(e.key==="Enter"&&!e.shiftKey&&!e.isComposing){e.preventDefault();unlock();ask(box.value);}};
     state("idle");
     try{
       if(sessionStorage.getItem("av.dock")==="1"){
@@ -841,6 +981,11 @@
         queueMicrotask(async()=>{
           if(!root.isConnected)return;
           expand();compact("دستیار خرید");
+          if(!saved&&carried?.id===bridge.id&&carried.until>Date.now()&&bridge.context().page==="corr.main"){
+            const c=bridge.context();
+            remember("correspond",c.aid);
+            bubble(prompts.correspond);compact(prompts.correspond);speak(prompts.correspond);
+          }
           if(saved&&saved.id===bridge.id&&Object.hasOwn(pages,saved.page)&&saved.page!=="correspond"&&Number.isSafeInteger(saved.aid)&&Array.isArray(saved.ids)&&saved.ids.every(Number.isSafeInteger)){
             await execute({kind:"open",page:saved.page,aid:saved.aid,ids:saved.ids,query:typeof saved.query==="string"?saved.query:""});
           }

@@ -7,7 +7,7 @@
 ## فایل‌های این قابلیت (صاحب)
 - `frontend/tamin-poshtibani/assistant-duplex.js` — VoiceGate، score
 - `frontend/tamin-poshtibani/assistant-mic.js` — ArianaMic
-- `frontend/tamin-poshtibani/assistant-workflow.js` — clean، layerFields، parse
+- `frontend/tamin-poshtibani/assistant-workflow.js` — clean، navigation، layerFields، parse
 - `frontend/tamin-poshtibani/expert-assistant.css`
 - `frontend/tamin-poshtibani/expert-assistant.js` — svg، instantAnswer، wav، put، u32، sentences، audioSource، delay، animate، disk، glow، draw، mount، $، active، headers، state، context، …
 - `frontend/tamin-poshtibani/expert.html`
