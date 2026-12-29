@@ -57,6 +57,7 @@ async function interpret(env,q,previous,executive) {
 const mentions=(q,name)=>norm(name).length>1&&(" "+q.replace(/[،,.؟?]/g," ")+" ").includes(" "+norm(name)+" ");
 // Only complete, recognizable questions bypass interpretation. An unfamiliar
 // noun must never turn into a plausible count of all requests.
+const deadlineLanguage=/(?:از )?(?:موعد|سررسید|مهلت)(?:شون|شان| شون| شان)? (?:رد شد|گذشت|عبور کرد)|دیرکرد/;
 const numberQuery=q=>/(?:^| )(?:چند(?: ?تا| ?مورد| ?عدد| ?تاشون)?|تعداد|شمار)(?: |$)/.test(q);
 function fastCount(q,projects) {
   if(!numberQuery(q))return false;
@@ -64,6 +65,10 @@ function fastCount(q,projects) {
   if(/^(?:هشدار|اعلان)(?:ها| ها| های|های)?(?: (?:دیده ?نشده|خوانده ?نشده|نخوانده|جدید))?$/.test(s))return true;
   if(/^تصمیم(?:ات| ها| های|های|ها)?(?: مدیریتی)?(?: (?:منتظر|در انتظار)(?: تایید| بررسی)?(?: مدیر)?)?$/.test(s))return true;
   if(/^مناقص(?:ات|ه|ه ها|ه های)(?: (?:فعال|جاری|در جریان|در حال برگزاری))?$/.test(s))return true;
+  if(deadlineLanguage.test(s)){
+    s=s.replace(/^(?:کار|پرونده)(?:ها| های| ها)?(?= |$)/,"درخواست")
+      .replace(/(?:از )?(?:موعد|مهلت|سررسید)(?:شون|شان| شون| شان)? (?:رد شده|گذشته|عبور کرده)(?: اند| ان|ن)?$/,"معوق");
+  }
   if(!/درخواست/.test(s))return false;
   for(const p of projects)for(const k of [p.name,...p.keys]){
     if(mentions(s,k))s=(" "+s+" ").replace(" "+norm(k)+" "," ").trim();
@@ -105,7 +110,7 @@ function parse(q,prev,projects,people,ai={}) {
   if(role&&f.view==="activity")f.role=role;
   else if(f.view==="activity"&&allowed(roles,ai.role))f.role=ai.role;
   else if(f.view!=="activity"||/همه نقش/.test(q))delete f.role;
-  const stage=match([[/معوق|تاخیر|عقب|مهلت(?:شون|شان| شون| شان)? گذشته|دیرکرد/,"late"],[/ارجاع نشده|بدون کارشناس|منتظر ارجاع|در انتظار ارجاع/,"waiting"],[/در کمیسیون|در مرحله کمیسیون|توی? کمیسیون|کمیسیونن|رفته به کمیسیون|رفته کمیسیون|کمیسیونی/,"commission"],[/در حال انجام|در جریان/,"working"],[/بسته|خاتمه/,"closed"],[/معلق|تعلیق/,"hold"],[/متوقف/,"stop"],[/\bopen\b|باز(ها| |$|[؟?])/,"open"]]);
+  const stage=deadlineLanguage.test(q)?"late":match([[/معوق|تاخیر|عقب|مهلت(?:شون|شان| شون| شان)? گذشته|دیرکرد/,"late"],[/ارجاع نشده|بدون کارشناس|منتظر ارجاع|در انتظار ارجاع/,"waiting"],[/در کمیسیون|در مرحله کمیسیون|توی? کمیسیون|کمیسیونن|رفته به کمیسیون|رفته کمیسیون|کمیسیونی/,"commission"],[/در حال انجام|در جریان/,"working"],[/بسته|خاتمه/,"closed"],[/معلق|تعلیق/,"hold"],[/متوقف/,"stop"],[/\bopen\b|باز(ها| |$|[؟?])/,"open"]]);
   if(stage||allowed(stages,ai.stage))f.stage=stage||ai.stage;
   if(/همه وضعیت|تمام وضعیت|کل وضعیت/.test(q))delete f.stage;
   if(specific.length)f.projects=[...new Set(specific)];
@@ -120,7 +125,7 @@ function parse(q,prev,projects,people,ai={}) {
   if(f.view==="alerts"||f.view==="decisions")delete f.stage;
   if(f.view==="activity"&&/همه نقش/.test(q))delete f.role;
   if(expert){f.expert=expert.name;f.expertId=expert.id;}
-  else if(ai.expert&&!f.expert)f.expert=trim(ai.expert);
+  else if(typeof ai.expert==="string"&&mentions(q,ai.expert)&&!f.expert)f.expert=trim(ai.expert);
   if(/همه کارشناس|کل کارشناس|تمام کارشناس|کل شرکت/.test(q)){delete f.expert;delete f.expertId;}
   if(req||/^\d{5,14}$/.test(ai.request))f.request=req||String(ai.request);
   for(const k of ["supplier","item"])if(typeof ai[k]==="string"&&trim(ai[k]))f[k]=trim(ai[k]);
@@ -336,6 +341,8 @@ export async function directorRoute(request,env,path,url,{requireManager,readJso
   const b=await readJson(request);
   limitAssistant(ex.id,b.refresh?"refresh":"director");
   const asked=trim(b.text,700),prev=object(history[0]?.filters);
+  // Older conversation filters stored the display name only. Recover the
+  // unique identity for follow-ups without guessing from a partial match.
   const q=norm(asked).replace(/(پروژه|مناقصه) ی /g,"$1 ").replace(/حشدار/g,"هشدار").replace(/تعیید/g,"تایید");
   if(b.view&&!companyView(b.view))throw new HttpError("عنوان گزارش معتبر نیست.",422);
   const selected=companyView(b.view)?b.view:null;
@@ -351,6 +358,10 @@ export async function directorRoute(request,env,path,url,{requireManager,readJso
     return json({reply:"میز مدیریت باز شد. جزئیات عملیات را بررسی و تأیید کنید.",panel});
   }
   const [settings,people]=await Promise.all([getSettings(env),all(db,"SELECT id,name,label FROM experts")]);
+  if(prev.expert&&!prev.expertId){
+    const same=people.filter(p=>[p.name,p.label].some(x=>norm(x)===norm(prev.expert)));
+    if(same.length===1)prev.expertId=same[0].id;
+  }
   const projects=reportProjects(settings);
   const direct=/^(اقلام خرید|فعالیت کارشناسان|مناقصات جاری|درخواست های باز روی میز|تصمیم های در انتظار|هشدارهای دیده نشده|وضعیت درخواست ها|نمای کلی|درخواست های باز|درخواست های عقب افتاده|عملکرد کارشناسان|مقایسه پروژه ها|رویدادها|هشدارها|نتایج کمیسیون|تصمیم های مدیریتی|وضعیت درخواست های پروژه هروی|روند درخواست ها|مکاتبات|مناقصات|پیش فاکتورها|سوابق ارجاع|استعلام قیمت|پاسخ تامین کنندگان|جدول های کمیسیون|فعالیت مدیر پشتیبانی|فعالیت پشتیبان|فعالیت کارشناسان)$/.test(q);
   const quick=/^(?:سلام[، ]+)?(?:وضعیت |وضعیت همه )?درخواست ?های? (?:پروژه )?هروی(?: چطور(?:ه| است)| چجوریه| چیه| رو بگو| را بگو| چه طوره)?[؟?.! ]*$/.test(q);
@@ -358,7 +369,7 @@ export async function directorRoute(request,env,path,url,{requireManager,readJso
   const person=interactive?identify(q,people,norm):{};
   if(person.ask)return json({reply:person.ask,clarify:true});
   const focus=interactive?localFocus(q,prev,person.person):"";
-  const followProgress=interactive&&prev.view==="progress"&&
+  const followProgress=interactive&&prev.view==="progress"&&!deadlineLanguage.test(q)&&
     /^(?:کدوما|کدام ها|کدوم ها|شماره هاش|از (?:این|اون)|همون|همین|فقط |نمودار|برای ایشان)|چندتاش|چطور[؟? ]*$/.test(q);
   const easy=focus&&simpleProgress(q,person.person,norm);
   const counted=fastCount(q,projects)&&!followProgress;
@@ -376,6 +387,9 @@ export async function directorRoute(request,env,path,url,{requireManager,readJso
   const f=b.refresh?prev:b.detail&&/^\d{1,20}$/.test(b.detail)?{view:"items",request:b.detail,chart:"bar",
     ...(prev.view==="progress"?{expert:prev.expert,expertId:prev.expertId,item:prev.item}:{})}:parse(q,prev,projects,people,{...ai,follow:followProgress||ai?.follow===true});
   if(interactive){
+    if(deadlineLanguage.test(q)&&!focus&&(!ai?.view||ai.view==="requests")){
+      f.view="requests";f.stage="late";
+    }
     if(f.expert&&!f.expertId){
       const match=identify(q,people,norm,ai?.expert);
       if(match.person){f.expertId=match.person.id;f.expert=match.person.name;}

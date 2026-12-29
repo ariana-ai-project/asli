@@ -246,9 +246,12 @@ test("semantic planner maps colloquial language to verified figures and carries 
  assert.equal(a.view,"progress");assert.equal(a.total,2);assert.doesNotMatch(a.reply,/555|۵۵۵/);
  const b=await ask("چندتاش چراغ سبز گرفته؟");
  assert.deepEqual(b.links,["991002"]);
- const c=await ask("چند تا کار از موعد رد شده؟");
+ const c=await ask("چند تا کار دیر تحویل میشه؟");
  assert.equal(c.view,"requests");assert.match(c.suffix,/عقب/);assert.doesNotMatch(c.suffix,/حسینی/);
  assert.equal((await ask("توی درخواست‌ها کی هنوز جوابمون رو نداده؟")).view,"suppliers");
  assert.ok((await ask("چند تا از اونا خوبه؟")).clarify);
  assert.equal(plans.length,0);
+ const d=await ask("چند تا کار از موعد رد شده؟");
+ assert.equal(d.engine,"database");assert.equal(d.view,"requests");assert.match(d.suffix,/عقب/);
+ assert.equal(d.spokenCount,1);
 });
