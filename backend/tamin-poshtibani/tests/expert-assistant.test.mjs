@@ -42,6 +42,50 @@ test("assistant voice, authenticated, bounded, dedicated AvalAI key only",async 
   assert.equal((await chatCompletion(env,[])).reply,"سلام");
   assert.ok(calls.every(u=>u.startsWith("https://api.avalai.ir/v1/")));
 });
+test("Scribe V2 and Aran Turbo use the configured gateway, not the dialogue model",async t=>{
+  const seen=[];
+  t.mock.method(globalThis,"fetch",async(u,o)=>{
+    assert.equal(o.headers.Authorization,"Bearer fake-key");
+    if(u.endsWith("/transcriptions")){
+      assert.equal(o.body.get("model"),"scribe_v2");
+      assert.equal(o.body.get("language"),"fa");
+      assert.equal(o.body.has("prompt"),false);
+      seen.push("listen");return Response.json({text:"کارتابل"});
+    }
+    assert.ok(u.endsWith("/speech"));
+    const data=JSON.parse(o.body);
+    assert.equal(data.model,"eleven_v4_turbo");
+    assert.equal(data.voice,"PEdcOLzbXYhL8IKOswXB");
+    assert.equal(data.speed,undefined);
+    seen.push("speak");return new Response("mp3",{headers:{"content-type":"audio/mpeg"}});
+  });
+  assert.equal((await (await api("listen?turn=1",new Uint8Array(300),"9012","audio/wav")).json()).model,"scribe_v2");
+  assert.equal((await api("listen?model=scribe_v2_realtime",new Uint8Array(300),"9012","audio/wav")).status,400);
+  assert.equal((await api("speak",{text:"کارتابل"})).status,200);
+  assert.deepEqual(seen,["listen","speak"]);
+});
+test("Scribe realtime token is authenticated, single-use scoped and never cached",async t=>{
+  const name="realtime-token";
+  assert.equal((await api(name,{},"")).status,401);
+  let calls=0;
+  t.mock.method(globalThis,"fetch",async(u,o)=>{
+    assert.equal(u,"https://api.elevenlabs.io/v1/single-use-token/realtime_scribe");
+    assert.equal(o.headers["xi-api-key"],"direct-test");assert.equal(o.method,"POST");
+    assert.equal(o.redirect,"error");calls++;
+    if(calls===2)return Response.json({error:"private failure"},{status:403});
+    return Response.json({token:"once",other:"private"});
+  });
+  try{
+    assert.equal((await (await api(name,{})).json()).available,false);
+    env.ELEVENLABS_API_KEY="direct-test";env.ELEVENLABS_API_BASE="https://other.invalid";
+    assert.equal((await (await api(name,{})).json()).available,false);assert.equal(calls,0);
+    delete env.ELEVENLABS_API_BASE;
+    const r=await api(name,{});
+    assert.match(r.headers.get("cache-control"),/no-store/);
+    assert.deepEqual(await r.json(),{available:true,token:"once",model:"scribe_v2_realtime"});
+    assert.deepEqual(await (await api(name,{})).json(),{available:false,providerStatus:403});
+  }finally{delete env.ELEVENLABS_API_KEY;delete env.ELEVENLABS_API_BASE;}
+});
 test("RFQ preview is scoped, immutable, single use and revalidates items before sending",async t=>{
   const ts=Date.now();
   db.raw.exec("INSERT INTO requests(id,date,party) VALUES ('R1','1405/01/01','آزمایش'),('R2','1405/01/01','آزمایش دوم')");

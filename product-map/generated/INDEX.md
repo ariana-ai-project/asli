@@ -3,7 +3,7 @@
 > خودکار است؛ دستی ویرایش نکنید. منبع: `product-map/taxonomy.mjs` + کد. بازسازی: `node scripts/map/build.mjs`.
 > اثرِ یک تغییر: `node scripts/map/impact.mjs <فایل|فایل#تابع|مسیر|جدول|قابلیت>` یا `--changed`. راهنمای کامل: `product-map/README.md`.
 
-آمار: 78 قابلیت در 13 بخش | 179 فایل | 383 مسیر (288 در تست صدا زده می‌شوند) | 383 فراخوان پنل | 128 جدول | 97 تست
+آمار: 78 قابلیت در 13 بخش | 179 فایل | 384 مسیر (288 در تست صدا زده می‌شوند) | 383 فراخوان پنل | 128 جدول | 97 تست
 
 نقشه‌های دیگر: [PANELS.md](PANELS.md) پنل ← تب ← قابلیت | [BOTS.md](BOTS.md) دستور و دکمهٔ بات‌ها، Cron | کارتِ هر جریان: workflows/<شناسه>.md
 
@@ -61,7 +61,7 @@
 | [expert.account](features/expert.account.md) | حساب من | — | 3 | 4 |
 | [expert.ai](features/expert.ai.md) | کارشناس هوشمند | w/first-msg.js | 4 | 15 |
 | [expert.alerts](features/expert.alerts.md) | تنظیم اعلانات تیم | — | 1 | 1 |
-| [expert.app](features/expert.app.md) | پوستهٔ پنل کارشناس | assistant-duplex.js، assistant-mic.js، assistant-workflow.js، expert-assistant.css (+7) | 7 (7) | 7 |
+| [expert.app](features/expert.app.md) | پوستهٔ پنل کارشناس | assistant-duplex.js، assistant-mic.js، assistant-workflow.js، expert-assistant.css (+7) | 8 (8) | 7 |
 | [expert.comm](features/expert.comm.md) | جدول کمیسیون | w/bundle.js، w/sheets.js | 5 (2) | 12 |
 | [expert.detail](features/expert.detail.md) | صفحهٔ درخواست | — | 11 (2) | 21 |
 | [expert.finalcall](features/expert.finalcall.md) | 📨 فراخوانِ پیش‌فاکتورِ رسمی و 📦 بستهٔ کمیسیون | w/final-call.js | 7 (3) | 2 |

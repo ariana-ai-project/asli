@@ -17,7 +17,7 @@
 - `worker/expert-assistant.js` — assistantRoute، plan
 - `worker/expert-voice.js` — ARAN، CHAT، avalKey، chatCompletion، limitAssistant، voiceRoute
 
-## مسیرهای سرور (7)
+## مسیرهای سرور (8)
 | مسیر | پاسخ‌گو | ماژول‌هایی که صدا می‌زند | در تست |
 |---|---|---|---|
 | `* /expert-assistant/ask` | w/expert-assistant.js › assistantRoute | — | — |
@@ -26,6 +26,7 @@
 | `* /expert-assistant/memory` | w/expert-assistant.js › assistantRoute | w/assistant-memory.js#recordStep | — |
 | `* /expert-assistant/models` | w/expert-voice.js › voiceRoute | — | — |
 | `* /expert-assistant/prepare` | w/expert-assistant.js › assistantRoute | — | — |
+| `* /expert-assistant/realtime-token` | w/expert-voice.js › voiceRoute | — | — |
 | `* /expert-assistant/speak` | w/expert-voice.js › voiceRoute | — | — |
 
 ## فراخوان در پنل‌ها (0)
@@ -37,7 +38,7 @@
 |---|---|---|
 | `rfq:` | w/expert-assistant.js › plan، w/sp-bot.js › onCallback | w/sp-bot.js › listSupplierThreads، w/sp-bot.js › supplierMessage، w/sp-bot.js › onCallback، w/sp-push.js › actionKb |
 
-متغیرهای Worker (نام): ANTHROPIC_API_BASE، ANTHROPIC_API_KEY، AVALAI_API_KEY
+متغیرهای Worker (نام): ANTHROPIC_API_BASE، ANTHROPIC_API_KEY، AVALAI_API_KEY، ELEVENLABS_API_BASE، ELEVENLABS_API_KEY
 
 ## جدول‌ها
 نوشتن: assignments، assistant_steps

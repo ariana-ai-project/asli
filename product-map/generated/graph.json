@@ -935,6 +935,7 @@
     "* /expert-assistant/memory",
     "* /expert-assistant/models",
     "* /expert-assistant/prepare",
+    "* /expert-assistant/realtime-token",
     "* /expert-assistant/speak"
    ],
    "tests": [
@@ -5829,6 +5830,19 @@
    "key": "* /expert-assistant/prepare",
    "file": "worker/expert-assistant.js",
    "fn": "assistantRoute",
+   "features": [
+    "expert.app"
+   ],
+   "uses": [],
+   "tables": {
+    "r": [],
+    "w": []
+   }
+  },
+  {
+   "key": "* /expert-assistant/realtime-token",
+   "file": "worker/expert-voice.js",
+   "fn": "voiceRoute",
    "features": [
     "expert.app"
    ],

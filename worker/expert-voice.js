@@ -2,9 +2,9 @@ import { HttpError } from "./http.js";
 import { normalizeModelBase } from "./model-provider.js";
 
 export const CHAT = "deepseek-v4.1-flash";
-const STT = ["gpt-4o-transcribe","gpt-4o-mini-transcribe","whisper-1"];
+const STT = ["scribe_v2","gpt-4o-transcribe","gpt-4o-mini-transcribe","whisper-1"];
 export const ARAN = "PEdcOLzbXYhL8IKOswXB"; // ElevenLabs Aran – Parsi
-const TTS = ["eleven_v3","gpt-4o-mini-tts"];
+const TTS = ["eleven_v4_turbo","eleven_v3","gpt-4o-mini-tts"];
 const limits = new Map();
 export function limitAssistant(id, kind) {
   const now = Date.now();
@@ -60,9 +60,32 @@ async function audioFile(request) {
   if(n<100) throw new HttpError("صدایی دریافت نشد.",422);
   return new File(chunks,"voice."+ext,{type:mime});
 }
+// The direct credential is never returned to a browser or sent to a different
+// gateway. Realtime uses a short-lived, single-use token, not the AvalAI key.
+async function scribeToken(env){
+  const base=(env.ELEVENLABS_API_BASE||"https://api.elevenlabs.io").replace(/\/+$/,"");
+  const unavailable={available:false};
+  if(!env.ELEVENLABS_API_KEY||base!=="https://api.elevenlabs.io")return unavailable;
+  try{
+    const r=await fetch(base+"/v1/single-use-token/realtime_scribe",{
+      method:"POST",headers:{"xi-api-key":env.ELEVENLABS_API_KEY},
+      signal:AbortSignal.timeout(3500),redirect:"error",cache:"no-store"
+    });
+    if(!r.ok){
+      await r.body?.cancel?.().catch(()=>{});
+      return {...unavailable,providerStatus:r.status};
+    }
+    const {token}=await r.json();
+    if(typeof token!=="string"||!token.trim()||token===env.ELEVENLABS_API_KEY)return unavailable;
+    return {available:true,token,model:"scribe_v2_realtime"};
+  }catch{return unavailable;}
+}
 export async function voiceRoute(request,env,ex,path,url,{json,readJson}) {
   const mode=path.split("/").pop();
   limitAssistant(ex.id,mode==="listen" && url.searchParams.has("partial") ? "partial" : mode);
+  if(path==="/expert-assistant/realtime-token" && request.method==="POST"){
+    return Response.json(await scribeToken(env),{headers:{"Cache-Control":"private, no-store"}});
+  }
   if(path==="/expert-assistant/models" && request.method==="GET") {
     const data=await (await aval(env,"models")).json();
     const ids=(data.data || []).map(x=>x.id).filter(x=>typeof x==="string");
@@ -76,7 +99,7 @@ export async function voiceRoute(request,env,ex,path,url,{json,readJson}) {
     form.set("language","fa"); form.set("model",model);
     // Keep this vocabulary independent of the current expert, speech and intent.
     // In particular, do not prime the recognizer with approvals or recipient data.
-    if(url.searchParams.get("turn")==="1"&&model!=="whisper-1"){
+    if(url.searchParams.get("turn")==="1"&&model.startsWith("gpt-")){
       form.set("prompt","گفت‌وگو به فارسی دربارهٔ پنل کارشناس خرید. واژگان: کارتابل، درخواست، قلم، تب، بررسی سوابق، لایه ویژگی، ساختار، جستجوی هوشمند، استعلامات، پیش‌فاکتور، جدول کمیسیون، نامه، مکاتبات، تأمین‌کننده، وندور لیست، حساب کاربری.");
     }
     const d=await (await aval(env,"audio/transcriptions",form)).json().catch(()=>null);
@@ -86,7 +109,7 @@ export async function voiceRoute(request,env,ex,path,url,{json,readJson}) {
   if(path==="/expert-assistant/speak" && request.method==="POST") {
     const {text,model=TTS[0]}=await readJson(request);
     if(!TTS.includes(model)||typeof text!=="string"||!text.trim()||text.length>900) throw new HttpError("متن یا مدل صدا معتبر نیست.",422);
-    const opts=model==="eleven_v3"?{voice:ARAN}:
+    const opts=model.startsWith("eleven_")?{voice:ARAN}:
       {voice:"coral",instructions:"به فارسی معیار ایران، آرام و واضح بخوان. شماره تلفن را رقم به رقم بخوان."};
     const r=await aval(env,"audio/speech",{model,...opts,input:text,response_format:"mp3"});
     if(!/^(audio\/|application\/octet-stream)/i.test(r.headers.get("content-type")||"")) throw new HttpError("صدای قابل پخش دریافت نشد.",502);

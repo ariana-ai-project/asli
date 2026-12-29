@@ -11,6 +11,7 @@
 | `* /expert-assistant/memory` | expert.app | w/expert-assistant.js › assistantRoute |
 | `* /expert-assistant/models` | expert.app | w/expert-voice.js › voiceRoute |
 | `* /expert-assistant/prepare` | expert.app | w/expert-assistant.js › assistantRoute |
+| `* /expert-assistant/realtime-token` | expert.app | w/expert-voice.js › voiceRoute |
 | `* /expert-assistant/speak` | expert.app | w/expert-voice.js › voiceRoute |
 | `* /health` | infra.core | w/api.js › route |
 | `* /help/chat` | bot.help | w/api.js › route |
