@@ -5,7 +5,7 @@
 > صفحه، ناوبری تب‌ها و رسمِ همهٔ تب‌های پنل کارشناس (یک فایل برای همهٔ تب‌ها).
 
 ## فایل‌های این قابلیت (صاحب)
-- `frontend/tamin-poshtibani/assistant-duplex.js` — VoiceGate، score
+- `frontend/tamin-poshtibani/assistant-duplex.js` — VoiceGate، score، createAvalTurn، abort، read، push، finish
 - `frontend/tamin-poshtibani/assistant-mic.js` — ArianaMic
 - `frontend/tamin-poshtibani/assistant-scribe.js` — cancel، complete، deadline، send، message
 - `frontend/tamin-poshtibani/assistant-workflow.js` — clean، navigation، layerFields، parse

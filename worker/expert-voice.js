@@ -4,7 +4,7 @@ import { normalizeModelBase } from "./model-provider.js";
 export const CHAT = "deepseek-v4.1-flash";
 const STT = [
   "scribe_v2","gpt-4o-transcribe","gpt-4o-mini-transcribe","whisper-1",
-  "scribe_v3","gpt-transcribe","groq.whisper-large-v3-turbo","groq.whisper-large-v3",
+  "groq.whisper-large-v3-turbo","groq.whisper-large-v3",
 ];
 export const ARAN = "PEdcOLzbXYhL8IKOswXB"; // ElevenLabs Aran – Parsi
 const TTS = ["eleven_v4_turbo","eleven_v3","gpt-4o-mini-tts"];
@@ -105,8 +105,7 @@ export async function voiceRoute(request,env,ex,path,url,{json,readJson}) {
     const form=new FormData();
     form.set("file",await audioFile(request));
     form.set("model",model);
-    // New transcription APIs reject the legacy singular language hint.
-    if(!["gpt-transcribe","scribe_v3"].includes(model))form.set("language","fa");
+    form.set("language","fa");
     // Keep this vocabulary independent of the current expert, speech and intent.
     // In particular, do not prime the recognizer with approvals or recipient data.
     if(url.searchParams.get("turn")==="1"&&(model.startsWith("gpt-4o")||model.startsWith("groq.whisper"))){

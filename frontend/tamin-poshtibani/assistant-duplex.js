@@ -90,5 +90,58 @@
       return { frame, level, voice, echo, started: this.duration >= .095 };
     }
   }
+  // AvalAI takes finite audio uploads. Keep the mic open, show rolling captions
+  // and start the full-turn upload in the first quiet window. A caption cannot
+  // become a command, and any continuation invalidates the previous candidate.
+  function createAvalTurn({rate, signal, send, caption}) {
+    let candidate, partial, lastPreview = 0, lastPause = -Infinity;
+    let ended = false, revision = 0;
+    const abort = () => {
+      candidate?.controller.abort();
+      partial?.abort();
+    };
+    signal.addEventListener("abort", abort, {once:true});
+    function read(frames, preview) {
+      const controller = new AbortController();
+      const result = send(frames.slice(), preview, controller.signal).catch(error => ({error}));
+      return {controller, result, revision};
+    }
+    function push(frames, voiced, silence) {
+      if (ended || signal.aborted) return;
+      const duration = frames.length * 512 / rate;
+      if (voiced) {
+        revision++;
+        candidate?.controller.abort();
+        candidate = null;
+      }
+      if (silence >= .14 && duration >= .65 && !candidate && duration - lastPause >= Math.max(1.15,duration / 2)) {
+        lastPause = duration;
+        candidate = read(frames, false);
+        return;
+      }
+      // Only a short rolling window is resent for longer utterances.
+      if (!voiced || partial || duration < 1.2 || (lastPreview && duration - lastPreview < 3.05)) return;
+      lastPreview = duration;
+      const tail = frames.slice(-Math.ceil(3.2 * rate / 512));
+      const request = read(tail, true);
+      partial = request.controller;
+      request.result.then(({text}) => {
+        partial = null;
+        if (ended || signal.aborted || !text) return;
+        caption(text.trim().slice(-96));
+      });
+    }
+    async function finish(frames) {
+      if (ended || signal.aborted) return null;
+      ended = true;
+      partial?.abort();
+      if (!candidate || candidate.revision !== revision) candidate = read(frames, false);
+      const result = await candidate.result;
+      signal.removeEventListener("abort", abort);
+      return signal.aborted ? null : result;
+    }
+    return {push, finish};
+  }
+  window.TP.createAvalTurn = createAvalTurn;
   window.TP.VoiceGate = VoiceGate;
 })();

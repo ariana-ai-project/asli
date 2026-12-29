@@ -5,7 +5,7 @@ import { runInNewContext } from "node:vm";
 
 const script = name => readFileSync(new URL("../../../frontend/tamin-poshtibani/" + name, import.meta.url), "utf8");
 const window = { TP: {} };
-runInNewContext(script("assistant-duplex.js"), { window });
+runInNewContext(script("assistant-duplex.js"), { window, AbortController });
 const gate = () => new window.TP.VoiceGate(16000);
 const silence = new Float32Array(512);
 const tone = Float32Array.from(silence, (_, i) => .08 * Math.sin(i * .15));
@@ -55,4 +55,78 @@ test("audio worklet delivers synchronized microphone and playback and clocks sil
   assert.equal(packets[0].reference[511], -.25);
   assert.equal(packets[1].samples[0], 0);
   assert.equal(packets[1].reference[0], 0);
+});
+
+function avalTurn(send,caption=()=>{}) {
+  const controller = new AbortController();
+  const turn = window.TP.createAvalTurn({rate:16000,signal:controller.signal,send,caption});
+  return {controller,turn};
+}
+
+test("continuous captions cannot execute a partial approval or replace a full turn",async()=>{
+  const captions=[],requests=[];
+  const {turn}=avalTurn(async (frames,preview)=>{
+    requests.push([frames.length,preview]);
+    return {text:preview?"تأیید می‌کنم":"تأیید نمی‌کنم"};
+  },s=>captions.push(s));
+  const frames=Array(45).fill(tone);
+  turn.push(frames,true,0);
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.deepEqual(captions,["تأیید می‌کنم"]);
+  frames.push(...Array(6).fill(silence));
+  turn.push(frames,false,.18);
+  const result=await turn.finish(frames);
+  assert.equal(result.text,"تأیید نمی‌کنم");
+  assert.deepEqual(requests,[[45,true],[51,false]]);
+  assert.equal(await turn.finish(frames),null);
+});
+
+test("resuming within a pause invalidates early speech and captures the entire correction",async()=>{
+  const uploads=[];
+  const {turn}=avalTurn(async (frames,preview,signal)=>{
+    if(!preview)uploads.push({length:frames.length,signal});
+    return {text:String(frames.length)};
+  });
+  const frames=Array(23).fill(tone);
+  turn.push(frames,false,.16);
+  frames.push(...Array(10).fill(tone));
+  turn.push(frames,true,0);
+  assert.equal(uploads[0].signal.aborted,true);
+  assert.equal((await turn.finish(frames)).text,"33");
+  assert.equal(uploads.length,2);
+});
+
+test("hanging up aborts both previews and pending full transcription",async()=>{
+  const signals=[],captions=[];
+  const {turn,controller}=avalTurn(async (frames,preview,signal)=>{
+    signals.push(signal);
+    return {text:"پاسخ دیرهنگام"};
+  },s=>captions.push(s));
+  const frames=Array(50).fill(tone);
+  turn.push(frames,true,0);
+  const pending=turn.finish(frames);
+  controller.abort();
+  assert.equal(await pending,null);
+  assert.equal(signals.length,2);
+  assert.ok(signals.every(s=>s.aborted));
+  assert.deepEqual(captions,[]);
+});
+
+test("long speech uses bounded previews and avoids resending the full recording on every pause",async()=>{
+  let captions=0, full=0, max=0;
+  const {turn}=avalTurn(async (frames,preview)=>{
+    if(preview){captions++;max=Math.max(max,frames.length);}
+    else full++;
+    return {text:"پاسخ"};
+  });
+  const frames=[];
+  for(let i=0;i<1500;i++){
+    const gap=i%35>=30;
+    frames.push(gap?silence:tone);
+    turn.push(frames,!gap,gap ? .16 : 0);
+    if(i%20===0)await new Promise(r=>setImmediate(r));
+  }
+  await turn.finish(frames);
+  assert.ok(captions>5 && captions<=16);
+  assert.ok(max<=100 && full<=7);
 });
