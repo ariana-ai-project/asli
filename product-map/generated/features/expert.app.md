@@ -7,6 +7,7 @@
 ## فایل‌های این قابلیت (صاحب)
 - `frontend/tamin-poshtibani/assistant-duplex.js` — VoiceGate، score
 - `frontend/tamin-poshtibani/assistant-mic.js` — ArianaMic
+- `frontend/tamin-poshtibani/assistant-scribe.js` — cancel، complete، deadline، send، message
 - `frontend/tamin-poshtibani/assistant-workflow.js` — clean، navigation، layerFields، parse
 - `frontend/tamin-poshtibani/expert-assistant.css`
 - `frontend/tamin-poshtibani/expert-assistant.js` — svg، instantAnswer، wav، put، u32، sentences، audioSource، delay، animate، disk، glow، draw، mount، $، active، headers، state، context، …
@@ -44,9 +45,10 @@
 نوشتن: assignments، assistant_steps
 خواندن: final_calls، items، quotes، sp_lines، sp_phones، sp_suppliers، sp_threads
 
-## تست‌ها (7)
+## تست‌ها (8)
 - assistant-duplex.test.mjs
 - assistant-memory.test.mjs
+- assistant-scribe.test.mjs
 - assistant-workflow.test.mjs
 - expert-assistant.test.mjs
 - help-glossary.test.mjs
@@ -54,5 +56,5 @@
 - neg-view.test.mjs
 
 ```
-node --test backend/tamin-poshtibani/tests/assistant-duplex.test.mjs backend/tamin-poshtibani/tests/assistant-memory.test.mjs backend/tamin-poshtibani/tests/assistant-workflow.test.mjs backend/tamin-poshtibani/tests/expert-assistant.test.mjs backend/tamin-poshtibani/tests/help-glossary.test.mjs backend/tamin-poshtibani/tests/login.test.mjs backend/tamin-poshtibani/tests/neg-view.test.mjs
+node --test backend/tamin-poshtibani/tests/assistant-duplex.test.mjs backend/tamin-poshtibani/tests/assistant-memory.test.mjs backend/tamin-poshtibani/tests/assistant-scribe.test.mjs backend/tamin-poshtibani/tests/assistant-workflow.test.mjs backend/tamin-poshtibani/tests/expert-assistant.test.mjs backend/tamin-poshtibani/tests/help-glossary.test.mjs backend/tamin-poshtibani/tests/login.test.mjs backend/tamin-poshtibani/tests/neg-view.test.mjs
 ```

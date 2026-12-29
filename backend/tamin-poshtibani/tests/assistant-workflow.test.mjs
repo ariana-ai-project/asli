@@ -15,6 +15,13 @@ test("explicit panel navigation takes precedence over a follow-up",()=>{
   ])assert.deepEqual(step(text,{pending:"reason"}),{kind:"open",page},text);
 });
 
+test("narrow Scribe navigation variants never rewrite messages or data requests",()=>{
+  assert.deepEqual(step("برو توی تب اطلاعات"),{kind:"open",page:"quotes"});
+  assert.deepEqual(step("برگرد به کارتاب"),{kind:"open",page:"tray"});
+  assert.equal(step("برو توی تب اطلاعات مشتری"),null);
+  assert.equal(step("به علی پیام بده برو توی تب اطلاعات"),null);
+  assert.equal(step("اطلاعات"),null);
+});
 test("spoken requests and colloquial tab names resolve without a model",()=>{
   for(const [text,page] of [
     ["برو به صفحه‌ی استعلام‌ها","quotes"],["لطفاً برو توی بخش جست و جوی هوشمند","smart"],

@@ -918,6 +918,7 @@
    "files": [
     "frontend/tamin-poshtibani/assistant-duplex.js",
     "frontend/tamin-poshtibani/assistant-mic.js",
+    "frontend/tamin-poshtibani/assistant-scribe.js",
     "frontend/tamin-poshtibani/assistant-workflow.js",
     "frontend/tamin-poshtibani/expert-assistant.css",
     "frontend/tamin-poshtibani/expert-assistant.js",
@@ -941,6 +942,7 @@
    "tests": [
     "backend/tamin-poshtibani/tests/assistant-duplex.test.mjs",
     "backend/tamin-poshtibani/tests/assistant-memory.test.mjs",
+    "backend/tamin-poshtibani/tests/assistant-scribe.test.mjs",
     "backend/tamin-poshtibani/tests/assistant-workflow.test.mjs",
     "backend/tamin-poshtibani/tests/expert-assistant.test.mjs",
     "backend/tamin-poshtibani/tests/help-glossary.test.mjs",
@@ -5539,6 +5541,7 @@
   "frontend/tamin-poshtibani/assign-rules.mjs": "manager.asg",
   "frontend/tamin-poshtibani/assistant-duplex.js": "expert.app",
   "frontend/tamin-poshtibani/assistant-mic.js": "expert.app",
+  "frontend/tamin-poshtibani/assistant-scribe.js": "expert.app",
   "frontend/tamin-poshtibani/assistant-workflow.js": "expert.app",
   "frontend/tamin-poshtibani/catalog-canon.mjs": "engine.catalog",
   "frontend/tamin-poshtibani/catalog-head-rules.mjs": "engine.catalog",
@@ -14763,6 +14766,13 @@
     "worker/api.js",
     "worker/assistant-memory.js"
    ]
+  },
+  {
+   "file": "backend/tamin-poshtibani/tests/assistant-scribe.test.mjs",
+   "features": [
+    "expert.app"
+   ],
+   "imports": []
   },
   {
    "file": "backend/tamin-poshtibani/tests/assistant-workflow.test.mjs",

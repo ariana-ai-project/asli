@@ -42,7 +42,7 @@
     "memoryIntro": "آخرین فعالیت شما در سامانه",
     "trayEmpty": "در کارتابل شما درخواستی با قلم باز نیست."
   };
-  const clips=new Map(Object.entries(prompts).map(([key,text])=>[text,new URL("aran/"+key+".mp3",document.currentScript.src).href]));
+  const clips=new Map(Object.entries(prompts).map(([key,text])=>[text,new URL("aran/"+key+".mp3?v=4-turbo",document.currentScript.src).href]));
   function instantAnswer(text){
     const q=text.replace(/[‌ٔ]/g," ").replace(/أ/g,"ا").replace(/[.!؟،?]/g," ").replace(/\s+/g," ").trim();
     if(/^(?:سلام|سلام آر[َ]?ن|سلام آریانا|سلام خوبی|سلام وقت بخیر)$/.test(q))return {reply:prompts.hello};
@@ -175,7 +175,7 @@
         <header class="av-head">
         <div class="av-controls">
           <button type="button" class="av-call" aria-pressed="false" title="مکالمهٔ پیوسته با آرَن">مکالمه</button>
-          <select class="av-voice" aria-label="دقت شنیدن"><option value="gpt-4o-mini-transcribe">سریع</option><option value="gpt-4o-transcribe" selected>دقیق</option></select>
+          <select class="av-voice" aria-label="روش رونویسی"><option value="live" selected>زنده</option><option value="scribe_v2">فایل</option></select>
           <button class="av-round av-sound" aria-label="پخش خودکار پاسخ‌ها" aria-pressed="true">${speaker}</button>
         </div>
           <button class="av-round av-close" aria-label="خروج از دستیار">${cross}</button>
@@ -289,7 +289,7 @@
       if(speechCache.has(text)||warming?.text===text)return;
       warming?.controller.abort();
       const controller=new AbortController();
-      const ready=request("speak",{text,model:"eleven_v3"},controller.signal).then(r=>r.blob())
+      const ready=request("speak",{text,model:"eleven_v4_turbo"},controller.signal).then(r=>r.blob())
         .then(blob=>rememberSpeech(text,blob)).catch(()=>{}).finally(()=>{
           if(warming?.controller===controller)warming=null;
         });
@@ -306,7 +306,7 @@
         signal.throwIfAborted();
         if(local?.ok&&local.headers.get("content-type")?.startsWith("audio/mpeg"))return local;
       }
-      const response=await request("speak",{text,model:"eleven_v3"},signal);
+      const response=await request("speak",{text,model:"eleven_v4_turbo"},signal);
       response.clone().blob().then(blob=>{
         if(!signal.aborted)rememberSpeech(text,blob);
       }).catch(()=>{});
@@ -510,6 +510,20 @@
     function resumeCall(){
       if(call&&live&&micNode&&mode==="idle")captureTurn(callGeneration);
     }
+    function scribe(rate,controller,currentTurn){
+      const status=connected=>{
+        if(currentTurn())$(".av-voice").options[0].textContent=connected?"زنده":"مرحله‌ای";
+      };
+      const turn=TP.createScribeTurn?.({rate,signal:controller.signal,onStatus:status,
+        token:signal=>request("realtime-token",{},signal),
+        onPartial:text=>{
+          if(!currentTurn()||mode!=="listen")return;
+          hint("در حال شنیدن… "+text);
+          if(!dock.hidden)$(".av-dock span").textContent=text;
+        }});
+      if(!turn)status(false);
+      return turn;
+    }
     function captureTurn(generation,interrupted=false,previous=null){
       const rate=callContext.sampleRate, dt=gate.dt;
       const lead=gate.lead.slice();
@@ -519,8 +533,18 @@
       let revision=0,early,preview;
       const controller=transcription=new AbortController();
       const currentTurn=()=>call&&live&&generation===callGeneration&&finishTurn===finish&&!controller.signal.aborted;
+      const realtime=$(".av-voice").value==="live";
+      let turn,streamed=0;
+      function forward(){
+        if(!realtime)return;
+        if(!streamed)turn=scribe(rate,controller,currentTurn);
+        while(streamed<frames.length){
+          turn?.push(frames[streamed]);
+          streamed++;
+        }
+      }
       const transcribe=(data,partial=false)=>{
-        const model=partial?"gpt-4o-mini-transcribe":$(".av-voice").value;
+        const model="scribe_v2";
         return request("listen?model="+model+(partial?"&partial=1":""),data,controller.signal)
           .catch(e=>({error:e}));
       };
@@ -531,7 +555,11 @@
         // If the user continues mid-transcription, append to this utterance
         // instead of executing a truncated command or dropping a phone digit.
         pendingTranscript={frames,interrupted};
-        const result=await (early?.revision===revision?early.result:transcribe(wav(frames,rate)));
+        const text=await turn?.finish();
+        if(!currentTurn())return;
+        let result=text?{text}:early?.revision===revision?await early.result:null;
+        if(!currentTurn())return;
+        if(!result||result.error)result=await transcribe(wav(frames,rate));
         if(!currentTurn())return;
         pendingTranscript=null;finishTurn=null;controller.abort();state("idle");
         if(manual)endCall();
@@ -540,6 +568,7 @@
         await ask(result.text,interrupted);
       }
       finishTurn=finish;
+      if(started)forward();
       state("listen");
       hint(interrupted?"صدای شما را می‌شنوم. ادامه بدهید.":"وسط پاسخ هم می‌توانید صحبت کنید.");
       if(!dock.hidden)$(".av-dock span").textContent="گوش می‌دهم…";
@@ -558,8 +587,10 @@
           started=true;partialAt=time+2.25;
           interrupted=interrupted||gate.referenceTime>0;
         }
+        forward();
         const silence=time-last;
         if(silence>.43||frames.length*dt>53){finish();return;}
+        if(!realtime||(turn&&!turn.failed))return;
         // Start transcribing in a short pause. Only the final turn may act.
         if(silence>=.14&&frames.length*dt>=.65&&early?.revision!==revision&&(!early||time-early.at>1.25)){
           early={revision,at:time,result:transcribe(wav(frames,rate))};
@@ -611,13 +642,83 @@
         if(mode==="idle")captureTurn(n);
       }catch{if(n===callGeneration){endCall();hint("مکالمه باز نشد. اجازهٔ میکروفون را بررسی کنید یا با گوی ضبط کنید.");}}
     }
+    const loadedMics=new WeakMap();
+    function loadMic(context){
+      if(!context?.audioWorklet||!window.AudioWorkletNode)return false;
+      if(!loadedMics.has(context)){
+        const ready=context.audioWorklet.addModule(micModule).then(()=>true).catch(()=>{
+          loadedMics.delete(context);return false;
+        });
+        loadedMics.set(context,ready);
+      }
+      return loadedMics.get(context);
+    }
+    let tapNode,tapController;
+    function tapStream(ctx,input,rec,controller){
+      const current=()=>recording&&recorder===rec&&!controller.signal.aborted;
+      const rate=ctx.sampleRate;
+      const node=tapNode=new AudioWorkletNode(ctx,"ariana-mic",{numberOfInputs:2,channelCount:1,channelCountMode:"explicit"});
+      input.connect(node);node.connect(ctx.destination);
+      const streaming=new AbortController();
+      controller.signal.addEventListener("abort",()=>streaming.abort(),{once:true});
+      const turn=scribe(rate,streaming,current);
+      let frames=[],length=0,busy=false,preview="";
+      let quiet=0,early,attempt=0,voiced=false;
+      node.onprocessorerror=()=>streaming.abort();
+      node.port.onmessage=({data})=>{
+        if(!current())return;
+        const frame=data.samples||data;
+        turn?.push(frame);
+        frames.push(frame);length+=frame.length;
+        // For short turns start a full transcription during a pause. Invalidate
+        // it on ANY further sound. Only a read-only navigation may use it.
+        if(!turn||turn.failed){
+          if(frame.some(v=>Math.abs(v)>.003)){
+            quiet=0;voiced=true;early=null;
+          }else quiet+=frame.length;
+          if(voiced&&!early&&!busy&&!preview&&length>=rate*.65&&quiet>rate*.16&&
+             length<rate*2.6&&length-attempt>=rate*.65){
+            attempt=length;
+            const candidate=request("listen?model=scribe_v2&turn=1",wav(frames,rate),controller.signal)
+              .then(r=>{
+                if(current()&&early===candidate)hint("پیش‌نمایش گفتار… "+r.text.slice(-96));
+                return r.text;
+              }).catch(()=>null);
+            early=candidate;
+          }
+        }
+        // If a direct session is unavailable, show provisional Scribe snippets.
+        // Never feed these fragments into ask(), even after stopping.
+        if(length>=rate*2.6&&!busy){
+          if(!early&&(!turn||turn.failed)){
+            busy=true;
+            request("listen?model=scribe_v2&partial=1",wav(frames,rate),controller.signal)
+              .then(r=>{
+                if(!current()||!r.text)return;
+                preview=(preview+" "+r.text).trim().slice(-96);
+                hint("پیش‌نمایش گفتار… "+preview);
+              }).catch(()=>{}).finally(()=>{busy=false;});
+          }
+          frames=[];length=0;attempt=Infinity;
+        }
+      };
+      return {async finish(){
+        const text=await turn?.finish();
+        if(text||!early||streaming.signal.aborted||card)return text;
+        const candidate=await Promise.race([early,new Promise(resolve=>setTimeout(()=>resolve(null),1300))]);
+        if(candidate&&TP.purchaseStep?.(candidate)?.kind==="open")return candidate;
+        return null;
+      }};
+    }
     function release(){
+      if(tapNode){tapNode.port.onmessage=null;tapNode.disconnect();tapNode=null;}
       clearTimeout(timer);
       stream?.getTracks().forEach(x=>x.stop());stream=null;
       meterInput?.disconnect();meterInput=null;
       if(ac&&ac!==output)ac.close().catch(()=>{});ac=null;level=0;
     }
     function stopMic(cancel){
+      if(cancel)tapController?.abort();
       if(!recording)return;
       recording=false;
       if(cancel&&recorder)recorder.onstop=null;
@@ -661,9 +762,13 @@
           state("idle");hint("ضبط صدا در این مرورگر در دسترس نیست. از مرورگر اصلی گوشی یا نوار تایپ استفاده کنید.");return;
         }
         routeAudio("play-and-record");
+        const ready=$(".av-voice").value==="live"&&loadMic(output);
         const s=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true,channelCount:1}});
+        const useWorklet=ready&&await Promise.race([ready,new Promise(resolve=>setTimeout(()=>resolve(false),500))]);
         if(!active(n)||document.hidden){s.getTracks().forEach(t=>t.stop());if(active(n)){routeAudio(null);state("idle");}return;}
         stream=s;
+        const controller=tapController=new AbortController();
+        let turn;
         const mimeType=["audio/webm;codecs=opus","audio/mp4","audio/ogg;codecs=opus"].find(t=>MediaRecorder.isTypeSupported?.(t));
         const rec=recorder=new MediaRecorder(s,mimeType?{mimeType}:{}), chunks=[];
         rec.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};
@@ -672,14 +777,19 @@
           stopMic(true);state("idle");hint("ضبط صدا متوقف شد. دوباره روی گوی بزنید.");
         };
         rec.onstop=async()=>{
-          if(!active(n))return;
+          if(!active(n)){controller.abort();return;}
           recording=false;release();state("think");
           try{
-            const data=await turnAudio(new Blob(chunks,{type:rec.mimeType||chunks[0]?.type||"audio/webm"}));
+            let text=await turn?.finish();
             if(!active(n))return;
-            const r=await request("listen?model="+$(".av-voice").value+"&turn=1",data);
-            if(active(n)){state("idle");ask(r.text);}
+            if(!text){
+              const data=await turnAudio(new Blob(chunks,{type:rec.mimeType||chunks[0]?.type||"audio/webm"}));
+              if(!active(n))return;
+              text=(await request("listen?model=scribe_v2&turn=1",data,controller.signal)).text;
+            }
+            if(active(n)){state("idle");ask(text);}
           }catch(e){if(active(n)){routeAudio(null);state("idle");hint(e.message);}}
+          finally{controller.abort();if(tapController===controller)tapController=null;}
         };
         rec.start();recording=true;state("listen");hint("برای پایان صحبت و دریافت پاسخ، دوباره گوی را بزنید.");
         if(!auto)hint("پخش صدا خاموش است. برای شنیدن پاسخ، بلندگو را روشن کنید.");
@@ -689,6 +799,8 @@
           const bins=new Uint8Array(128);
           function sample(){if(!recording||rec!==recorder)return;a.getByteFrequencyData(bins);level=Math.min(1,bins.reduce((x,y)=>x+y,0)/8500);requestAnimationFrame(sample);}
           sample();
+          if(useWorklet)turn=tapStream(ac,meterInput,rec,controller);
+          else if($(".av-voice").value==="live")hint("رونویسی پس از توقف ضبط انجام می‌شود.");
         }catch{}
       }catch{release();if(active(n)){routeAudio(null);state("idle");hint("اجازهٔ میکروفون را بررسی کنید یا پیام را بنویسید.");}}
     }
@@ -974,7 +1086,7 @@
         if(carried?.id===bridge.id&&carried.until>Date.now()&&Array.isArray(carried.turns)){
           for(const row of carried.turns.slice(-10))if(typeof row?.text==="string"&&row.scope===(bridge.context().aid||0))bubble(row.text,row.role==="user");
           if(carried.auto===false)$(".av-sound").click();
-          if(["gpt-4o-mini-transcribe","gpt-4o-transcribe"].includes(carried.stt))$(".av-voice").value=carried.stt;
+          if(["live","scribe_v2"].includes(carried.stt))$(".av-voice").value=carried.stt;
         }
         const saved=JSON.parse(sessionStorage.getItem("av.page")||"null");
         sessionStorage.removeItem("av.page");

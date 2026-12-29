@@ -24,6 +24,10 @@
     let dest=s.replace(/^(?:(?:برو|بیا|برگرد|بریم|ببر|ببرم|وارد|باز کن|توی?|روی?|به|داخل|قسمت|بخش|صفحه ی|صفحه|تب|طب|منوی|منو) )+/,"")
       .replace(/^(?:ی )/,"")
       .replace(/(?: (?:رو|را|و|برام|برای من|بهم|به من|لطفا))* (?:باز ?(?:کن|کنی|بکن)|بازش کن|برو|بیار|شو|ببر|نشون(?:م)? بده|نشان(?:م)? بده|نمایش بده)$/,"");
+    // Scribe sometimes drops the last phoneme of «کارتابل» or hears
+    // «تب استعلامات» as «تب اطلاعات». Only match a whole navigation command.
+    if(/^(?:برو|برگرد) (?:به |توی? )?(?:تب|طب) اطلاعات$/.test(s))return {kind:"open",page:"quotes"};
+    if(/^(?:برو|برگرد) (?:به |توی? )?کارتاب?$/.test(s))return {kind:"open",page:"tray"};
     const out={kind:"open"};
     const item=dest.match(/^(?:(بررسی سوابق|جست ?و?جو(?:ی)? هوشمند) )?قلم (اول|دوم|سوم|چهارم|پنجم|ششم|هفتم|هشتم|نهم|دهم|\d{1,2})$/);
     if(item&&verb)return {...out,page:item[1]?.startsWith("جست")?"smart":"history",line:Number(item[2])||ordinals.indexOf(item[2])+1};
