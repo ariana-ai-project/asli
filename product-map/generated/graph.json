@@ -1968,6 +1968,7 @@
     "POST legal:/usage"
    ],
    "tests": [
+    "backend/tamin-poshtibani/tests/director.test.mjs",
     "backend/tamin-poshtibani/tests/model-provider.test.mjs",
     "backend/tamin-poshtibani/tests/secure-admin.test.mjs"
    ],
@@ -2251,7 +2252,7 @@
    "title": "پوستهٔ پنل مدیر",
    "help": false,
    "places": [
-    "آرَن، دستیار مدیریت › عملیات مدیریت"
+    "دیده‌بان آریانا، دستیار مدیرعامل › عملیات مدیریت"
    ],
    "files": [
     "frontend/tamin-poshtibani/manager.html",
@@ -2581,7 +2582,7 @@
    "title": "گزارش‌ها",
    "help": true,
    "places": [
-    "آرَن، دستیار مدیریت › گزارش زنده، گفتگو و حافظهٔ خصوصی",
+    "دیده‌بان آریانا، دستیار مدیرعامل › گزارش زنده، گفتگو و حافظهٔ خصوصی",
     "پنل مدیر تدارکات (میز ارجاع) › گزارش‌ها"
    ],
    "files": [
@@ -2592,13 +2593,16 @@
     "frontend/tamin-poshtibani/director.js",
     "worker/director-auth.js",
     "worker/director.js",
+    "worker/executive.js",
     "worker/reports.js"
    ],
    "endpoints": [
+    "* /director/extend",
     "* /director/forget",
     "* /director/link",
     "* /director/login",
     "* /director/logout",
+    "* /director/pulse",
     "* /director/session",
     "GET /reports/meta",
     "GET /reports/status",
@@ -2632,6 +2636,7 @@
      "director_sessions",
      "director_turns",
      "events",
+     "executive_owners",
      "experts",
      "hist_imports",
      "holidays",
@@ -2707,6 +2712,7 @@
    "tables": {
     "w": [
      "assignments",
+     "director_links",
      "director_sessions",
      "director_turns",
      "push_out",
@@ -3327,6 +3333,7 @@
    ],
    "tests": [
     "backend/tamin-poshtibani/tests/codes.test.mjs",
+    "backend/tamin-poshtibani/tests/director.test.mjs",
     "backend/tamin-poshtibani/tests/supplier.test.mjs",
     "backend/tamin-poshtibani/tests/support.test.mjs"
    ],
@@ -4409,7 +4416,7 @@
   {
    "id": "p.director",
    "page": "frontend/tamin-poshtibani/director.html",
-   "title": "آرَن، دستیار مدیریت",
+   "title": "دیده‌بان آریانا، دستیار مدیرعامل",
    "who": "مدیر",
    "sections": [
     {
@@ -5713,6 +5720,7 @@
   "worker/discovery.js": "expert.smart",
   "worker/docx.js": "doc.office",
   "worker/estimate.js": "engine.structure",
+  "worker/executive.js": "manager.reports",
   "worker/expert-assistant.js": "expert.app",
   "worker/expert-voice.js": "expert.app",
   "worker/extract.js": "expert.quotes",
@@ -5835,6 +5843,21 @@
    }
   },
   {
+   "key": "* /director/extend",
+   "file": "worker/director.js",
+   "fn": "directorRoute",
+   "features": [
+    "manager.reports"
+   ],
+   "uses": [
+    "worker/http.js#HttpError"
+   ],
+   "tables": {
+    "r": [],
+    "w": []
+   }
+  },
+  {
    "key": "* /director/forget",
    "file": "worker/director.js",
    "fn": "directorRoute",
@@ -5877,7 +5900,7 @@
    "uses": [
     "worker/director-auth.js#directorLogin",
     "worker/director-auth.js#directorSession",
-    "worker/expert-voice.js#voiceRoute"
+    "worker/executive.js#companyCatalog"
    ],
    "tables": {
     "r": [],
@@ -5902,6 +5925,24 @@
    }
   },
   {
+   "key": "* /director/pulse",
+   "file": "worker/director.js",
+   "fn": "directorRoute",
+   "features": [
+    "manager.reports"
+   ],
+   "uses": [
+    "worker/executive.js#executivePulse",
+    "worker/expert-voice.js#voiceRoute"
+   ],
+   "tables": {
+    "r": [],
+    "w": [
+     "director_links"
+    ]
+   }
+  },
+  {
    "key": "* /director/session",
    "file": "worker/director.js",
    "fn": "directorRoute",
@@ -5909,6 +5950,10 @@
     "manager.reports"
    ],
    "uses": [
+    "worker/executive.js#companyIntent",
+    "worker/executive.js#companyReport",
+    "worker/executive.js#companyView",
+    "worker/executive.js#companyViews",
     "worker/expert-voice.js#limitAssistant",
     "worker/http.js#HttpError",
     "worker/reports.js#reportProjects",
@@ -15310,11 +15355,14 @@
   {
    "file": "backend/tamin-poshtibani/tests/director.test.mjs",
    "features": [
-    "manager.reports"
+    "legal.app",
+    "manager.reports",
+    "support.exp"
    ],
    "imports": [
     "backend/tamin-poshtibani/tests/run.mjs",
-    "worker/api.js"
+    "worker/api.js",
+    "worker/legal.js"
    ]
   },
   {

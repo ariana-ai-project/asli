@@ -68,7 +68,7 @@ export const FEATURES = [
   { id: "manager.alerts", endpoints: ["/settings", "/holidays"] },
   { id: "manager.asg", files: [`${F}assign-rules.mjs`], endpoints: ["POST /assign/ai", "POST /assign/ai-req", "POST /dispatch"] },
   { id: "manager.dl" },
-  { id: "manager.reports", files: [`${W}reports.js`,`${W}director-auth.js`,`${W}director.js`,`${F}director.html`,`${F}director.js`,`${F}director.css`,`${F}director-orb.js`,`${F}director-voice.js`], endpoints: ["/reports/*","/director/*"] },
+  { id: "manager.reports", files: [`${W}reports.js`,`${W}executive.js`,`${W}director-auth.js`,`${W}director.js`,`${F}director.html`,`${F}director.js`,`${F}director.css`,`${F}director-orb.js`,`${F}director-voice.js`], endpoints: ["/reports/*","/director/*"] },
   { id: "manager.log", files: [`${W}decisions.js`], endpoints: ["/decisions*", "GET /events", "/alarms*"] },
 
   /* ---------------- مکاتبات و تأمین‌کننده ---------------- */
@@ -194,7 +194,7 @@ export const PANELS = [
       { title: "✉️ قالب پیام", f: "expert.msgtpl" },
     ] },
   ] },
-  { id: "p.director", page: `${F}director.html`, title: "آرَن، دستیار مدیریت", who: "مدیر", sections: [
+  { id: "p.director", page: `${F}director.html`, title: "دیده‌بان آریانا، دستیار مدیرعامل", who: "مدیر", sections: [
     { title: "گزارش زنده، گفتگو و حافظهٔ خصوصی", f: "manager.reports" },
     { title: "عملیات مدیریت", f: "manager.app" },
   ] },

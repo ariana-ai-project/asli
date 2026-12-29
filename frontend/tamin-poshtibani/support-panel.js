@@ -24,7 +24,16 @@
 
   /* ---------- نشست ---------- */
   const SS = "tp.support";
-  const sess = {
+  const executiveFrame = window.parent !== window && new URLSearchParams(location.search).has("director");
+  let executiveSession;
+  if (executiveFrame) {
+    try { executiveSession = window.parent.directorSupportSession(window); } catch {}
+  }
+  const sess = executiveFrame ? {
+    get: () => executiveSession && executiveSession.exp > Date.now() ? executiveSession : null,
+    set: () => {},
+    clear() { executiveSession = null; window.parent.postMessage("director:logout", location.origin); }
+  } : {
     get() { try { const s = JSON.parse(sessionStorage.getItem(SS) || "null"); return s && s.token && s.exp > Date.now() ? s : null; } catch (_) { return null; } },
     set(s) { try { sessionStorage.setItem(SS, JSON.stringify({ token: s.token, exp: s.exp })); } catch (_) { /* حالت خصوصی — فقط تا بستن صفحه */ } },
     clear() { try { sessionStorage.removeItem(SS); } catch (_) { /* بی‌اهمیت */ } },

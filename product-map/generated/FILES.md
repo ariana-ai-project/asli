@@ -108,6 +108,7 @@
 | worker/discovery.js | expert.smart |
 | worker/docx.js | doc.office |
 | worker/estimate.js | engine.structure |
+| worker/executive.js | manager.reports |
 | worker/expert-assistant.js | expert.app |
 | worker/expert-voice.js | expert.app |
 | worker/extract.js | expert.quotes |

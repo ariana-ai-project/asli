@@ -1,4 +1,5 @@
 import { avalKey, limitAssistant, voiceRoute } from "./expert-voice.js";
+import {companyViews,companyCatalog,companyView,companyIntent,companyReport,executivePulse} from "./executive.js";
 import { HttpError } from "./http.js";
 import { directorLink,directorLogin,directorSession } from "./director-auth.js";
 import { reportProjects,projectOf,loadRangeRows,requestStatus } from "./reports.js";
@@ -19,7 +20,7 @@ const stages={waiting:"در انتظار ارجاع",working:"در حال انج
 const actions={end:"خاتمه",stop:"توقف",hold:"تعلیق",manual:"انجام دستی",supervise:"نظارت",open:"بازگشایی"};
 const events={...actions,ai_rate:"ارزیابی دستیار",ai_sup_cfg:"تنظیم نظارت هوشمند",ai_answer:"پاسخ دستیار",ai_optin:"فعال‌سازی دستیار",dispatch:"ارجاع و ارسال",reassign:"تغییر کارشناس",unassign:"لغو ارجاع",delete:"حذف",import:"ورود اکسل",close:"خاتمه",closed:"بستن",decision_requested:"درخواست تصمیم",decision_rejected:"رد تصمیم",viewed:"مشاهده درخواست",hist:"بررسی سوابق",smart:"جستجوی هوشمند",manual_quote:"ثبت دستی قیمت",quote_saved:"ذخیره استعلام",quote_deleted:"حذف استعلام",proforma:"پیش‌فاکتور",extract_applied:"انتقال از پیش‌فاکتور",commission:"کمیسیون",commission_ok:"تأیید کمیسیون",commission_result:"نتیجه کمیسیون",commission_table:"ساخت جدول کمیسیون",letter:"نامه",deliver:"تحویل",item_terms:"تنظیم شرایط",support_login:"ورود پشتیبانی",tender_new:"مناقصه جدید",tender_start:"آغاز مناقصه",tender_end:"پایان مناقصه",tender_invite:"دعوت به مناقصه",code_reset:"بازنشانی دسترسی",norm_ai:"ساختار هوشمند",ai_tick:"بررسی خودکار"};
 const roles={expert:"کارشناس",manager:"مدیر تدارکات",support:"پشتیبانی",supplier:"تأمین‌کننده",system:"سامانه",ai:"دستیار"};
-const states={submitted:"ارسال شده",new:"جدید",draft:"پیش‌نویس",ready:"آماده ارسال",pending:"در انتظار بررسی",final:"نهایی",returned:"برگشتی",rejected:"رد شده",approved:"تأیید شده",active:"فعال",ended:"پایان یافته",sent:"ارسال شده",proforma:"پیش‌فاکتور",cancelled:"لغو شده",open:"باز",closed:"بسته",stop:"متوقف",hold:"معلق"};
+const states={scheduled:"زمان‌بندی شده",submitted:"ارسال شده",new:"جدید",draft:"پیش‌نویس",ready:"آماده ارسال",pending:"در انتظار بررسی",final:"نهایی",returned:"برگشتی",rejected:"رد شده",approved:"تأیید شده",active:"فعال",ended:"پایان یافته",sent:"ارسال شده",proforma:"پیش‌فاکتور",cancelled:"لغو شده",open:"باز",closed:"بسته",stop:"متوقف",hold:"معلق"};
 const roleName=(actor,experts)=>{
   const [r,id]=String(actor||"system").split(":");
   return (r==="expert"&&experts.get(+id))||roles[r]||"سایر";
@@ -32,11 +33,11 @@ const allowed=(obj,key,fallback="")=>Object.hasOwn(obj,key)?key:fallback;
 const model="gpt-4.1-mini";
 // The model chooses a read-only report. It sees neither the database nor any
 // executable tools, credentials, raw event payloads, supplier chats or prices.
-async function interpret(env,q,previous) {
+async function interpret(env,q,previous,executive) {
   const key=avalKey(env);
   if(!key)return null;
   const instructions="سؤال فارسی مدیر خرید را به فیلتر گزارش تبدیل کن. داده یا آمار نساز. فقط JSON بده. view یکی از "+
-    JSON.stringify(views)+"، stage یکی از "+JSON.stringify(stages)+" یا خالی. project نام پروژه بدون واژه پروژه، expert نام کارشناس، supplier نام فروشنده، item نام کالا، request شماره درخواست به رشته، role یکی از manager support expert supplier، days تعداد روزهای اخیر، from و to تاریخ شمسی yyyy/mm/dd، follow برای ادامه گزارش قبل، chart یکی از bar یا line یا donut. اگر سؤال ربطی به گزارش ندارد یا عملیاتی می‌خواهد unsupported=true. فیلدهای نامعلوم خالی باشند. هرگز شناسه، نام یا فیلتر جدید نساز. برای سوال پیرو فقط تغییرات را بده.";
+    JSON.stringify(executive?{...views,...companyViews}:views)+"، stage یکی از "+JSON.stringify(stages)+" یا خالی. project نام پروژه بدون واژه پروژه، expert نام کارشناس، supplier نام فروشنده، item نام کالا، request شماره درخواست به رشته، role یکی از manager support expert supplier، days تعداد روزهای اخیر، from و to تاریخ شمسی yyyy/mm/dd، follow برای ادامه گزارش قبل، chart یکی از bar یا line یا donut. اگر سؤال ربطی به گزارش ندارد یا عملیاتی می‌خواهد unsupported=true. فیلدهای نامعلوم خالی باشند. هرگز شناسه، نام یا فیلتر جدید نساز. برای سوال پیرو فقط تغییرات را بده.";
   try{
     const r=await fetch("https://api.avalai.ir/v1/chat/completions",{method:"POST",redirect:"error",signal:AbortSignal.timeout(6000),
       headers:{"Content-Type":"application/json",Authorization:"Bearer "+key},
@@ -59,6 +60,7 @@ function parse(q,prev,projects,people,ai={}) {
   const role=match([[/مدیر (پشتیبانی|تدارکات)|مدیریت تدارکات/,"manager"],[/پشتیبان|مدیر پروژه|مدیر کمیسیون/,"support"],[/کارشناس/,"expert"],[/تامین ?کنند|فروشند/,"supplier"]]);
   const view=match([[/نتایج کمیسیون|نتیجه کمیسیون|برنده/,"results"],[/جدول های کمیسیون|جداول کمیسیون|گزارش کمیسیون/,"commission"],[/سوابق ارجاع|تاریخچه ارجاع/,"assignments"],[/رویداد|فعالیت|چه کار|چیکار|اقدام|چه کرد|اتفاق|لاگ|کارهای مدیر/,"activity"],[/تصمیم|منتظر تایید|تایید مدیر/,"decisions"],[/هشدار|اعلان|اخطار/,"alerts"],[/مناقصه|مناقصات/,"tenders"],[/پیام|مکاتبات|گفتگو/,"messages"],[/پیش ?فاکتور/,"files"],[/پاسخ تامین ?کنند|بی پاسخ|بدون پاسخ/,"suppliers"],[/قیمت|استعلام|تخفیف/,"quotes"],[/تامین ?کنند|فروشند|بدون پاسخ/,"suppliers"],[/روند|روزانه|ماهانه/,"trend"],[/اقلام|کالاها/,"items"],[/عملکرد کارشناس|تفکیک کارشناس|کارشناسان|بار کاری|کارشناس ها/,"experts"],[/مقایسه پروژه|پروژه ها|تفکیک پروژه/,"projects"],[/درخواست|پروژه|نمای کلی/,"requests"]]);
   f.view=view||allowed(views,ai.view)||f.view||"requests";
+  if(!companyView(f.view))delete f.term;
   if(specific.length>1&&(!view||view==="requests"))f.view="projects";
   if(role&&f.view==="activity")f.role=role;
   else if(f.view==="activity"&&allowed(roles,ai.role))f.role=ai.role;
@@ -94,6 +96,8 @@ function parse(q,prev,projects,people,ai={}) {
   f.pending=/منتظر|باز|در انتظار|بررسی نشده|نخوانده|دیده نشده/.test(q);
   f.unanswered=/بی پاسخ|بدون پاسخ|پاسخ نداد/.test(q);
   f.monthly=/ماهانه/.test(q);
+  f.deskOnly=/روی میز/.test(q);
+  f.ongoing=f.view==="tenders"&&/جاری|فعال/.test(q);
   return f;
 }
 
@@ -124,6 +128,7 @@ export async function makeReport(env,f,projects,people,page=0) {
     const as=assignments.get(r.id)||[],gs=goods.get(r.id)||[];
     if(f.expert&&!as.some(a=>expertIds.has(a.expert_id))&&!matches(r.sx,f.expert))continue;
     if(f.item&&!gs.some(g=>matches(g.title,f.item)))continue;
+    if(f.deskOnly&&!gs.some(g=>g.state==="open"))continue;
     const alive=gs.filter(g=>g.state==="open");
     const open=!!(r.n-r.nc-r.ns-r.nh>0);
     const current=as.filter(a=>a.dispatched_at&&!a.closed_at&&alive.some(i=>i.assignment_id===a.id));
@@ -138,7 +143,7 @@ export async function makeReport(env,f,projects,people,page=0) {
   const grouped=(values,get)=>[...groupBy(values,get)].map(([k,v])=>[k,v.length]).sort((a,b)=>b[1]-a[1]);
   const summary=rs=>[rs.length,count(rs,r=>r.open),count(rs,r=>r.stage==="working"),count(rs,r=>r.stage==="commission"),count(rs,r=>r.late),count(rs,r=>r.stage==="closed")];
   const [total,open,working,comm,late,closed]=summary(core);
-  const suffix=[f.projects?.join(" و "),f.request&&"درخواست "+f.request,f.expert,f.item,f.supplier,roles[f.role],stages[f.stage],firstDay&&"از "+firstDay,lastDay&&"تا "+lastDay].filter(Boolean).join(" · ");
+  const suffix=[f.deskOnly&&"میز خرید",f.ongoing&&"جاری",f.pending&&(f.view==="alerts"||f.view==="decisions")&&"در انتظار بررسی",f.projects?.join(" و "),f.request&&"درخواست "+f.request,f.expert,f.item,f.supplier,roles[f.role],stages[f.stage],firstDay&&"از "+firstDay,lastDay&&"تا "+lastDay].filter(Boolean).join(" · ");
   let title=views[f.view],columns=[],rows=[],chart=[],kpis=[],reply="",unit="ردیف",details="",links=[];
   const baseCols=["کل","باز","در حال انجام","کمیسیون","معوق","بسته"];
   const overview=()=>{
@@ -201,7 +206,7 @@ export async function makeReport(env,f,projects,people,page=0) {
     const [sql,label]=sources[f.view];unit=label;
     const scope=f.projects?.length||f.request||f.stage||f.item;
     const input=await all(db,sql+" ORDER BY at DESC");
-    const data=input.filter(r=>(!scope||dict.has(r.request_id))&&(!firstDay&&!lastDay||inRange(day(r.at)))&&
+    const data=input.filter(r=>(!f.ongoing||(r.state==="scheduled"&&r.start_at<=now&&r.end_at>now))&&(!scope||dict.has(r.request_id))&&(!firstDay&&!lastDay||inRange(day(r.at)))&&
       (!f.role||r.actor?.split(":")[0]===f.role)&&(!f.expert||expertIds.has(r.expert_id||(r.actor?.startsWith("expert:")&&Number(r.actor.split(":")[1]))))&&
       matches(r.supplier,f.supplier)&&(!f.item||!r.title||matches(r.title,f.item))&&
       !(f.pending&&((f.view==="decisions"&&(r.approved_at||r.rejected_at))||(f.view==="alerts"&&r.ack_m)))&&
@@ -258,8 +263,18 @@ export async function directorRoute(request,env,path,url,{requireManager,readJso
     await requireManager(request,env);
     return json(await directorLink(env,await readJson(request)));
   }
-  if(path==="/director/login")return json(await directorLogin(env,await readJson(request)));
+  if(path==="/director/login"){
+    const session=await directorLogin(env,await readJson(request));
+    return json({...session,catalog:session.executive?companyCatalog:[]});
+  }
   const grant=await directorSession(env,token),owner=grant.id;
+  if(path==="/director/pulse"||path==="/director/extend"){
+    if(!grant.executive)throw new HttpError("این بخش ویژهٔ مدیرعامل است.",403);
+    if(path==="/director/pulse")return json(await executivePulse(env));
+    const expires=Date.now()+90*86400000;
+    await db.prepare("UPDATE director_links SET expires=? WHERE id=?").bind(expires,owner).run();
+    return json({expires});
+  }
   const ex={id:"director-"+owner};
   if(["/director/listen","/director/speak"].includes(path))return voiceRoute(request,env,ex,path.replace("/director","/expert-assistant"),url,{json,readJson});
   if(path==="/director/logout"){
@@ -269,28 +284,58 @@ export async function directorRoute(request,env,path,url,{requireManager,readJso
     await db.prepare("DELETE FROM director_turns WHERE owner=?").bind(owner).run();return json({ok:true});
   }
   const history=await all(db,"SELECT asked,reply,filters,at FROM director_turns WHERE owner=? ORDER BY id DESC LIMIT 12",owner);
-  if(path==="/director/session")return json({history:history.map(({asked,reply,at})=>({asked,reply,at})),expires:grant.expires});
+  if(path==="/director/session")return json({history:history.map(({asked,reply,at,filters})=>{
+    const f=object(filters);
+    return {asked,reply,at,...(grant.executive&&companyView(f.view)&&f.term?{view:f.view,term:f.term}:{})};
+  }),expires:grant.expires});
   if(path!=="/director/ask")throw new HttpError("مسیر نامعتبر",404);
   const b=await readJson(request);
   limitAssistant(ex.id,b.refresh?"refresh":"director");
   const asked=trim(b.text,700),q=norm(asked),prev=object(history[0]?.filters);
-  if(!q&&!b.refresh)throw new HttpError("سؤال را بگویید یا بنویسید.",422);
+  if(b.view&&!companyView(b.view))throw new HttpError("عنوان گزارش معتبر نیست.",422);
+  const selected=companyView(b.view)?b.view:null;
+  const named=Object.keys(companyViews).find(k=>norm(companyViews[k])===q);
+  const domain=selected||named||companyIntent(q);
+  if(domain&&!grant.executive)throw new HttpError("این گزارش در دسترسی مدیرعامل قرار دارد.",403);
+  if(!q&&!b.refresh&&!selected)throw new HttpError("سؤال را بگویید یا بنویسید.",422);
   if(/یادت|گفتگوی قبل|گفت و گوی قبل|صحبت قبل|دفعه قبل|سوال قبلی|چه پرسیدم|چی پرسیدم|حافظه/.test(q))return json({reply:history.length?"آخرین درخواست شما «"+history[0].asked+"» بود. "+history[0].reply:"هنوز گزارشی در حافظه ندارم.",history:true});
-  if(/^(سلام|سلام ارن|سلام اریانا|راهنما|چه کارهایی می کنی|چه کار می کنی|کمک)([؟!، .]*)$/.test(q))return json({reply:"سلام، من آرَن هستم. نام پروژه یا شمارهٔ درخواست را بگویید، یا بخواهید عملکرد کارشناسان و تصمیم‌های کمیسیون را بررسی کنم."});
-  if(!b.refresh&&/حذف کن|بفرست|ارسال کن|تایید کن|رد کن|ارجاع بده|تغییر بده|ثبت کن|لغو کن|ببند|باز کن/.test(q)){
+  if(/^(سلام|سلام دیده بان|سلام دیده بان اریانا|سلام اریانا|راهنما|چه کارهایی می کنی|چه کار می کنی|کمک)([؟!، .]*)$/.test(q))return json({reply:"سلام و عرض ادب. به دیده‌بان آریانا خوش آمدید. لطفاً بفرمایید گزارش کدام بخش یا پروژه را خدمتتان ارائه کنم؟"});
+  if(grant.executive&&/پنل پشتیبانی|میز پشتیبانی|مرکز پشتیبانی/.test(q)&&/باز کن|وارد شو|برو/.test(q))return json({panel:"support",reply:"مرکز پشتیبانی در اختیار شماست."});
+  if(!b.refresh&&!domain&&/حذف کن|بفرست|ارسال کن|تایید کن|رد کن|ارجاع بده|تغییر بده|ثبت کن|لغو کن|ببند|باز کن/.test(q)){
     const panel=/تایید کن|رد کن|تصمیم|رویداد/.test(q)?"log":/مهلت هوشمند/.test(q)?"dl":/ارجاع هوشمند/.test(q)?"asg":/تنظیم اعلان/.test(q)?"alerts":/گزارش/.test(q)?"reports":/کارشناس جدید|مدیریت کارشناسان/.test(q)?"experts":"desk";
     return json({reply:"میز مدیریت باز شد. جزئیات عملیات را بررسی و تأیید کنید.",panel});
   }
   const [settings,people]=await Promise.all([getSettings(env),all(db,"SELECT id,name,label FROM experts")]);
   const projects=reportProjects(settings);
-  const direct=/^(وضعیت درخواست ها|نمای کلی|درخواست های باز|درخواست های عقب افتاده|عملکرد کارشناسان|مقایسه پروژه ها|رویدادها|هشدارها|نتایج کمیسیون|تصمیم های مدیریتی|وضعیت درخواست های پروژه هروی|روند درخواست ها|مکاتبات|مناقصات|پیش فاکتورها|سوابق ارجاع|استعلام قیمت|پاسخ تامین کنندگان|جدول های کمیسیون|فعالیت مدیر پشتیبانی|فعالیت پشتیبان|فعالیت کارشناسان)$/.test(q);
+  const direct=/^(اقلام خرید|فعالیت کارشناسان|مناقصات جاری|درخواست های باز روی میز|تصمیم های در انتظار|هشدارهای دیده نشده|وضعیت درخواست ها|نمای کلی|درخواست های باز|درخواست های عقب افتاده|عملکرد کارشناسان|مقایسه پروژه ها|رویدادها|هشدارها|نتایج کمیسیون|تصمیم های مدیریتی|وضعیت درخواست های پروژه هروی|روند درخواست ها|مکاتبات|مناقصات|پیش فاکتورها|سوابق ارجاع|استعلام قیمت|پاسخ تامین کنندگان|جدول های کمیسیون|فعالیت مدیر پشتیبانی|فعالیت پشتیبان|فعالیت کارشناسان)$/.test(q);
   const quick=/^(?:سلام[، ]+)?(?:وضعیت |وضعیت همه )?درخواست ?های? (?:پروژه )?هروی(?: چطور(?:ه| است)| چجوریه| چیه| رو بگو| را بگو| چه طوره)?[؟?.! ]*$/.test(q);
-  const ai=!b.refresh&&!direct&&!quick&&!b.detail?await interpret(env,asked,prev):null;
-  if(ai?.unsupported&&!/پروژه|درخواست|گزارش|کارشناس|کمیسیون|جدول|نمودار|استعلام|وضعیت|هشدار|تامین کننده/.test(q))return json({reply:"برای این پرسش گزارش قابل اتکایی ندارم. می‌توانید وضعیت پروژه، ارجاع‌ها، قیمت‌ها یا تصمیم‌ها را بپرسید."});
+  const ai=!b.refresh&&!direct&&!quick&&!b.detail&&!selected&&!named?await interpret(env,asked,prev,grant.executive):null;
+  if(!domain&&ai?.unsupported&&!/پروژه|درخواست|گزارش|کارشناس|کمیسیون|جدول|نمودار|استعلام|وضعیت|هشدار|تامین کننده/.test(q))return json({reply:"برای این پرسش گزارش قابل اتکایی ندارم. می‌توانید وضعیت پروژه، ارجاع‌ها، قیمت‌ها یا تصمیم‌ها را بپرسید."});
   const f=b.refresh?prev:b.detail&&/^\d{1,20}$/.test(b.detail)?{view:"items",request:b.detail,chart:"bar"}:parse(q,prev,projects,people,ai||{});
-  if(!Object.hasOwn(views,f.view))throw new HttpError("گزارشی برای به‌روزرسانی انتخاب نشده است.",422);
+  if(!b.refresh){
+    if(selected||named){
+      for(const key of Object.keys(f))delete f[key];
+      f.chart="bar";
+    }
+    const executiveView=domain||(companyView(ai?.view)?ai.view:null);
+    if(executiveView){
+      if(f.view!==executiveView)delete f.term;
+      f.view=executiveView;
+    }
+    if(companyView(f.view)){
+      if(!grant.executive)throw new HttpError("این گزارش ویژهٔ مدیرعامل است.",403);
+      if(selected)f.term=trim(b.term,80);
+      delete f.role;
+      if(f.stage&&!selected&&!named)throw new HttpError("لطفاً برای بررسی مرحلهٔ درخواست، گزارش وضعیت درخواست‌ها را انتخاب فرمایید.",422);
+    }
+  }
+  if(!domain&&!b.refresh&&!b.detail&&!direct&&!quick&&!ai&&f.view==="requests"&&!f.request&&!f.stage&&!f.projects?.length&&!/پروژه|درخواست|نمای کلی|مرور کلی|اوضاع شرکت|امار شرکت|وضعیت شرکت|خلاصه|نمودار|قبلی/.test(q))return json({reply:"لطفاً عنوان گزارش یا حوزهٔ مورد نظر را مشخص فرمایید. فهرست گزارش‌های موجود در مرکز گزارش‌ها در دسترس شماست."});
+  if(!Object.hasOwn(views,f.view)&&!(grant.executive&&companyView(f.view)))throw new HttpError("گزارشی برای به‌روزرسانی انتخاب نشده است.",422);
   if(b.refresh&&b.version&&b.version!==history[0]?.at)throw new HttpError("گزارش در نشست دیگری تغییر کرده است. دوباره سؤال کنید.",409);
-  const result=await makeReport(env,f,projects,people,Math.min(10000,Math.max(0,parseInt(b.page,10)||0)));
-  result.version=b.refresh?history[0]?.at:await remember(db,owner,asked,result.reply,f);
-  return json({...result,engine:ai?model:"database"});
+  const page=Math.min(100000,Math.max(0,parseInt(b.page,10)||0));
+  const result=companyView(f.view)
+    ?await companyReport(env,{...f,projectKeys:Object.fromEntries(projects.map(p=>[p.name,p.keys]))},page,{day,stamp})
+    :await makeReport(env,f,projects,people,page);
+  result.version=b.preview?null:b.refresh?history[0]?.at:await remember(db,owner,asked||companyViews[f.view],result.reply,f);
+  return json({...result,term:f.term||"",engine:ai?model:"database"});
 }

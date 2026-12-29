@@ -13,6 +13,7 @@
  * می‌آید: HMAC با رازِ سرور و هشِ رمز، پس عوض شدنِ رمز همهٔ نشانه‌های قبلی را باطل می‌کند.
  */
 import { HttpError } from "./http.js";
+import { directorSession } from "./director-auth.js";
 import { managerCode } from "./settings.js";
 import { queueStmt } from "./queue.js";
 import { pushStmt, EXPERT } from "./push.js";
@@ -139,6 +140,12 @@ export async function supportChangePass(env, body) {
 
 /** نگهبانِ همهٔ مسیرهای پشتیبانی — یک خواندن از settings */
 export async function requireSupport(request, env) {
+  const credential=request.headers.get("X-Support-Token")||"";
+  if(credential.startsWith("dir_")){
+    const session=await directorSession(env,credential);
+    if(!session.executive)throw new HttpError("این دسترسی ویژهٔ مدیرعامل است.",403);
+    return {role:"support",executive:true};
+  }
   const m = /^(\d{13})\.([0-9a-f]{64})$/.exec(T(request.headers.get("X-Support-Token")));
   if (!m) throw new HttpError("برای پنل پشتیبانی وارد نشده‌اید.", 401);
   if (Number(m[1]) < now()) throw new HttpError("نشست پشتیبانی تمام شده؛ دوباره وارد شوید.", 401);

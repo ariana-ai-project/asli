@@ -40,10 +40,11 @@
 | cr_turns | engine.strategy، infra.core | corr.main، engine.ai، sup.panel |
 | cr_units | — | engine.strategy، expert.picks، expert.smart، support.cr |
 | decisions | expert.detail، infra.core، manager.desk، manager.log | engine.ai، expert.ai، expert.picks، manager.reports، support.ai، support.req |
-| director_links | manager.reports | — |
+| director_links | manager.reports، notify.push | — |
 | director_sessions | manager.reports، notify.push | — |
 | director_turns | manager.reports، notify.push | — |
 | events | bot.team، corr.main، engine.ai، engine.records، engine.strategy، engine.tender، expert.account، expert.ai، expert.detail، expert.finalcall، expert.letter، expert.quotes، expert.smart، expert.terms، infra.core، login.tender، manager.desk، manager.experts، manager.log، sup.panel، support.ai، support.app، support.cm، support.cr، support.dl، support.finalcall، support.md، support.rank، support.rules، support.size، support.smartgate، support.sup، support.sw، support.td، tender.page | manager.reports، support.use |
+| executive_owners | — | manager.reports |
 | expert_scores | infra.core، manager.experts | engine.records، manager.desk، support.req |
 | experts | bot.team، engine.ai، expert.account، expert.ai، expert.alerts، expert.finalcall، infra.core، manager.experts، support.exp، support.finalcall | bot.sp، engine.records، engine.structure، engine.tender، expert.comm، expert.detail، expert.history، expert.letter، expert.quotes، expert.smart، expert.team، expert.terms، expert.tray، infra.auth، login.expert، login.supplier، login.tender، manager.asg، manager.desk، manager.import، manager.log، manager.reports، notify.alarms، notify.push، sup.panel، support.ai، support.app، support.cm، support.dl، support.fb، support.log، support.req، support.smartgate، support.td، support.use، tender.page |
 | final_call_sups | expert.finalcall، sup.panel | expert.comm، expert.letter |

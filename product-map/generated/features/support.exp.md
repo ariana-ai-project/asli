@@ -30,11 +30,12 @@
 نوشتن: experts
 خواندن: ai_agents، assignments، items، proformas، quotes، requests، sp_suppliers، sp_threads
 
-## تست‌ها (3)
+## تست‌ها (4)
 - codes.test.mjs
+- director.test.mjs
 - supplier.test.mjs
 - support.test.mjs
 
 ```
-node --test backend/tamin-poshtibani/tests/codes.test.mjs backend/tamin-poshtibani/tests/supplier.test.mjs backend/tamin-poshtibani/tests/support.test.mjs
+node --test backend/tamin-poshtibani/tests/codes.test.mjs backend/tamin-poshtibani/tests/director.test.mjs backend/tamin-poshtibani/tests/supplier.test.mjs backend/tamin-poshtibani/tests/support.test.mjs
 ```

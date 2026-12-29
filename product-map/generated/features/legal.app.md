@@ -38,10 +38,11 @@
 خواندن: —
 هم‌نویس‌های همین جدول‌ها: engine.structure، expert.comm، infra.access، infra.core، manager.import
 
-## تست‌ها (2)
+## تست‌ها (3)
+- director.test.mjs
 - model-provider.test.mjs
 - secure-admin.test.mjs
 
 ```
-node --test backend/tamin-poshtibani/tests/model-provider.test.mjs backend/tamin-poshtibani/tests/secure-admin.test.mjs
+node --test backend/tamin-poshtibani/tests/director.test.mjs backend/tamin-poshtibani/tests/model-provider.test.mjs backend/tamin-poshtibani/tests/secure-admin.test.mjs
 ```

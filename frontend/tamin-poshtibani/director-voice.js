@@ -25,7 +25,7 @@ window.directorVoice=({api,display,ask,interrupt,notice})=>{
         .then(r=>r.ok?r.blob():null).catch(()=>null));
     }
   }
-  const labels={idle:"برای شروع مکالمه، گوی را لمس کنید",init:"در حال آماده‌سازی میکروفون…",listen:"گوش می‌دهم…",think:"در حال بررسی…",speak:"آرَن در حال پاسخ است"};
+  const labels={idle:"برای گفتگو با دیده‌بان، گوی را لمس فرمایید",init:"در حال آماده‌سازی میکروفون…",listen:"بفرمایید، در خدمتم…",think:"در حال بررسی…",speak:"در حال ارائهٔ گزارش"};
   function state(next){
     mode=next;
     display(labels[next],call,next);
@@ -158,7 +158,7 @@ window.directorVoice=({api,display,ask,interrupt,notice})=>{
       if(answer?.error&&!answer.error.status?.toString().startsWith("4"))
         answer=await api("listen?model=scribe_v2",wav(t.frames,ctx.sampleRate),t.controller.signal);
       if(turn!==t)return;
-      if(!answer?.text)throw answer?.error||Error("دوباره بگویید.");
+      if(!answer?.text)throw answer?.error||Error("لطفاً دوباره بفرمایید.");
       t.controller.abort();turn=null;
       const text=answer.text.trim();
       if(/^(توقف|ساکت|صبر کن|کافیه)[.!؟ ]*$/.test(text)){listen();return;}

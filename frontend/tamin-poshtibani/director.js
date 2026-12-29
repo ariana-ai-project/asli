@@ -28,6 +28,44 @@ const colors=["#69ede0","#87b8ff","#c5a6ff","#72d4ff","#ffacbd","#a3e49a","#f8cf
 const examples=[["list","وضعیت درخواست‌ها"],["chart","مقایسه پروژه‌ها"],["people","عملکرد کارشناسان"],["warn","درخواست‌های عقب‌افتاده"]];
 const extra=["تصمیم‌های مدیریتی","نتایج کمیسیون","فعالیت مدیر پشتیبانی","فعالیت پشتیبان","رویدادها","استعلام قیمت","پاسخ تأمین‌کنندگان","مکاتبات","هشدارها","پیش‌فاکتورها","مناقصات","روند درخواست‌ها"];
 $("#prompts").innerHTML=examples.map(([k,t])=>'<button class="soft" data-ask="'+t+'">'+icon(k)+t+'</button>').join("");
+let access=null,pulseTimer;
+const baseReports=[...examples.map(x=>x[1]),...extra,"فعالیت کارشناسان","سوابق ارجاع","جدول‌های کمیسیون","اقلام خرید"];
+function browse(){
+  const q=$("#findReport").value.trim().replace(/‌/g," ");
+  const groups=new Map();
+  for(const entry of [...baseReports.map(title=>({title,group:"درخواست‌ها و گزارش‌های تدارکات"})),...(access?.catalog||[])]){
+    if(q&&!(entry.group+" "+entry.title).replace(/‌/g," ").includes(q))continue;
+    if(!groups.has(entry.group))groups.set(entry.group,[]);
+    groups.get(entry.group).push('<button data-ask="'+esc(entry.title)+'" data-source="'+esc(entry.view||"")+'">'+esc(entry.title)+'</button>');
+  }
+  $("#domains").innerHTML=Array.from(groups,([title,buttons])=>'<details '+(q||!access?.executive?"open":"")+'><summary>'+esc(title)+'<small>'+num(buttons.length)+' گزارش</small></summary><section>'+buttons.join("")+'</section></details>').join("")||"عنوانی با این عبارت پیدا نشد.";
+  $("#domains").scrollTop=0;
+}
+$("#catalogBtn").onclick=()=>{
+  voice.stop();$("#findReport").value="";browse();$("#catalog").showModal();
+};
+$("#findReport").oninput=browse;
+function validity(){
+  $("#expires").textContent="اعتبار لینک خصوصی تا "+new Date(access.linkExpires).toLocaleDateString("fa-IR",{dateStyle:"long",timeZone:"Asia/Tehran"});
+}
+$("#extend").onclick=async()=>{
+  if(!access?.executive||!confirm("اعتبار همین لینک خصوصی از امروز برای ۹۰ روز تمدید شود؟"))return;
+  try{const r=await api("extend");access.linkExpires=r.expires;validity();$("#extend").textContent="اعتبار لینک تمدید شد";}
+  catch(e){alert(e.message);}
+};
+async function pulse(){
+  const current=access;
+  if(!current?.executive||document.hidden||report||$("dialog[open]"))return;
+  try{
+    const snapshot=await api("pulse");
+    if(access!==current)return;
+    const items=[["open","باز در میز خرید","درخواست‌های باز روی میز"],["tenders","مناقصهٔ جاری","مناقصات جاری"],["pending","منتظر تصمیم","تصمیم‌های در انتظار"],["alerts","هشدار جدید","هشدارهای دیده نشده"]];
+    $("#pulse").innerHTML=items.map(([id,label,text])=>'<button data-ask="'+text+'"><b>'+num(snapshot[id])+'</b>'+label+'</button>').join("");
+    $("#pulse").hidden=false;$("#prompts").hidden=true;
+    $("#updated").textContent="آخرین به‌روزرسانی  ·  "+time(snapshot.at);
+  }catch{if(access===current)$("#updated").textContent="ارتباط با گزارش زنده برقرار نشد.";}
+}
+document.addEventListener("visibilitychange",()=>{if(!document.hidden){pulse();if(report)refresh(false);}});
 const key=location.hash.slice(1).replace(/^k=/,"");
 if(location.hash)history.replaceState(null,"",location.pathname);
 let token="",report=null,controller,refreshing,expiry,timer,toast,revision=0,style,sort=-1,sign=1,lastQuestion="";
@@ -56,7 +94,11 @@ const voice=window.directorVoice({api,ask,interrupt,notice:notify,display:(text,
   $("#mode").textContent=text;document.body.dataset.mode=mode;
 }});
 function lock(){
-  token="";voice.stop();document.body.className="locked";
+  token="";access=null;clearInterval(pulseTimer);voice.stop();
+  $("#domains").replaceChildren();$("#pulse").replaceChildren();$("#pulse").hidden=true;
+  $("#prompts").hidden=false;$("#updated").textContent="گزارش‌های زندهٔ شرکت";
+  $("#expires").textContent="";$("#findReport").value="";$("#brandSub").textContent="سامانهٔ مدیریت شرکت";$("#office").textContent="دفتر مدیرعامل";
+  document.body.className="locked";
   clearTimeout(expiry);clearInterval(timer);
   for(const d of $$("dialog[open]"))d.close();
   $("#desk iframe")?.remove();$("#report").hidden=true;$("#report").replaceChildren();
@@ -75,6 +117,11 @@ $("#login").onsubmit=async e=>{
   const b=$("#login button");b.disabled=true;$("#lockedNote").textContent="در حال بررسی…";
   try{
     const session=await api("login",{secret:key,pin});
+    access=session;
+    $("#office").textContent=session.executive?"دفتر مدیرعامل":"مدیریت تدارکات";
+    $("#brandSub").textContent=session.executive?"دفتر مدیرعامل":"مدیریت تدارکات";
+    $("#updated").textContent=session.executive?"در حال دریافت آمار شرکت…":"تدارکات و پشتیبانی";
+    if(session.executive)pulseTimer=setInterval(pulse,30000);
     token=session.token;$("#lockedNote").textContent="";
     document.body.classList.remove("locked");
     $("#orb").disabled=false;$("#online").innerHTML="<i></i> متصل";
@@ -89,7 +136,7 @@ function stateHome(){
   voice.stop();report=null;$("#report").hidden=true;
   $("#report").replaceChildren();document.body.classList.remove("reporting");
   $("#said").textContent="";$("#query").value="";
-  window.scrollTo(0,0);
+  window.scrollTo(0,0);pulse();
 }
 $("#talk").onclick=$("#orb").onclick=()=>{if(token)voice.toggle();};
 $("#hang").onclick=voice.stop;
@@ -98,7 +145,7 @@ $("#sound").onclick=e=>{
   e.currentTarget.setAttribute("aria-pressed",on);e.currentTarget.innerHTML=icon(on?"sound":"mute");
 };
 $("#composer").onsubmit=e=>{e.preventDefault();ask($("#query").value);};
-async function ask(text,detail=null){
+async function ask(text,detail=null,view=null,term=""){
   text=text.trim();
   if(!text||!token)return;
   if(/^(برگرد|صفحه اصلی|صفحه اول|خانه|برگرد به صفحه اصلی)[.!؟ ]*$/.test(text)){stateHome();return;}
@@ -109,7 +156,7 @@ async function ask(text,detail=null){
   $("#said").textContent=text;$("#query").value="";$("#send").disabled=true;
   const timeout=setTimeout(()=>{if(my===revision)controller?.abort();},25000);
   try{
-    const data=await api("ask",{text,detail},controller.signal);
+    const data=await api("ask",{text,detail,view,term},controller.signal);
     if(my!==revision||!token)return;
     $("#said").textContent=data.reply;$("#said").scrollTop=0;
     if(data.columns){
@@ -123,7 +170,7 @@ async function ask(text,detail=null){
   }finally{clearTimeout(timeout);if(my===revision){controller=null;$("#send").disabled=false;}}
 }
 async function refresh(force,page=report?.page){
-  if(!token||!report||controller||refreshing||document.hidden||(!force&&(voice.busy||$("dialog[open]")||$("#filter")?.value||document.activeElement?.tagName==="INPUT")))return;
+  if(!token||!report||controller||refreshing||document.hidden||(!force&&(voice.busy||$("dialog[open]")||$("#filter")?.value||($("#term")&&$("#term").value!==report.term)||document.activeElement?.tagName==="INPUT")))return;
   const ctl=refreshing=new AbortController(),old=report;
   try{
     const data=await api("ask",{refresh:true,version:old.version,page},ctl.signal);
@@ -143,30 +190,38 @@ function draw(animate){
   const d=report;
   document.body.classList.add("reporting");
   const area=$("#report");area.hidden=false;
+  area.classList.toggle("wideAmounts",d.kpis.some(([,v])=>num(v).length>5));
   const control=(id,k,title)=>'<button class="ic" id="'+id+'" title="'+title+'" aria-label="'+title+'">'+icon(k)+'</button>';
   area.innerHTML='<div class="bar"><div><h2>'+esc(d.title)+'</h2><p class="small">'+esc(d.suffix)+(d.suffix?" · ":"")+'آخرین به‌روزرسانی <b id="when">'+time(d.at)+'</b></p></div><div class="subactions">'+control("home","home","صفحه اول")+control("rf","refresh","به‌روزرسانی")+control("dl","down","خروجی CSV از صفحهٔ فعلی")+'</div></div>'+
     '<div class="overview"><div class="kpis">'+d.kpis.map(([k,v],i)=>'<div class="card" style="--tone:'+colors[i%8]+';animation-delay:'+i*50+'ms"><span>'+esc(k)+'</span><b data-val="'+Number(v)+'">'+num(v)+'</b></div>').join("")+'</div>'+
     '<div class="graph"><div class="bar"><h3>توزیع آماری</h3><div class="chips">'+[["bar","ستونی"],["line","خطی"],["donut","دایره‌ای"]].map(([k,t])=>'<button data-graph="'+k+'">'+t+'</button>').join("")+'</div></div><div class="plot"></div><p class="small" id="subset"></p></div></div>'+
     '<div class="sheet"><div class="bar"><h3>'+num(d.total)+' '+esc(d.unit)+'</h3><input id="filter" type="search" placeholder="جستجوی این صفحه…" aria-label="جستجو در این صفحه"></div><div class="scroll"><table><thead></thead><tbody></tbody></table></div><div class="foot bar"><span>'+esc(d.details)+'</span><div class="subactions">'+(d.page?'<button id="prev" class="soft">قبلی</button>':"")+(d.total>60?num(d.page+1)+" از "+num(Math.ceil(d.total/60)):"")+(d.total>(d.page+1)*60?'<button id="next" class="soft">بعدی</button>':"")+'</div></div></div>'+
     '<div class="choices">'+[...examples.map(x=>x[1]),...extra].map(t=>'<button class="soft" data-ask="'+t+'">'+t+'</button>').join("")+'</div>';
+  if(d.searchable)area.querySelector(".graph h3").textContent="توزیع ردیف‌ها";
   if(animate&&!matchMedia("(prefers-reduced-motion: reduce)").matches){
     const nodes=$$("[data-val]"),start=performance.now();
     const update=ts=>{
       const t=Math.min(1,Math.max(0,(ts-start)/740));
       nodes.forEach(el=>el.textContent=num(Math.round(Number(el.dataset.val)*(1-(1-t)**3))));
-      if(t<1&&report===d)requestAnimationFrame(update);
+      if(t<1&&report===d)requestAnimationFrame(update);else nodes.forEach(el=>el.textContent=num(el.dataset.val));
     };requestAnimationFrame(update);
   }
   $("#home").onclick=stateHome;
   $("#rf").onclick=()=>refresh(true);$("#dl").onclick=download;
-  $("#filter").oninput=table;
+  if(d.searchable){
+    const search=document.createElement("form");
+    search.className="reportSearch";
+    search.innerHTML='<input id="term" type="search" maxlength="80" aria-label="جست‌وجو در همهٔ ردیف‌ها" placeholder="جست‌وجو در همهٔ ردیف‌ها…"><button class="soft">جست‌وجو</button>';
+    $("#filter").replaceWith(search);$("#term").value=d.term||"";
+    search.onsubmit=e=>{e.preventDefault();ask(d.title,null,d.view,$("#term").value.trim());};
+  }else $("#filter").oninput=table;
   if($("#next"))$("#next").onclick=()=>refresh(true,d.page+1);
   if($("#prev"))$("#prev").onclick=()=>refresh(true,d.page-1);
   table();graph();
 }
 
 function visible(){
-  const q=$("#filter").value.trim();
+  const q=$("#filter")?.value.trim()||"";
   const data=report.rows.map((row,i)=>({row,id:report.links[i]})).filter(x=>x.row.join(" ").includes(q)||x.row.map(show).join(" ").includes(q));
   if(sort>=0)data.sort((a,b)=>sign*String(a.row[sort]??"").localeCompare(String(b.row[sort]??""),"fa",{numeric:true}));
   return data;
@@ -237,7 +292,7 @@ $("#history").onclick=async()=>{
   try{
     const before=token,session=await api("session");
     if(!token||before!==token)return;
-    $("#turns").innerHTML=session.history.map(h=>'<button data-ask="'+esc(h.asked)+'"><span class="small">'+date(h.at)+" · "+time(h.at)+'</span><br>'+esc(h.asked)+'<p>'+esc(h.reply)+'</p></button>').join("")||"هنوز گفتگویی ثبت نشده است.";
+    $("#turns").innerHTML=session.history.map(h=>'<button data-ask="'+esc(h.asked)+'" data-source="'+esc(h.view)+'" data-term="'+esc(h.term)+'"><span class="small">'+date(h.at)+" · "+time(h.at)+'</span><br>'+esc(h.asked)+'<p>'+esc(h.reply)+'</p></button>').join("")||"هنوز گفتگویی ثبت نشده است.";
     if(!$("#drawer").open)$("#drawer").showModal();
   }catch(e){notify(e.message);}
 };
@@ -246,16 +301,24 @@ $("#forget").onclick=async()=>{
   try{await api("forget");$("#turns").replaceChildren();$("#drawer").close();stateHome();}
   catch(e){alert(e.message);}
 };
-window.directorDeskToken=source=>source&&source===$("#desk iframe")?.contentWindow?token:"";
+const inDesk=(source,role)=>source&&source===$("#desk iframe")?.contentWindow&&$("#desk iframe").dataset.role===role;
+window.directorDeskToken=source=>inDesk(source,"manager")?token:"";
+window.directorSupportSession=source=>access?.executive&&inDesk(source,"support")?{token,exp:access.expires}:null;
 function openDesk(target="desk"){
   voice.stop();
   const d=$("#desk");
   if(!token||d.open)return;
   const child=document.createElement("iframe");
-  child.title="میز مدیریت";child.src="manager?director=1&tab="+encodeURIComponent(target);d.append(child);d.showModal();
+  const support=target==="support"&&access?.executive;
+  child.dataset.role=support?"support":"manager";
+  child.title=$("#desk b").textContent=support?"پشتیبانی و کمیسیون":"مدیریت تدارکات";
+  child.src=child.dataset.role+"?director=1&tab="+encodeURIComponent(target);d.append(child);d.showModal();
 }
-$("#manage").onclick=()=>openDesk();
-$("#desk").onclose=()=>{$("#desk iframe")?.remove();if(token)refresh(true);};
+$("#manage").onclick=()=>{
+  if(!access?.executive){openDesk();return;}
+  voice.stop();validity();$("#offices").showModal();
+};
+$("#desk").onclose=()=>{$("#desk iframe")?.remove();if(token){refresh(true);pulse();}};
 window.addEventListener("message",e=>{
   if(e.origin===location.origin&&e.source===$("#desk iframe")?.contentWindow&&e.data==="director:logout")$("#logout").click();
 });
@@ -263,7 +326,8 @@ document.addEventListener("click",e=>{
   const b=e.target.closest("button");if(!b||!token)return;
   const a=b.dataset;
   if("close" in a||a.ask)b.closest("dialog")?.close();
-  if(a.ask)ask(a.ask);
+  if(a.open){$("#offices").close();openDesk(a.open);}
+  if(a.ask)ask(a.ask,null,a.source||null,a.term||"");
   if(a.detail)ask("اقلام درخواست "+a.detail,a.detail);
   if(a.graph){style=a.graph;graph();}
   if(a.sort!=null){sign=sort===+a.sort?-sign:1;sort=+a.sort;table();}

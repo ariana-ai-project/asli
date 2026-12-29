@@ -43,11 +43,11 @@
   - اقلام، پیش‌فاکتور و تأیید بسته `items` → [corr.main](features/corr.main.md) — 18 مسیر، 24 تست | کد: correspond.js › render، correspond.js › askNote، correspond.js › capNote، correspond.js › negHtml، …
   - ✉️ قالب پیام → [expert.msgtpl](features/expert.msgtpl.md) — 4 مسیر، 2 تست
 
-## آرَن، دستیار مدیریت (p.director)
+## دیده‌بان آریانا، دستیار مدیرعامل (p.director)
 
 صفحه: `frontend/tamin-poshtibani/director.html` | کاربر: مدیر
 
-- گزارش زنده، گفتگو و حافظهٔ خصوصی → [manager.reports](features/manager.reports.md) — 13 مسیر، 3 تست
+- گزارش زنده، گفتگو و حافظهٔ خصوصی → [manager.reports](features/manager.reports.md) — 15 مسیر، 3 تست
 - عملیات مدیریت → [manager.app](features/manager.app.md) — 0 مسیر، 1 تست
 
 ## پنل مدیر تدارکات (میز ارجاع) (p.manager)
@@ -61,7 +61,7 @@
 - تنظیم اعلانات `alerts` → [manager.alerts](features/manager.alerts.md) — 4 مسیر، 4 تست | کد: manager.js › grp، manager.js › knob، manager.js › render
 - ارجاع هوشمند `asg` → [manager.asg](features/manager.asg.md) — 3 مسیر، 4 تست | کد: manager.js › grp، manager.js › knobL، manager.js › render
 - مهلت هوشمند `dl` → [manager.dl](features/manager.dl.md) — 0 مسیر، 0 تست | کد: manager.js › grp، manager.js › vDeadline، manager.js › render
-- گزارش‌ها `reports` → [manager.reports](features/manager.reports.md) — 13 مسیر، 3 تست | کد: manager.js › grp، manager.js › vReports، manager.js › render
+- گزارش‌ها `reports` → [manager.reports](features/manager.reports.md) — 15 مسیر، 3 تست | کد: manager.js › grp، manager.js › vReports، manager.js › render
 - تصمیم‌ها و رویدادها `log` → [manager.log](features/manager.log.md) — 6 مسیر، 5 تست | کد: manager.js › grp، manager.js › decCard، manager.js › render
 
 ## پنل پشتیبانی تدارکات (p.support)
@@ -70,7 +70,7 @@
 
 - ورود پشتیبانی `login` → [login.support](features/login.support.md) — 5 مسیر، 39 تست | کد: support-panel.js › render
 - درخواست‌ها `req` → [support.req](features/support.req.md) — 4 مسیر، 4 تست
-- کارشناسان `exp` → [support.exp](features/support.exp.md) — 4 مسیر، 3 تست | کد: support-panel.js › inp
+- کارشناسان `exp` → [support.exp](features/support.exp.md) — 4 مسیر، 4 تست | کد: support-panel.js › inp
 - مکاتبات `chat` → [support.chat](features/support.chat.md) — 3 مسیر، 5 تست | کد: support-panel.js › render
 - تأیید کمیسیون `cm` → [support.cm](features/support.cm.md) — 4 مسیر، 3 تست | کد: support-panel.js › vCm
   - 📏 برچسب اندازه و حداقل استعلام → [support.size](features/support.size.md) — 2 مسیر، 1 تست | کد: support-panel.js › vSize

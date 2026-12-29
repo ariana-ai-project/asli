@@ -97,3 +97,62 @@ test("each director shortcut selects its intended report and plural supplier for
   assert.equal(r.view,view,text);
  }
 });
+async function executive(){
+ const g=await grant();
+ db.raw.prepare("INSERT INTO executive_owners(owner,created) SELECT id,created FROM director_links WHERE id=?").run(g.id);
+ return {...await login(g),g};
+}
+test("CEO is a separate principal, with no delegation to a procurement session",async()=>{
+ const m=await login(await grant()),{g,token,executive:isCEO}=await executive();
+ const support=async token=>(await route(new Request("https://local.test/tamin-poshtibani/api/support/experts",{headers:{"X-Support-Token":token}}),env,{})).status;
+ assert.equal(isCEO,true);
+ assert.equal((await api("director/pulse",{},token)).status,200);
+ assert.equal((await api("director/pulse",{},m.token)).status,403);
+ assert.equal((await api("director/ask",{text:"امور حقوقی",view:"law"},m.token)).status,403);
+ assert.equal((await api("director/ask",{text:"امور حقوقی"},m.token)).status,403);
+ assert.equal(await support(m.token),403);
+ assert.equal(await support(token),200);
+ assert.equal((await api("director/link",{action:"revoke",id:g.id},"test-admin")).status,403);
+ assert.equal((await api("director/link",{action:"list"},"test-admin")).links.some(x=>x.id===g.id),false);
+ assert.equal((await api("director/extend",{},token)).status,200);
+ assert.equal((await api("director/extend",{},m.token)).status,403);
+ env.MANAGER_CODE="updated";
+ try{
+  assert.equal((await api("decisions",undefined,token)).status,200);
+  assert.equal((await api("decisions",undefined,m.token)).status,401);
+  assert.equal((await login(g)).executive,true);
+ }finally{env.MANAGER_CODE="test-admin";}
+ await api("director/logout",{},token);
+ assert.equal(await support(token),401);
+});
+test("executive catalog compiles every available projection, without credential columns",async()=>{
+ const {ensureLegalSchema}=await import("../../../worker/legal.js");
+ await ensureLegalSchema(env);
+ const {catalog}=await executive();
+ assert.ok(catalog.length>30);
+ let token;
+ for(const [i,{view,title}] of catalog.entries()){
+  if(i%15===0)token=(await executive()).token;
+  const r=await api("director/ask",{text:title,view},token);
+  assert.equal(r.status,200,view+" "+JSON.stringify(r));
+  assert.equal(r.view,view);
+  assert.ok(!r.unavailable,view);
+  assert.doesNotMatch(JSON.stringify(r),/password_hash|secret|pin_hash|pass_hash|token_hash/);
+ }
+});
+test("executive financial totals, server search, pagination and legal summaries",async()=>{
+ const {token}=await executive();
+ const run=body=>api("director/ask",body,token);
+ const insert=db.raw.prepare("INSERT INTO purchases(head,item_code,h,title,supplier,amount,amount_adj,qty,order_date) VALUES ('الف','1',?,?,'ب',100,125,1,'1404/09/10')");
+ for(let i=0;i<62;i++)insert.run(String(i),i===0?"بتن":"فولاد");
+ const r=await run({view:"spend",term:"فولاد"});
+ assert.equal(r.total,61);assert.equal(r.rows.length,60);
+ assert.deepEqual(r.kpis.map(k=>k[1]),[61,6100,7625]);
+ assert.equal((await run({refresh:true,version:r.version,page:1})).rows.length,1);
+ assert.equal((await run({view:"spend",term:"' OR 1=1"})).total,0);
+ assert.equal((await run({text:"مبلغ خرید از ۱۴۰۴/۱۰/۱۰"})).total,0);
+ db.raw.exec("INSERT INTO legal_chats(id,ws,title,created_at,updated_at,memory) VALUES ('abcdefghijk','private','نمونه',1,2,'hidden-test')");
+ const legal=await run({text:"امور حقوقی"});
+ assert.equal(legal.total,1);
+ assert.doesNotMatch(JSON.stringify(legal),/hidden-test|private/);
+});

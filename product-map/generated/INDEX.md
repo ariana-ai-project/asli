@@ -3,7 +3,7 @@
 > خودکار است؛ دستی ویرایش نکنید. منبع: `product-map/taxonomy.mjs` + کد. بازسازی: `node scripts/map/build.mjs`.
 > اثرِ یک تغییر: `node scripts/map/impact.mjs <فایل|فایل#تابع|مسیر|جدول|قابلیت>` یا `--changed`. راهنمای کامل: `product-map/README.md`.
 
-آمار: 78 قابلیت در 13 بخش | 188 فایل | 389 مسیر (288 در تست صدا زده می‌شوند) | 385 فراخوان پنل | 131 جدول | 100 تست
+آمار: 78 قابلیت در 13 بخش | 189 فایل | 391 مسیر (288 در تست صدا زده می‌شوند) | 385 فراخوان پنل | 132 جدول | 100 تست
 
 نقشه‌های دیگر: [PANELS.md](PANELS.md) پنل ← تب ← قابلیت | [BOTS.md](BOTS.md) دستور و دکمهٔ بات‌ها، Cron | کارتِ هر جریان: workflows/<شناسه>.md
 
@@ -88,7 +88,7 @@
 | [manager.experts](features/manager.experts.md) | کارشناسان | — | 10 (2) | 6 |
 | [manager.import](features/manager.import.md) | بارگذاری اکسل درخواست‌ها | import.js | 6 (5) | 3 |
 | [manager.log](features/manager.log.md) | تصمیم‌ها و رویدادها | w/decisions.js | 6 | 5 |
-| [manager.reports](features/manager.reports.md) | گزارش‌ها | director-orb.js، director-voice.js، director.css، director.html (+4) | 13 (11) | 3 |
+| [manager.reports](features/manager.reports.md) | گزارش‌ها | director-orb.js، director-voice.js، director.css، director.html (+5) | 15 (13) | 3 |
 
 ### مکاتبات (corr)
 
@@ -113,7 +113,7 @@
 | [support.cm](features/support.cm.md) | تأیید کمیسیون | cm-result.js، w/commission-result.js | 4 | 3 |
 | [support.cr](features/support.cr.md) | 🧭 استراتژی و دفتر | cr-admin.js، w/cr-api.js، w/sreg.js | 28 (3) | 9 |
 | [support.dl](features/support.dl.md) | 📥 تحویل‌های هوشمند | — | 3 | 2 |
-| [support.exp](features/support.exp.md) | کارشناسان | — | 4 | 3 |
+| [support.exp](features/support.exp.md) | کارشناسان | — | 4 | 4 |
 | [support.fb](features/support.fb.md) | ⭐ ارزیابی ربات | fb-admin.js، w/ai-feedback.js | 4 | 4 |
 | [support.finalcall](features/support.finalcall.md) | 📨 فراخوانِ پیش‌فاکتورِ رسمی | — | 2 | 1 |
 | [support.log](features/support.log.md) | گزارش رخدادها | — | 7 (1) | 4 |
@@ -185,6 +185,6 @@
 
 | شناسه | عنوان | فایل‌های صاحب | مسیر (بی‌تست) | تست |
 |---|---|---|---|---|
-| [legal.app](features/legal.app.md) | سامانهٔ حقوقی | w/legal-auth.js، w/legal-prompts.js، w/legal.js | 15 (15) | 2 |
+| [legal.app](features/legal.app.md) | سامانهٔ حقوقی | w/legal-auth.js، w/legal-prompts.js، w/legal.js | 15 (15) | 3 |
 
 فهرست‌های دیگر: [FILES.md](FILES.md) فایل ← قابلیت | [ENDPOINTS.md](ENDPOINTS.md) مسیر ← قابلیت | [TABLES.md](TABLES.md) جدول ← قابلیت | graph.json همه برای ماشین

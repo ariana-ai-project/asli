@@ -6,20 +6,19 @@
 <meta name="robots" content="noindex,nofollow,noarchive">
 <meta name="referrer" content="no-referrer">
 <meta name="theme-color" content="#04081a">
-<title>آرَن | دستیار مدیریت آریانا</title>
-<link rel="preload" href="Vazirmatn.woff2" as="font" type="font/woff2" crossorigin>
+<title>دیده‌بان آریانا | دفتر مدیرعامل</title>
+<link rel="icon" href="../assets/logo-new.jpg">
+<link rel="preload" href="Estedad.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="director.css">
 </head>
 <body class="locked">
 <div id="sky" aria-hidden="true"></div>
 <header class="top">
-  <div class="brand"><svg viewBox="0 0 52 46" fill="none" aria-hidden="true">
-   <path d="M3 40 23 5q3-5 6 0l20 35H37L26 20 15 40Z" stroke="#abdfff" stroke-width="2.4" stroke-linejoin="round"/>
-   <path d="m8 31 16 7 18-13-15 17-11-3Z" fill="#61f7ec"/><path d="M29 5 49 40 37 40 26 20Z" fill="#6897ff" opacity=".8"/>
-  </svg><div><b>آریانا</b><small>تونل سد آریانا</small></div></div>
+  <div class="brand"><img src="../assets/logo-new.jpg" alt="نشان تونل سد آریانا" width="56" height="56"><div><b>تونل سد آریانا</b><small id="brandSub">سامانهٔ مدیریت شرکت</small></div></div>
   <div class="tools"><time id="clock"></time><span id="online" class="pill"><i></i> دسترسی خصوصی</span>
     <div class="unlocked tools">
-      <button id="manage" class="soft" data-ico="grid">میز مدیریت</button>
+      <button id="catalogBtn" class="soft" data-ico="chart" aria-label="مرکز گزارش‌ها">مرکز گزارش‌ها</button>
+      <button id="manage" class="soft" data-ico="grid" aria-label="میزهای اجرایی">میزهای اجرایی</button>
       <button id="history" class="ic" aria-label="حافظه و گفتگوها" data-ico="history"></button>
       <button id="sound" class="ic" aria-label="صدای پاسخ" aria-pressed="true" data-ico="sound"></button>
       <button id="logout" class="ic" aria-label="خروج امن" data-ico="exit"></button>
@@ -29,35 +28,45 @@
 <main>
 <section id="stage">
   <div class="title">
-    <div class="kicker" dir="ltr">A R I A N A &nbsp; / &nbsp; I N T E L L I G E N C E</div>
-    <h1>آرَن<span>،</span> دستیار مدیریت</h1>
+    <div class="kicker" id="office">دفتر مدیرعامل</div>
+    <h1>دیده‌بان <span>آریانا</span></h1>
   </div>
   <div id="field">
     <canvas id="wave" aria-hidden="true"></canvas>
-    <button id="orb" aria-label="شروع مکالمه صوتی" aria-pressed="false" disabled><canvas id="plasma"></canvas><span class="orbit"></span><span class="orbit second"></span></button>
+    <button id="orb" aria-label="شروع مکالمه صوتی" aria-pressed="false" disabled><canvas id="plasma"></canvas></button>
   </div>
   <div id="access">
-    <form id="login"><label for="pin" id="pinLabel">رمز ورود مدیریت را وارد کنید</label>
+    <form id="login"><label for="pin" id="pinLabel">لطفاً رمز ورود را وارد فرمایید</label>
       <div class="pin"><input id="pin" dir="ltr" type="password" maxlength="12" placeholder="••••" inputmode="numeric" autocomplete="off" required><button data-ico="arrow" aria-label="ورود"></button></div>
     </form>
     <p id="lockedNote" role="status"></p>
   </div>
   <div class="unlocked" id="liveIntro">
-    <div id="mode" role="status">برای شروع مکالمه، گوی را لمس کنید</div>
+    <div id="mode" role="status">برای شروع گفتگو، گوی را لمس فرمایید</div>
     <button id="hang" hidden data-ico="stop">قطع مکالمه</button>
     <div id="said"></div>
   </div>
 </section>
 <section id="report" hidden></section>
 <div class="unlocked" id="floor">
+  <div id="pulse" hidden></div>
   <div id="prompts"></div>
-  <form id="composer"><button id="talk" class="ic" type="button" aria-label="مکالمه" data-ico="mic"></button><input id="query" placeholder="از آرَن بپرسید…" maxlength="700" autocomplete="off" aria-label="سؤال مدیریت">
+  <form id="composer"><button id="talk" class="ic" type="button" aria-label="مکالمه" data-ico="mic"></button><input id="query" placeholder="چه گزارشی را مایلید بررسی کنیم؟" maxlength="700" autocomplete="off" aria-label="سؤال مدیریت">
     <button id="send" data-ico="arrow" aria-label="ارسال"></button></form>
-  <div id="caption">تدارکات و پشتیبانی<span>✧</span> گزارش زنده</div>
+  <div id="caption"><span id="updated">گزارش‌های زندهٔ شرکت</span></div>
 </div>
 </main>
+<dialog id="catalog"><div class="bar"><h2>مرکز گزارش‌ها</h2><button class="ic" data-close data-ico="cross" aria-label="بستن"></button></div>
+  <input id="findReport" type="search" placeholder="جست‌وجو در عنوان گزارش‌ها…" aria-label="جست‌وجوی گزارش">
+  <div id="domains"></div>
+</dialog>
+<dialog id="offices"><div class="bar"><h2>میزهای اجرایی</h2><button class="ic" data-close data-ico="cross" aria-label="بستن"></button></div>
+  <button class="office" data-open="desk" data-ico="list">مدیریت تدارکات و ارجاع خرید</button>
+  <button class="office" data-open="support" data-ico="grid">پشتیبانی، نظارت و کمیسیون</button>
+  <p class="small" id="expires"></p><button class="soft" id="extend">تمدید اعتبار لینک خصوصی برای ۹۰ روز</button>
+</dialog>
 <dialog id="drawer"><div class="bar"><h2>حافظه و گفتگوها</h2><button class="ic" data-close data-ico="cross" aria-label="بستن"></button></div><div id="turns"></div><button class="soft" id="forget" data-ico="trash">پاک کردن حافظه</button></dialog>
-<dialog id="desk"><div class="bar"><b>میز مدیریت</b><button class="soft" data-close data-ico="cross">برگشت به آرَن</button></div></dialog>
+<dialog id="desk"><div class="bar"><b>میز مدیریت</b><button class="soft" data-close data-ico="cross">بازگشت به دیده‌بان</button></div></dialog>
 <div id="toast" role="alert" hidden></div>
 <script src="director-orb.js"></script>
 <script src="assistant-duplex.js"></script>

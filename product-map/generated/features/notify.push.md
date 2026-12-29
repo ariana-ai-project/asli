@@ -25,7 +25,7 @@
 متغیرهای Worker (نام): SITE_ORIGIN، TG_IGNORE_HOURS، VAPID_PRIVATE_KEY، VAPID_PUBLIC_KEY
 
 ## جدول‌ها
-نوشتن: assignments، director_sessions، director_turns، push_out، push_subs، settings، sp_tg، sp_threads
+نوشتن: assignments، director_links، director_sessions، director_turns، push_out، push_subs، settings، sp_tg، sp_threads
 خواندن: experts، items، quotes، sp_lines، sp_msgs، sp_phones
 هم‌نویس‌های همین جدول‌ها: manager.reports
 

@@ -5,10 +5,12 @@
 |---|---|---|
 | `* /assignments/{}/final-call` | expert.finalcall | w/api.js › route |
 | `* /cr/doc` | support.cr | w/cr-api.js › crRoute |
+| `* /director/extend` | manager.reports | w/director.js › directorRoute |
 | `* /director/forget` | manager.reports | w/director.js › directorRoute |
 | `* /director/link` | manager.reports | w/director.js › directorRoute |
 | `* /director/login` | manager.reports | w/director.js › directorRoute |
 | `* /director/logout` | manager.reports | w/director.js › directorRoute |
+| `* /director/pulse` | manager.reports | w/director.js › directorRoute |
 | `* /director/session` | manager.reports | w/director.js › directorRoute |
 | `* /expert-assistant/ask` | expert.app | w/expert-assistant.js › assistantRoute |
 | `* /expert-assistant/confirm` | expert.app | w/expert-assistant.js › assistantRoute |

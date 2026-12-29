@@ -23,6 +23,7 @@ function makeVolume(){
   varying vec2 uv;
   uniform float t;
   uniform float voice;
+  uniform float px;
   mat2 rot(float a){float x=cos(a),y=sin(a);return mat2(x,y,-y,x);}
   float cloud(vec3 p){
     vec3 b=sin(p.yzx*1.94+t*.21);
@@ -32,15 +33,19 @@ function makeVolume(){
   void main(){
     float r=length(uv);
     float e=1.-r;
-    float rim=exp(-abs(e)*34.);
-    vec3 blue=vec3(.11,.35,1.);
-    vec3 aqua=vec3(.1,1.,.96);
-    vec3 violet=vec3(.69,.15,1.);
-    vec3 n=vec3(uv,sqrt(max(0.,1.-r*r)));
+    float rim=exp(-abs(e)*24.);
+    vec3 blue=vec3(.06,.32,1.);
+    vec3 aqua=vec3(.08,.98,1.);
+    vec3 violet=vec3(.47,.19,1.);
+    vec3 n=vec3(uv,sqrt(max(.0,1.-r*r)));
     vec3 hue=mix(aqua,violet,smoothstep(-.86,.8,uv.x+uv.y*.42));
-    if(r>1.){
-      gl_FragColor=vec4(hue+.18*rim,.55*rim+.17*exp(8.*e));return;
-    }
+    // Resolve the silhouette analytically, including pixels on both sides
+    // of the sphere. Multisampling alone cannot smooth an edge inside a quad.
+    float aa=max(px*1.35,.0024);
+    vec3 glow=hue+vec3(.36,.44,.55)*rim;
+    float halo=.65*rim+.18*exp(-abs(e)*8.);
+    if(e < -aa){gl_FragColor=vec4(glow,halo);return;}
+    float edge=smoothstep(-aa,aa,e);
     vec3 col=vec3(.016,.04,.16)+.11*blue*(1.-n.z);
     vec3 p;
     for(int k=0;k<8;k++){
@@ -62,8 +67,10 @@ function makeVolume(){
     col+=.24*exp(-abs(g-.17)*29.)*mix(hue,vec3(1.),.52);
     col+=vec3(.54,.87,1.)*pow(max(0.,dot(n,normalize(vec3(-.57,.79,.27)))),24.);
     col+=vec3(.47,.1,.77)*pow(max(0.,dot(n,normalize(vec3(.71,-.6,.24)))),14.);
-    col+=.48*exp(-abs(e-.014)*155.);
-    gl_FragColor=vec4(1.-exp(-col*1.22),1.);
+    col+=vec3(.72,.92,1.)*exp(-abs(e-.017)*83.);
+    vec3 body=1.-exp(-col*1.11);
+    body=mix(min(glow,vec3(1.)),body,smoothstep(0.,.042,e));
+    gl_FragColor=vec4(mix(glow,body,edge),mix(halo,1.,edge));
   }`);
   gl.linkProgram(program);
   if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));
@@ -72,9 +79,10 @@ function makeVolume(){
   gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);
   const p=gl.getAttribLocation(program,"p");
   gl.enableVertexAttribArray(p);gl.vertexAttribPointer(p,2,gl.FLOAT,false,0,0);
+  const pixel=gl.getUniformLocation(program,"px");
   const time=gl.getUniformLocation(program,"t"),voice=gl.getUniformLocation(program,"voice");
   return ()=>{
-    gl.viewport(0,0,c.width,c.height);
+    gl.viewport(0,0,c.width,c.height);gl.uniform1f(pixel,2.76/c.width);
     gl.uniform1f(time,theta);gl.uniform1f(voice,level);gl.drawArrays(gl.TRIANGLES,0,3);
   };
 }
@@ -86,14 +94,17 @@ if(!render){
 const ctx=w.getContext("2d"),tau=Math.PI*2;
 let W,H,g,prior=0;
 function resize(){
-  const ratio=Math.min(2,devicePixelRatio||1);
-  c.width=c.height=Math.min(580,Math.max(156,Math.round(c.clientWidth*ratio)));
+  const ratio=Math.min(3,Math.max(1.5,devicePixelRatio||1));
+  const size=Math.min(1320,Math.max(210,Math.ceil(c.clientWidth*ratio*1.16)));
+  if(c.width!==size||c.height!==size)c.width=c.height=size;
   W=w.clientWidth;H=w.clientHeight;w.width=W*ratio;w.height=H*ratio;
   ctx.setTransform(ratio,0,0,ratio,0,0);
   g=ctx.createLinearGradient(0,0,W,0);
-  ["#58effd","#5fe8ff","#82a2ff","#ae7aff","#e590ff"].forEach((v,i)=>g.addColorStop(i/4,v));
+  ["#378cec","#6df6ff","#8aaaff","#997cff","#5799ff"].forEach((v,i)=>g.addColorStop(i/4,v));
 }
-new ResizeObserver(resize).observe(w);resize();
+const observeSize=new ResizeObserver(resize);
+observeSize.observe(w);observeSize.observe(c);
+window.addEventListener("resize",resize);resize();
 function wave(){
   ctx.clearRect(0,0,W,H);ctx.strokeStyle=g;
   const amp=H*(.118+.066*level),t=theta*.7;
@@ -106,7 +117,7 @@ function wave(){
     }
     for(let i=-16;i<=17;i++){
       const s=i/17;
-      ctx.globalAlpha=i===0?.85:.024+.083*Math.pow(1-Math.abs(s),2);
+      ctx.globalAlpha=i===0?.74:.016+.072*Math.pow(1-Math.abs(s),2);
       ctx.lineWidth=i===0?1.35:.75;
       ctx.beginPath();
       for(let x=0;x<=W+4;x+=4)ctx.lineTo(x,y(x/W,s));
@@ -118,6 +129,26 @@ function wave(){
       ctx.globalAlpha=.24+.36*Math.pow(Math.sin(i+t),2);
       ctx.beginPath();ctx.arc(W*u,y(u,Math.sin(i*31.94)*1.12)+7*Math.sin(i+theta),.44+(i%17===2?.95:0),0,tau);ctx.fill();
     }
+  }
+  // Two fine elliptical paths rendered in physical pixels instead of
+  // rotating a rasterized dashed CSS border around the sphere.
+  if(!document.body.classList.contains("reporting")){
+    const r=c.clientWidth/2.76*(1+level*.084);
+    ctx.save();ctx.translate(W/2,H/2);
+    for(let j=0;j<2;j++){
+      const radius=r*(1.115+j*.115),a=t*(j?-.38:.6)+j*2.7;
+      ctx.globalAlpha=.16;ctx.lineWidth=.85;ctx.strokeStyle=j?"#82aaff":"#8aeaff";
+      ctx.beginPath();ctx.arc(0,0,radius,0,tau);ctx.stroke();
+      for(let i=0;i<32;i++){
+        const angle=a-(j?-1:1)*i*.016;
+        ctx.globalAlpha=.7*(1-i/32);ctx.lineWidth=1.3;
+        ctx.beginPath();ctx.arc(0,0,radius,angle-.009,angle+.009);ctx.stroke();
+      }
+      ctx.fillStyle=j?"#bbaeff":"#85ffff";ctx.shadowColor=ctx.fillStyle;ctx.shadowBlur=10;
+      ctx.globalAlpha=.94;ctx.beginPath();ctx.arc(radius*Math.cos(a),radius*Math.sin(a),j?2:2.7,0,tau);ctx.fill();
+      ctx.shadowBlur=0;
+    }
+    ctx.restore();
   }
   ctx.globalAlpha=1;
 }
