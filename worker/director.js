@@ -1,3 +1,4 @@
+import { identify, localFocus, meanings, milestones, simpleProgress } from "./director-progress.js";
 import { avalKey, limitAssistant, voiceRoute } from "./expert-voice.js";
 import {companyViews,companyCatalog,companyView,companyIntent,companyReport,executivePulse} from "./executive.js";
 import { HttpError } from "./http.js";
@@ -15,7 +16,7 @@ function day(ms) {
   return [d.year,d.month,d.day].join("/");
 }
 const stamp=ms=>ms?day(ms)+" "+new Date(ms+12600000).toISOString().slice(11,16):"—";
-const views={requests:"وضعیت درخواست‌ها",projects:"مقایسه پروژه‌ها",experts:"عملکرد کارشناسان",items:"اقلام خرید",activity:"رویدادها",quotes:"استعلام قیمت",suppliers:"پاسخ تأمین‌کنندگان",decisions:"تصمیم‌های مدیریتی",alerts:"هشدارها",results:"نتایج کمیسیون",tenders:"مناقصات",files:"پیش‌فاکتورها",messages:"مکاتبات",trend:"روند درخواست‌ها",assignments:"سوابق ارجاع",commission:"جدول‌های کمیسیون"};
+const views={progress:"پیشرفت و نتیجهٔ کار کارشناسان",requests:"وضعیت درخواست‌ها",projects:"مقایسه پروژه‌ها",experts:"عملکرد کارشناسان",items:"اقلام خرید",activity:"رویدادها",quotes:"استعلام قیمت",suppliers:"پاسخ تأمین‌کنندگان",decisions:"تصمیم‌های مدیریتی",alerts:"هشدارها",results:"نتایج کمیسیون",tenders:"مناقصات",files:"پیش‌فاکتورها",messages:"مکاتبات",trend:"روند درخواست‌ها",assignments:"سوابق ارجاع",commission:"جدول‌های کمیسیون"};
 const stages={waiting:"در انتظار ارجاع",working:"در حال انجام",commission:"در کمیسیون",hold:"معلق",closed:"بسته شده",stop:"متوقف شده",open:"باز",late:"عقب‌افتاده"};
 const actions={end:"خاتمه",stop:"توقف",hold:"تعلیق",manual:"انجام دستی",supervise:"نظارت",open:"بازگشایی"};
 const events={...actions,ai_rate:"ارزیابی دستیار",ai_sup_cfg:"تنظیم نظارت هوشمند",ai_answer:"پاسخ دستیار",ai_optin:"فعال‌سازی دستیار",dispatch:"ارجاع و ارسال",reassign:"تغییر کارشناس",unassign:"لغو ارجاع",delete:"حذف",import:"ورود اکسل",close:"خاتمه",closed:"بستن",decision_requested:"درخواست تصمیم",decision_rejected:"رد تصمیم",viewed:"مشاهده درخواست",hist:"بررسی سوابق",smart:"جستجوی هوشمند",manual_quote:"ثبت دستی قیمت",quote_saved:"ذخیره استعلام",quote_deleted:"حذف استعلام",proforma:"پیش‌فاکتور",extract_applied:"انتقال از پیش‌فاکتور",commission:"کمیسیون",commission_ok:"تأیید کمیسیون",commission_result:"نتیجه کمیسیون",commission_table:"ساخت جدول کمیسیون",letter:"نامه",deliver:"تحویل",item_terms:"تنظیم شرایط",support_login:"ورود پشتیبانی",tender_new:"مناقصه جدید",tender_start:"آغاز مناقصه",tender_end:"پایان مناقصه",tender_invite:"دعوت به مناقصه",code_reset:"بازنشانی دسترسی",norm_ai:"ساختار هوشمند",ai_tick:"بررسی خودکار"};
@@ -37,12 +38,17 @@ async function interpret(env,q,previous,executive) {
   const key=avalKey(env);
   if(!key)return null;
   const instructions="سؤال فارسی مدیر خرید را به فیلتر گزارش تبدیل کن. داده یا آمار نساز. فقط JSON بده. view یکی از "+
-    JSON.stringify(executive?{...views,...companyViews}:views)+"، stage یکی از "+JSON.stringify(stages)+" یا خالی. project نام پروژه بدون واژه پروژه، expert نام کارشناس، supplier نام فروشنده، item نام کالا، request شماره درخواست به رشته، role یکی از manager support expert supplier، days تعداد روزهای اخیر، from و to تاریخ شمسی yyyy/mm/dd، follow برای ادامه گزارش قبل، chart یکی از bar یا line یا donut. اگر سؤال ربطی به گزارش ندارد یا عملیاتی می‌خواهد unsupported=true. فیلدهای نامعلوم خالی باشند. هرگز شناسه، نام یا فیلتر جدید نساز. برای سوال پیرو فقط تغییرات را بده.";
+    JSON.stringify(executive?{...views,...companyViews}:views)+"، stage یکی از "+JSON.stringify(stages)+" یا خالی. project نام پروژه بدون واژه پروژه، expert نام کارشناس، supplier نام فروشنده، item نام کالا، request شماره درخواست به رشته، role یکی از manager support expert supplier، days تعداد روزهای اخیر، from و to تاریخ شمسی yyyy/mm/dd، follow برای ادامه گزارش قبل، chart یکی از bar یا line یا donut. اگر سؤال ربطی به گزارش ندارد یا عملیاتی می‌خواهد unsupported=true. فیلدهای نامعلوم خالی باشند. هرگز شناسه، نام یا فیلتر جدید نساز. برای سوال پیرو فقط تغییرات را بده."+
+    " مقصود مدیریتی را تشخیص بده ولو اصطلاح سامانه در پرسش نیست. ابتدا موضوع شمارش، سپس اقدام، مرحله، شخص و محدوده را مشخص کن. "+
+    "کارتابل و کارهای روی دست = requests باز، عقب‌ماندگی از موعد = late، کار چه کسی چقدر است = experts، چه کرد = activity، دعوت بی‌جواب = suppliers با unanswered=true، تصمیم منتظر امضا یا هشدار خوانده‌نشده pending=true. "+
+    "برای خروجی کار، کارهای به ثمر رسیده، نهایی‌سازی یا عبور درخواست از یک مرحله، view=progress و focus یکی از "+JSON.stringify(meanings)+
+    ". نهایی کردن درخواست به تنهایی overview است. بسته شدن رسمی فقط با تصریح به خاتمه. رسیدن به کمیسیون با تصویب یا چراغ سبز کمیسیون فرق دارد. برای خروجی کار یک نفر از progress با overview استفاده کن. تایید نهایی قیمت یا استعلام با تایید همه اقلام در کمیسیون فرق دارد. "+
+    "نام شخص یا کالایی که صریح گفته نشده نساز. ضمیر و عبارت کوتاه را به موضوع و فیلترهای گزارش قبل وصل کن، برای زیرمجموعهٔ قبلی subset=true. برای مقایسه یا رتبه‌بندی پیشرفت کارشناسان byExpert=true و در صورت شمارش ردیف استعلام byLines=true؛ برای کمترین ascending=true. برای موضوع تازه follow=false. اگر چند معنی ناسازگار وجود دارد و مقایسه مراحل جواب نمی‌دهد clarify=true. معنای عبارت از تطابق واژه مهم‌تر است.";
   try{
     const r=await fetch("https://api.avalai.ir/v1/chat/completions",{method:"POST",redirect:"error",signal:AbortSignal.timeout(6000),
       headers:{"Content-Type":"application/json",Authorization:"Bearer "+key},
       body:JSON.stringify({model,temperature:0,max_tokens:240,store:false,response_format:{type:"json_object"},
-        messages:[{role:"system",content:instructions},{role:"user",content:JSON.stringify({previous:previous?.view||null,question:q})}]})});
+        messages:[{role:"system",content:instructions},{role:"user",content:JSON.stringify({previous:previous?.view?{view:previous.view,focus:previous.focus,stage:previous.stage,hasExpert:!!previous.expert,hasProject:!!previous.projects,hasPeriod:!!(previous.days||previous.from||previous.to),pending:previous.pending,unanswered:previous.unanswered}:null,question:q})}]})});
     if(!r.ok){await r.body?.cancel();return null;}
     const v=JSON.parse((await r.json()).choices[0].message.content);
     return v&&typeof v==="object"&&!Array.isArray(v)?v:null;
@@ -81,15 +87,19 @@ function countAnswer(f,r) {
 
 function parse(q,prev,projects,people,ai={}) {
   const specific=projects.filter(p=>[p.name,...p.keys].some(k=>mentions(q,k))).map(p=>p.name);
-  const expert=people.find(e=>[e.name,e.label].some(k=>!["کارشناس","کارشناس خرید","خرید"].includes(norm(k))&&mentions(q,k)));
+  const expert=identify(q,people,norm,ai.expert).person;
   const req=q.match(/(?:درخواست|شماره|کد)\s*(?:شماره\s*)?([0-9]{5,14})(?![\/0-9])/)?.[1]||q.match(/^\d{5,14}$/)?.[0];
   const reset=/کل شرکت|همه پروژه|کل پروژه|کل سامانه|از اول|بدون فیلتر|نمای کلی|گزارش کلی/.test(q);
-  const follow=!reset&&!!prev&&(ai.follow===true||/همین|قبلی|اون|همون|اینا|از بین|همینها|^فقط|^حالا|^بعدش|هاش|شون|هایش|^نمودار|^جدول(?! های کمیسیون)|^مقایسه کن|^و |چندتاش|^بازها|^کدوما|^تفکیک|^پس /.test(q));
+  const follow=!reset&&!!prev&&(ai.follow===true||/^(?:کدام ها|کدوما|کدوم ها|از این|اینها|تکلیفش|برای ایشان|ایشون|چطور|از اون)|همین|قبلی|اون|همون|اینا|از بین|همینها|^فقط|^حالا|^بعدش|هاش|شون|هایش|^نمودار|^جدول(?! های کمیسیون)|^مقایسه کن|^و |چندتاش|^بازها|^کدوما|^تفکیک|^پس /.test(q));
   const f=follow?{...prev}:{};
   const match=rules=>rules.find(([re])=>re.test(q))?.[1];
   const role=match([[/مدیر (پشتیبانی|تدارکات)|مدیریت تدارکات/,"manager"],[/پشتیبان|مدیر پروژه|مدیر کمیسیون/,"support"],[/کارشناس/,"expert"],[/تامین ?کنند|فروشند/,"supplier"]]);
   const view=match([[/نتایج کمیسیون|نتیجه کمیسیون|برنده/,"results"],[/جدول های کمیسیون|جداول کمیسیون|گزارش کمیسیون/,"commission"],[/سوابق ارجاع|تاریخچه ارجاع/,"assignments"],[/رویداد|فعالیت|چه کار|چیکار|اقدام|چه کرد|اتفاق|لاگ|کارهای مدیر/,"activity"],[/تصمیم|منتظر تایید|تایید مدیر/,"decisions"],[/هشدار|اعلان|اخطار/,"alerts"],[/مناقصه|مناقصات/,"tenders"],[/پیام|مکاتبات|گفتگو/,"messages"],[/پیش ?فاکتور/,"files"],[/پاسخ تامین ?کنند|بی پاسخ|بدون پاسخ/,"suppliers"],[/قیمت|استعلام|تخفیف/,"quotes"],[/تامین ?کنند|فروشند|بدون پاسخ/,"suppliers"],[/روند|روزانه|ماهانه/,"trend"],[/اقلام|کالاها/,"items"],[/عملکرد کارشناس|تفکیک کارشناس|کارشناسان|بار کاری|کارشناس ها/,"experts"],[/مقایسه پروژه|پروژه ها|تفکیک پروژه/,"projects"],[/درخواست|پروژه|نمای کلی/,"requests"]]);
-  f.view=view||allowed(views,ai.view)||f.view||"requests";
+  const inferred=allowed(views,ai.view);
+  // A concrete semantic report may be more specific than the nouns in the
+  // question (e.g. "درخواست‌هایی که فروشنده جواب نداده"). Keep strong local
+  // matches if the model only proposes a generic request list.
+  f.view=(inferred&&inferred!=="requests"?inferred:view||inferred)||f.view||"requests";
   if(!companyView(f.view))delete f.term;
   if(specific.length>1&&(!view||view==="requests"))f.view="projects";
   if(role&&f.view==="activity")f.role=role;
@@ -109,7 +119,9 @@ function parse(q,prev,projects,people,ai={}) {
   if(reset||/همه پروژه|تمام پروژه/.test(q))delete f.projects;
   if(f.view==="alerts"||f.view==="decisions")delete f.stage;
   if(f.view==="activity"&&/همه نقش/.test(q))delete f.role;
-  if(expert||ai.expert)f.expert=expert?.name||trim(ai.expert);
+  if(expert){f.expert=expert.name;f.expertId=expert.id;}
+  else if(ai.expert&&!f.expert)f.expert=trim(ai.expert);
+  if(/همه کارشناس|کل کارشناس|تمام کارشناس|کل شرکت/.test(q)){delete f.expert;delete f.expertId;}
   if(req||/^\d{5,14}$/.test(ai.request))f.request=req||String(ai.request);
   for(const k of ["supplier","item"])if(typeof ai[k]==="string"&&trim(ai[k]))f[k]=trim(ai[k]);
   if(f.view==="requests"&&f.supplier)f.view="suppliers";
@@ -123,8 +135,8 @@ function parse(q,prev,projects,people,ai={}) {
   }
   if(/کل دوره|همه زمان/.test(q)){delete f.days;delete f.from;delete f.to;}
   f.chart=match([[/دایره|دونات/,"donut"],[/خطی|روند/,"line"],[/میله|ستونی/,"bar"]])||allowed({bar:1,line:1,donut:1},ai.chart)||f.chart||"bar";
-  f.pending=/منتظر|باز|در انتظار|بررسی نشده|نخوانده|دیده ?نشده|خوانده ?نشده|هشدار جدید/.test(q);
-  f.unanswered=/بی پاسخ|بدون پاسخ|پاسخ نداد/.test(q);
+  f.pending=ai.pending===true||/منتظر|باز|در انتظار|بررسی نشده|نخوانده|دیده ?نشده|خوانده ?نشده|هشدار جدید/.test(q);
+  f.unanswered=ai.unanswered===true||/بی پاسخ|بدون پاسخ|پاسخ نداد/.test(q);
   f.monthly=/ماهانه/.test(q);
   f.deskOnly=/روی میز/.test(q);
   f.ongoing=f.view==="tenders"&&/جاری|فعال|در جریان|در حال برگزاری/.test(q);
@@ -137,6 +149,7 @@ function parse(q,prev,projects,people,ai={}) {
 export async function makeReport(env,f,projects,people,page=0) {
   const db=env.DB,now=Date.now(),experts=new Map(people.map(e=>[e.id,e.name]));
   const firstDay=f.days?day(now-(f.days-1)*DAY):f.from,lastDay=f.yesterday?day(now-DAY):f.to;
+  if(f.view==="progress")return milestones(env,f,projects,page,{all,day,now,firstDay,lastDay,projectOf,norm,n,object,experts});
   const inRange=d=>!(firstDay&&(!d||d<firstDay)||lastDay&&(!d||d>lastDay));
   const operational=["activity","decisions","alerts","assignments","tenders","messages","quotes","results","commission","files","suppliers"].includes(f.view);
   const from=operational?null:firstDay,to=operational?null:lastDay;
@@ -146,7 +159,7 @@ export async function makeReport(env,f,projects,people,page=0) {
     all(db,"SELECT id,request_id,expert_id,dispatched_at,deadline_at,viewed_at,closed_at,commission_at FROM assignments"),
     all(db,"SELECT id,request_id,assignment_id,title,qty,unit,state,commission_ok FROM items")
   ]);
-  const expertIds=new Set(people.filter(e=>[e.name,e.label].some(x=>norm(x).includes(norm(f.expert)))).map(e=>e.id));
+  const expertIds=new Set(people.filter(e=>f.expertId?e.id===f.expertId:[e.name,e.label].some(x=>norm(x).includes(norm(f.expert)))).map(e=>e.id));
   const assignments=groupBy(work,r=>r.request_id),goods=groupBy(items,r=>r.request_id);
   const byWork=new Map(work.map(a=>[a.id,a]));
   const matches=(a,b)=>!b||norm(a).includes(norm(b));
@@ -341,22 +354,60 @@ export async function directorRoute(request,env,path,url,{requireManager,readJso
   const projects=reportProjects(settings);
   const direct=/^(اقلام خرید|فعالیت کارشناسان|مناقصات جاری|درخواست های باز روی میز|تصمیم های در انتظار|هشدارهای دیده نشده|وضعیت درخواست ها|نمای کلی|درخواست های باز|درخواست های عقب افتاده|عملکرد کارشناسان|مقایسه پروژه ها|رویدادها|هشدارها|نتایج کمیسیون|تصمیم های مدیریتی|وضعیت درخواست های پروژه هروی|روند درخواست ها|مکاتبات|مناقصات|پیش فاکتورها|سوابق ارجاع|استعلام قیمت|پاسخ تامین کنندگان|جدول های کمیسیون|فعالیت مدیر پشتیبانی|فعالیت پشتیبان|فعالیت کارشناسان)$/.test(q);
   const quick=/^(?:سلام[، ]+)?(?:وضعیت |وضعیت همه )?درخواست ?های? (?:پروژه )?هروی(?: چطور(?:ه| است)| چجوریه| چیه| رو بگو| را بگو| چه طوره)?[؟?.! ]*$/.test(q);
-  const counted=fastCount(q,projects);
+  const interactive=!b.refresh&&!b.detail&&!domain;
+  const person=interactive?identify(q,people,norm):{};
+  if(person.ask)return json({reply:person.ask,clarify:true});
+  const focus=interactive?localFocus(q,prev,person.person):"";
+  const followProgress=interactive&&prev.view==="progress"&&
+    /^(?:کدوما|کدام ها|کدوم ها|شماره هاش|از (?:این|اون)|همون|همین|فقط |نمودار|برای ایشان)|چندتاش|چطور[؟? ]*$/.test(q);
+  const easy=focus&&simpleProgress(q,person.person,norm);
+  const counted=fastCount(q,projects)&&!followProgress;
   if(!b.refresh&&numberQuery(q)&&/مراوده|مناقص[^ها ]|مناغص/.test(q))
     return json({reply:"آیا منظور شما تعداد مناقصه‌های جاری است؟ لطفاً نام گزارش را دوباره بفرمایید.",clarify:true});
-  const ai=!b.refresh&&!direct&&!quick&&!counted&&!b.detail&&!selected&&!named?await interpret(env,asked,prev,grant.executive):null;
-  if(!b.refresh&&!domain&&numberQuery(q)&&!counted&&(!ai||ai.view==="requests"||ai.unsupported)&&
+  const ai=!easy&&!b.refresh&&!direct&&!quick&&!counted&&!b.detail&&!selected&&!named?await interpret(env,asked,prev,grant.executive):null;
+  if(interactive&&ai?.clarify===true&&!focus&&!followProgress)
+    return json({clarify:true,reply:"برای اینکه عدد اشتباه ندهم، لطفاً بفرمایید کدام گزارش یا مرحله و چه محدوده‌ای مدنظر شماست؟"});
+  const semantic=interactive&&ai?.view==="progress"&&allowed(meanings,ai.focus);
+  const intent=focus==="commission"&&semantic&&semantic!=="overview"?semantic:focus||semantic;
+  if(!intent&&!followProgress&&!b.refresh&&!domain&&numberQuery(q)&&!counted&&(!ai||ai.view==="requests"&&!allowed(stages,ai.stage)&&!ai.follow&&!ai.expert&&!ai.project||ai.unsupported)&&
     !/پروژه|درخواست|پیگیری|همین|قبلی|اون|شون|تاش|هشدار|اعلان|تصمیم|مناقص|کمیسیون|تامین|استعلام|کارشناس|مکاتبات/.test(q))
     return json({reply:"موضوع شمارش مشخص نیست. لطفاً نام بخش یا گزارش را دوباره بفرمایید.",clarify:true});
-  if(!domain&&ai?.unsupported&&!/پروژه|درخواست|گزارش|کارشناس|کمیسیون|جدول|نمودار|استعلام|وضعیت|هشدار|تامین کننده/.test(q))return json({reply:"برای این پرسش گزارش قابل اتکایی ندارم. می‌توانید وضعیت پروژه، ارجاع‌ها، قیمت‌ها یا تصمیم‌ها را بپرسید."});
-  const f=b.refresh?prev:b.detail&&/^\d{1,20}$/.test(b.detail)?{view:"items",request:b.detail,chart:"bar"}:parse(q,prev,projects,people,ai||{});
+  if(!intent&&!followProgress&&!domain&&ai?.unsupported&&!/پروژه|درخواست|گزارش|کارشناس|کمیسیون|جدول|نمودار|استعلام|وضعیت|هشدار|تامین کننده/.test(q))return json({reply:"برای این پرسش گزارش قابل اتکایی ندارم. می‌توانید وضعیت پروژه، ارجاع‌ها، قیمت‌ها یا تصمیم‌ها را بپرسید."});
+  const f=b.refresh?prev:b.detail&&/^\d{1,20}$/.test(b.detail)?{view:"items",request:b.detail,chart:"bar",
+    ...(prev.view==="progress"?{expert:prev.expert,expertId:prev.expertId,item:prev.item}:{})}:parse(q,prev,projects,people,{...ai,follow:followProgress||ai?.follow===true});
+  if(interactive){
+    if(f.expert&&!f.expertId){
+      const match=identify(q,people,norm,ai?.expert);
+      if(match.person){f.expertId=match.person.id;f.expert=match.person.name;}
+      else if(!companyView(ai?.view))return json({clarify:true,reply:match.ask||"لطفاً نام کارشناس را دقیق‌تر بفرمایید تا آمار شخص دیگری نمایش داده نشود."});
+    }
+    const breakdown=/به تفکیک کارشناس|کدام کارشناس|کدوم کارشناس|کدوم یک از کارشناس|هر کارشناس|بین کارشناس|مقایسه کارشناس/.test(q)||ai?.byExpert===true;
+    const same=followProgress&&!/فعالیت|اطلاعات|جزئیات|فاکتور|پیام|مکاتبات|بازها|اقلام|عقب افتاده|قیمت|عملکرد/.test(q);
+    if(intent||same||f.view==="progress"||prev.view==="progress"&&breakdown&&/به تفکیک|همین|از بین/.test(q)){
+      if(f.supplier)
+        return json({clarify:true,reply:"این گزارش برای یک کارشناس یا مجموع ارجاع‌هاست. لطفاً نام کارشناس یا پروژه را مشخص بفرمایید."});
+      f.view="progress";
+      f.focus=intent||((same||breakdown)&&prev.focus||"overview");
+      if(breakdown){delete f.expert;delete f.expertId;f.byExpert=true;}
+      if(f.expertId)delete f.byExpert;
+      if(f.byExpert){
+        f.ascending=ai?.ascending===true||/کمترین/.test(q);
+        f.byLines=ai?.byLines===true||/استعلام/.test(q)&&!/درخواست/.test(q);
+      }
+      if(prev.view==="progress"&&prev.focus!=="overview"&&prev.focus!==f.focus&&
+        (ai?.subset===true||/از این|از اون|از بین|همین|همون|چندتاش/.test(q)))
+        f.subset=[...new Set([...(prev.subset||[]),prev.focus])];
+      if(f.expertId!==prev.expertId)delete f.subset;
+      delete f.stage;delete f.role;delete f.term;
+    }else{delete f.focus;delete f.subset;delete f.byExpert;delete f.byLines;delete f.ascending;}
+  }
   if(!b.refresh){
     if(counted)f.counted=true;else delete f.counted;
     if(selected||named){
       for(const key of Object.keys(f))delete f[key];
       f.chart="bar";
     }
-    const executiveView=domain||(companyView(ai?.view)?ai.view:null);
+    const executiveView=domain||(f.view!=="progress"&&companyView(ai?.view)?ai.view:null);
     if(executiveView){
       if(f.view!==executiveView)delete f.term;
       f.view=executiveView;

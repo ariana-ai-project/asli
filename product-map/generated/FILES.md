@@ -103,6 +103,7 @@
 | worker/d1-guard.js | infra.core |
 | worker/decisions.js | manager.log |
 | worker/director-auth.js | manager.reports |
+| worker/director-progress.js | manager.reports |
 | worker/director.js | manager.reports |
 | worker/discovered.js | expert.smart |
 | worker/discovery.js | expert.smart |

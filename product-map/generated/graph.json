@@ -2592,6 +2592,7 @@
     "frontend/tamin-poshtibani/director.html",
     "frontend/tamin-poshtibani/director.js",
     "worker/director-auth.js",
+    "worker/director-progress.js",
     "worker/director.js",
     "worker/executive.js",
     "worker/reports.js"
@@ -5715,6 +5716,7 @@
   "worker/d1-guard.js": "infra.core",
   "worker/decisions.js": "manager.log",
   "worker/director-auth.js": "manager.reports",
+  "worker/director-progress.js": "manager.reports",
   "worker/director.js": "manager.reports",
   "worker/discovered.js": "expert.smart",
   "worker/discovery.js": "expert.smart",
@@ -5950,8 +5952,11 @@
     "manager.reports"
    ],
    "uses": [
+    "worker/director-progress.js#identify",
+    "worker/director-progress.js#localFocus",
+    "worker/director-progress.js#meanings",
+    "worker/director-progress.js#simpleProgress",
     "worker/executive.js#companyIntent",
-    "worker/executive.js#companyReport",
     "worker/executive.js#companyView",
     "worker/executive.js#companyViews",
     "worker/expert-voice.js#limitAssistant",

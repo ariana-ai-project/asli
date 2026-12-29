@@ -181,3 +181,74 @@ test("spoken counts use current filters, reject ambiguous nouns and do not inven
  db.raw.exec("UPDATE alarms SET ack_m=99 WHERE title='اول'");
  assert.equal((await ask(queries[0][0])).spokenCount,1);
 });
+
+test("expert outcomes count distinct assigned requests, not sheets, drafts, unavailable offers or other people's work",async()=>{
+ const {token}=await executive();
+ const ask=(text,preview=true)=>api("director/ask",{text,preview},token);
+ const now=Date.now();
+ db.raw.exec(`
+ UPDATE experts SET name='آقای معماری' WHERE id=2;
+ UPDATE experts SET name='علی حسینی' WHERE id=1;
+ UPDATE items SET commission_ok=1 WHERE id IN (1,3);
+ INSERT INTO items(id,request_id,assignment_id,item_key,line_no,title,qty,unit,state,commission_ok)
+ VALUES (6,'991001',2,'i6',3,'پیچ',1,'عدد','open',1);
+ INSERT INTO quotes(assignment_id,item_id,supplier_name,saved,final,unavailable,created_at,updated_at,final_at)
+ VALUES (1,1,'الف',1,1,0,1,1,1),(2,2,'ب',1,0,0,1,1,NULL),(2,2,'پ',1,1,1,1,1,1),
+ (3,3,'ت',1,1,0,1,1,1),(3,3,'ث',1,1,0,1,1,${now});
+ INSERT INTO events(at,kind,actor,request_id,item_id,payload_json) VALUES
+ (${now},'commission_ok','support','991002',3,'{"item_ids":[3]}');
+ `);
+ const a=await ask("اقای معماری چند درخواست رو نهایی کرده؟",false);
+ assert.equal(a.view,"progress",JSON.stringify(a));assert.deepEqual(a.kpis.map(x=>x[1]),[2,1,2,1,1,0]);
+ assert.match(a.reply,/۲ ردیف استعلام نهایی در ۱ درخواست/);assert.equal(a.spokenCount,undefined);
+ assert.equal(a.chart.reduce((s,p)=>s+p[1],0),2);
+ assert.equal(a.rows.find(r=>r[0]==="991001")[2],"تأیید بخشی از اقلام");
+ const detail=await api("director/ask",{text:"اقلام درخواست 991001",detail:"991001",preview:true},token);
+ assert.deepEqual(detail.rows.map(r=>r[3]),["آقای معماری","آقای معماری"]);
+ assert.deepEqual((await api("director/ask",{refresh:true,version:a.version},token)).rows,a.rows);
+ assert.equal((await ask("از اینا چندتاش تأیید کمیسیون گرفته؟",false)).total,1);
+ assert.deepEqual((await ask("کدوما؟")).links,["991002"]);
+ assert.equal((await ask("مهندس معماري چند درخواست بسته؟")).total,0);
+ assert.equal((await ask("آقای معماری چند درخواست رو به نتیجه رسونده؟")).total,2);
+ assert.equal((await ask("معماری چندتا استعلام رو تأیید نهایی کرده؟")).kpis[2][1],2);
+ assert.equal((await ask("آقاي معماري امروز چند استعلام نهایی کرده؟")).kpis[2][1],1);
+ assert.equal((await ask("آقای معماری امروز چند درخواست تایید کمیسیون گرفته؟")).total,1);
+ assert.equal((await ask("حسینی چند درخواست به کمیسیون فرستاده؟")).total,1);
+ assert.deepEqual((await ask("از کارهای آقای معماری چندتاش چراغ سبز کمیسیون رو گرفته؟")).links,["991002"]);
+ assert.equal((await ask("آقای ناشناخته چند درخواست نهایی کرده؟")).clarify,true);
+ db.raw.exec("UPDATE items SET state='closed',state_at="+now+" WHERE id=3; UPDATE experts SET name='امیر حسینی' WHERE id=2");
+ assert.equal((await ask("امیر حسینی امروز چند درخواست رو بسته؟")).total,1);
+ assert.equal((await ask("حسینی چند درخواست نهایی کرده؟")).clarify,true);
+ const byExpert=await ask("کدام کارشناس بیشترین استعلام را نهایی کرده؟");
+ assert.deepEqual(byExpert.rows.map(r=>r.slice(0,2)),[["امیر حسینی",2],["علی حسینی",1]]);
+ assert.equal(byExpert.kpis[2][1],2);
+});
+
+test("semantic planner maps colloquial language to verified figures and carries context, never model-supplied counts",async t=>{
+ const {token}=await executive();
+ const ask=text=>api("director/ask",{text},token);
+ const plans=[
+  {view:"progress",focus:"overview",expert:"حسینی",stage:"closed",count:555},
+  {view:"progress",focus:"approved",follow:true,subset:true},
+  {view:"requests",stage:"late",follow:false},
+  {view:"suppliers",unanswered:true},
+  {clarify:true}
+ ];
+ env.AVALAI_API_KEY="fixture";
+ t.after(()=>delete env.AVALAI_API_KEY);
+ t.mock.method(globalThis,"fetch",async(url,init)=>{
+   assert.equal(url,"https://api.avalai.ir/v1/chat/completions");
+   const msg=JSON.parse(init.body).messages;
+   if(plans.length===4)assert.equal(JSON.parse(msg[1].content).previous.focus,"overview");
+   return Response.json({choices:[{message:{content:JSON.stringify(plans.shift())}}]});
+ });
+ const a=await ask("خروجی کار امیر حسینی تا اینجا چی بوده؟");
+ assert.equal(a.view,"progress");assert.equal(a.total,2);assert.doesNotMatch(a.reply,/555|۵۵۵/);
+ const b=await ask("چندتاش چراغ سبز گرفته؟");
+ assert.deepEqual(b.links,["991002"]);
+ const c=await ask("چند تا کار از موعد رد شده؟");
+ assert.equal(c.view,"requests");assert.match(c.suffix,/عقب/);assert.doesNotMatch(c.suffix,/حسینی/);
+ assert.equal((await ask("توی درخواست‌ها کی هنوز جوابمون رو نداده؟")).view,"suppliers");
+ assert.ok((await ask("چند تا از اونا خوبه؟")).clarify);
+ assert.equal(plans.length,0);
+});

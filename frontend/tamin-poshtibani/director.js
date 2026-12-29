@@ -181,7 +181,7 @@ async function refresh(force,page=report?.page){
     const pos=$(".scroll").scrollTop,x=$(".scroll").scrollLeft,y=$("#report").scrollTop;
     report=data;
     $("#online").innerHTML="<i></i> متصل";
-    if(force||JSON.stringify([old.kpis,old.rows,old.chart])!==JSON.stringify([data.kpis,data.rows,data.chart])){
+    if(force||JSON.stringify([old.kpis,old.rows,old.chart,old.reply])!==JSON.stringify([data.kpis,data.rows,data.chart,data.reply])){
       $("#said").textContent=data.reply;draw(false);
       if(page===old.page){$(".scroll").scrollTop=pos;$(".scroll").scrollLeft=x;$("#report").scrollTop=y;}
     }
@@ -220,6 +220,15 @@ function draw(animate){
   }else $("#filter").oninput=table;
   if($("#next"))$("#next").onclick=()=>refresh(true,d.page+1);
   if($("#prev"))$("#prev").onclick=()=>refresh(true,d.page-1);
+  if(d.total===0){
+    $(".overview").hidden=true;
+    $("#dl").hidden=true;
+    $(".scroll").hidden=true;
+    if(!d.searchable)$("#filter").hidden=true;
+    $(".sheet h3").textContent=d.unavailable?"منبع در دسترس نیست":"نتیجهٔ جستجو";
+    $(".sheet .foot span").textContent=d.reply;
+    return;
+  }
   table();graph();
 }
 
@@ -237,7 +246,7 @@ function table(){
     let cell=text;
     if(!i&&id){
       const action=(a,t)=>'<button data-op="'+a+'" data-id="'+esc(id)+'" class="'+a+'">'+t+'</button>';
-      if(d.view==="requests")cell='<button data-detail="'+esc(id)+'">'+text+' ↙</button>';
+      if(d.view==="requests"||d.view==="progress")cell='<button data-detail="'+esc(id)+'">'+text+' ↙</button>';
       if(d.view==="decisions")cell='<div class="tools">'+text+action("approve","تأیید")+action("reject","رد")+'</div>';
       if(d.view==="alerts")cell=text+action("ack","دیدم");
     }

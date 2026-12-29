@@ -15,6 +15,7 @@
 - `frontend/tamin-poshtibani/director.html`
 - `frontend/tamin-poshtibani/director.js` — $، icon، esc، num، show، time، date، clock، browse، validity، pulse، notify، api، interrupt، lock، stateHome، ask، refresh، …
 - `worker/director-auth.js` — DIRECTOR_DDL، directorLink، directorLogin، directorSession
+- `worker/director-progress.js` — identify، localFocus، meanings، milestones، simpleProgress
 - `worker/director.js` — directorRoute، makeReport
 - `worker/executive.js` — companyCatalog، companyIntent، companyReport، companyView، companyViews، executivePulse
 - `worker/reports.js` — AMOUNT_CAP، BOOK_CSS، DAILY_COLUMNS، DEFAULT_MANAGERS، DEFAULT_PROJECTS، FILE_MAX، MONTHS، REQ_HIST_COLS، REQ_HIST_DDL، SEASONS، SEASON_SHEETS، STATUS_COLUMNS، STATUS_HIDDEN، STATUS_MAX، TEAM_KEY، bookFile، bookPreview، computeSeason، …
@@ -28,7 +29,7 @@
 | `* /director/login` | w/director.js › directorRoute | w/director-auth.js#directorLogin، w/director-auth.js#directorSession، w/executive.js#companyCatalog | — |
 | `* /director/logout` | w/director.js › directorRoute | — | — |
 | `* /director/pulse` | w/director.js › directorRoute | w/executive.js#executivePulse، w/expert-voice.js#voiceRoute | — |
-| `* /director/session` | w/director.js › directorRoute | w/executive.js#companyIntent، w/executive.js#companyReport، w/executive.js#companyView، w/executive.js#companyViews، w/expert-voice.js#limitAssistant، w/reports.js#reportProjects، … | — |
+| `* /director/session` | w/director.js › directorRoute | w/director-progress.js#identify، w/director-progress.js#localFocus، w/director-progress.js#meanings، w/director-progress.js#simpleProgress، w/executive.js#companyIntent، w/executive.js#companyView، … | — |
 | `GET /reports/meta` | w/api.js › route | w/reports.js#reportMeta | — |
 | `GET /reports/status` | w/api.js › route | w/reports.js#statusData | — |
 | `GET /reports/status.xlsx` | w/api.js › route | w/reports.js#bookFile، w/reports.js#statusBook، w/reports.js#statusData | — |
