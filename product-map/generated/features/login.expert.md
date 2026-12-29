@@ -16,8 +16,9 @@
 |---|---|---|---|
 | `POST /login` | w/api.js › route | — | ✓ |
 
-## فراخوان در پنل‌ها (3)
+## فراخوان در پنل‌ها (4)
 - correspond.js › renderLogin → `POST /login` (صفحه: correspond.html)
+- director.js › decide → `POST /login` (صفحه: director.html)
 - expert.js › wire → `POST /login` (صفحه: expert.html)
 - manager.js › wire → `POST /login` (صفحه: manager.html)
 

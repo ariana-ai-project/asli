@@ -318,7 +318,7 @@ function mergeDeskHist(live, hist) {
 }
 
 /** «وضعیت درخواست ها» هم از بایگانی می‌خواند، وگرنه فقط درخواست‌های بازِ روی میز را می‌دید */
-async function loadRangeRows(env, R) {
+export async function loadRangeRows(env, R) {
   const cond = [], args = [];
   if (R.from) { cond.push("date >= ?"); args.push(R.from); }
   if (R.to) { cond.push("date <= ?"); args.push(R.to); }

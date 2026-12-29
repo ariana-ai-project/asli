@@ -17,7 +17,8 @@
 | `POST /me/activity` | w/api.js › route | — | ✓ |
 | `PUT /me/code` | w/api.js › route | w/auth-guard.js#codeChangeConflict، w/auth-guard.js#codeChangeOpen | ✓ |
 
-## فراخوان در پنل‌ها (2)
+## فراخوان در پنل‌ها (3)
+- director.js › decide → `* /me` (صفحه: director.html)
 - expert.js › paint → `POST /me/activity` (صفحه: expert.html)
 - expert.js › saveCode → `PUT /me/code` (صفحه: expert.html)
 

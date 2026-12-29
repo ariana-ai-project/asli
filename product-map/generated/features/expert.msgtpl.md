@@ -20,7 +20,8 @@
 | `POST /templates` | w/api.js › route | — | ✓ |
 | `PUT /templates/{}` | w/api.js › route | — | ✓ |
 
-## فراخوان در پنل‌ها (5)
+## فراخوان در پنل‌ها (6)
+- director.js › decide → `GET /templates`، `POST /templates` (صفحه: director.html)
 - expert.js › delTpl → `DELETE /templates/{}` (صفحه: expert.html)
 - expert.js › load → `POST /templates` (صفحه: expert.html)
 - expert.js › loadTemplates → `GET /templates` (صفحه: expert.html)

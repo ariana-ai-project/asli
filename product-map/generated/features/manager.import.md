@@ -20,7 +20,8 @@
 | `POST /import/chunk` | w/api.js › route | — | — |
 | `POST /import/finish` | w/api.js › route | — | — |
 
-## فراخوان در پنل‌ها (3)
+## فراخوان در پنل‌ها (4)
+- director.js › decide → `GET /imports` (صفحه: director.html)
 - manager.js › estimateLoop → `POST /estimate/run` (صفحه: manager.html)
 - manager.js › importFile → `POST /import/begin`، `POST /import/chunk`، `POST /import/finish` (صفحه: manager.html)
 - manager.js › showConflicts → `POST /import/apply` (صفحه: manager.html)

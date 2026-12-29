@@ -21,7 +21,8 @@
 | `GET /vendors` | w/api.js › route | w/history.js#vendorList | ✓ |
 | `POST /import/history` | w/api.js › route | — | ✓ |
 
-## فراخوان در پنل‌ها (5)
+## فراخوان در پنل‌ها (6)
+- director.js › decide → `GET /vendors` (صفحه: director.html)
 - expert.js › load → `GET /vendors` (صفحه: expert.html)
 - expert.js › openChart → `GET /suppliers/history/series` (صفحه: expert.html)
 - expert.js › runHist → `GET /suppliers/history` (صفحه: expert.html)

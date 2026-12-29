@@ -20,8 +20,8 @@
 | `POST /site/sms/test` | w/api.js › route | w/site.js#siteSmsTest | ✓ |
 | `PUT /site` | w/api.js › route | w/site.js#putSite | ✓ |
 
-## فراخوان در پنل‌ها (0)
-—
+## فراخوان در پنل‌ها (1)
+- director.js › decide → `GET /site`، `PUT /site` (صفحه: director.html)
 
 ## جدول‌ها
 نوشتن: auth_fails، settings

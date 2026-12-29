@@ -19,6 +19,11 @@
 | frontend/tamin-poshtibani/correspond.html | corr.main |
 | frontend/tamin-poshtibani/correspond.js | corr.main |
 | frontend/tamin-poshtibani/cr-admin.js | support.cr |
+| frontend/tamin-poshtibani/director-orb.js | manager.reports |
+| frontend/tamin-poshtibani/director-voice.js | manager.reports |
+| frontend/tamin-poshtibani/director.css | manager.reports |
+| frontend/tamin-poshtibani/director.html | manager.reports |
+| frontend/tamin-poshtibani/director.js | manager.reports |
 | frontend/tamin-poshtibani/expert-ai.js | support.ai |
 | frontend/tamin-poshtibani/expert-assistant.css | expert.app |
 | frontend/tamin-poshtibani/expert-assistant.js | expert.app |
@@ -97,6 +102,8 @@
 | worker/critique.js | engine.strategy |
 | worker/d1-guard.js | infra.core |
 | worker/decisions.js | manager.log |
+| worker/director-auth.js | manager.reports |
+| worker/director.js | manager.reports |
 | worker/discovered.js | expert.smart |
 | worker/discovery.js | expert.smart |
 | worker/docx.js | doc.office |

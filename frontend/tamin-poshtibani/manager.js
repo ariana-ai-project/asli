@@ -10,6 +10,46 @@
   "use strict";
   const CFG = window.TAMIN_POSHTIBANI_CONFIG, TP = window.TP;
   const esc = TP.esc, M = TP.M, DAY = TP.DAY;
+  const embedded = window.parent !== window && new URLSearchParams(location.search).has("director");
+  if (embedded) {
+    let code = "";
+    try { code = window.parent.directorDeskToken(window); } catch {}
+    TP.manager = {
+      get: () => code, set: () => {},
+      clear: () => { code = ""; window.parent.postMessage("director:logout", location.origin); }
+    };
+  }
+  async function directorLinks() {
+    const call = (action, data = {}) => TP.api("/director/link", { body: { action, ...data } });
+    try {
+      const { links } = await call("list");
+      const dlg = TP.modal("لینک‌های خصوصی دستیار مدیریت", '<p>دارندهٔ لینک و رمز به تمام امکانات مدیر دسترسی دارد. هر لینک ۹۰ روز اعتبار دارد.</p>' +
+        links.map(l => '<p>لینک ' + M(l.id) + ' · انقضا ' + TP.fmtD(l.expires) + ' <button class="tp-btn" data-revoke="' + l.id + '">لغو دسترسی</button></p>').join("") +
+        '<label>رمز جدید (۴ تا ۱۲ رقم)<input type="password" maxlength="12" inputmode="numeric" autocomplete="off"></label> <button class="tp-btn primary" data-issue>ساخت لینک</button><div data-result role="status"></div>', null, "بستن", "");
+      for (const btn of dlg.querySelectorAll("[data-revoke]")) btn.onclick = async () => {
+        if (!confirm("این لینک، نشست‌ها و حافظهٔ آن برای همیشه حذف شوند؟")) return;
+        try { await call("revoke", { id: Number(btn.dataset.revoke) }); btn.parentElement.remove(); }
+        catch (e) { alert(e.message); }
+      };
+      const btn = dlg.querySelector("[data-issue]");
+      btn.onclick = async () => {
+        const input = dlg.querySelector("input"), result = dlg.querySelector("[data-result]");
+        btn.disabled = true;
+        try {
+          const g = await call("issue", { pin: input.value });
+          input.value = "";
+          result.innerHTML = '<p>لینک ' + M(g.id) + ' فقط همین بار نمایش داده می‌شود. در جای امن نگه دارید.</p><input readonly dir="ltr" style="width:100%"><button class="tp-btn">کپی لینک</button>';
+          const link = result.querySelector("input");
+          link.value = new URL("director#k=" + g.secret, location.href).href;
+          result.querySelector("button").onclick = async e => {
+            const b = e.currentTarget;
+            try { await navigator.clipboard.writeText(link.value); b.textContent = "کپی شد"; }
+            catch { link.select(); }
+          };
+        } catch (e) { result.textContent = e.message; btn.disabled = false; }
+      };
+    } catch (e) { alert(e.message); }
+  }
 
   /* ---------- وضعیت برنامه ---------- */
   const S = {
@@ -188,7 +228,7 @@
       items: keys.map((k) => ({ label: TAB_FA[k], icon, attrs: `data-tab="${k}"` })) });
     return TP.ui.topbar({ title: "میز ارجاع خرید", sub, actions: `<button class="tp-btn primary" data-import>${TP.ui.ICON.upload}بارگذاری درخواست‌های روزانه</button>`,
       user: { name: "مدیر تدارکات", sub: esc(CFG.company), initial: "م" },
-      items: [{ label: "به‌روزرسانی", icon: "refresh", attrs: "data-refresh" }, { label: "تدارکات", icon: "home", href: "./" }, "-", { label: "خروج", icon: "logout", attrs: "data-logout", cls: "danger" }] })
+      items: [...(embedded ? [] : [{ label: "لینک‌های دستیار مدیریت", icon: "users", attrs: "data-director" }]), { label: "به‌روزرسانی", icon: "refresh", attrs: "data-refresh" }, { label: "تدارکات", icon: "home", href: "./" }, "-", { label: "خروج", icon: "logout", attrs: "data-logout", cls: "danger" }] })
       + `<div class="tp-subbar"><div class="tp-seg" role="tablist">${tab("desk")}${tab("experts")}${grp("تنظیمات", "settings", ["alerts", "asg", "dl"])}${tab("reports")}${tab("log")}</div>
       <span class="spacer"></span>
       <label class="chip ${settings().approvalRequired ? "warn" : ""}" style="display:inline-flex;gap:6px;align-items:center;cursor:pointer;padding:4px 12px" title="توقف / تعلیق / خاتمه توسط کارشناس منوط به تأیید من باشد"><input type="checkbox" data-approval ${settings().approvalRequired ? "checked" : ""}> تصمیم کارشناس با تأیید من</label>
@@ -1216,6 +1256,7 @@
     if (G("[data-login-card]")) { TP.ui.bindLogin(a, { onSubmit: async (c) => { TP.manager.set(c); try { await TP.api("/login", { body: { role: "manager", code: c } }); S.error = ""; await refresh(); } catch (e) { TP.manager.clear(); throw e; } } }); return; }
     Q("[data-tab]").forEach((b) => b.onclick = () => { S.tab = b.dataset.tab; if (S.tab === "desk") TP.ui.resetOnce("mgr.desk"); if (S.tab === "log") loadEvents(); render(); });
     const rf = G("[data-refresh]"); if (rf) rf.onclick = refresh;
+    const director = G("[data-director]"); if (director) director.onclick = directorLinks;
     const lo = G("[data-logout]"); if (lo) lo.onclick = () => { TP.ui.push.off(PUSH_API); TP.ui.help.assistant(null); TP.manager.clear(); render(); };
     const ap = G("[data-approval]"); if (ap) ap.onchange = async (e) => { await save({ approvalRequired: e.target.checked }); };
     const im = G("[data-import]"); if (im) im.onclick = pickAndImport;
@@ -1663,6 +1704,11 @@
 
   /* ---------- شروع ---------- */
   document.addEventListener("keydown", (e) => { if (e.key === "Escape" && S.fOpen && !S.pop && !document.querySelector(".tp-modal-bg, .tp-menu.open")) closeFilters(); });
+  if (embedded && TP.manager.get()) {
+    const target = new URLSearchParams(location.search).get("tab");
+    if (Object.hasOwn(TAB_FA, target)) S.tab = target;
+    if (S.tab === "log") loadEvents();
+  }
   if (TP.manager.get()) refresh(); else render();
   window.addEventListener("tp-theme", render);
   /* بازخوانیِ خودکارِ بی‌پرش (خواستهٔ مالک، مهر ۱۴۰۵): فقط میز ارجاع، هر دقیقه، وقتی مدیر وسطِ نوشتن در فیلدی یا پنجره‌ای نیست؛

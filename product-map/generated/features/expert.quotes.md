@@ -31,7 +31,8 @@
 | `PUT /phones/channels` | w/api.js › route | w/records.js#setPhoneChannel | ✓ |
 | `PUT /quotes/{}` | w/api.js › route | — | ✓ |
 
-## فراخوان در پنل‌ها (8)
+## فراخوان در پنل‌ها (9)
+- director.js › decide → `POST /proformas`، `POST /quotes` (صفحه: director.html)
 - expert.js › addFromHistory → `POST /quotes` (صفحه: expert.html)
 - expert.js › addFromSmart → `POST /quotes` (صفحه: expert.html)
 - expert.js › dcAddQuote → `POST /quotes` (صفحه: expert.html)

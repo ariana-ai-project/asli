@@ -24,7 +24,8 @@
 | `PUT /experts/{}` | w/api.js › route | — | ✓ |
 | `PUT /scores` | w/api.js › route | — | — |
 
-## فراخوان در پنل‌ها (11)
+## فراخوان در پنل‌ها (12)
+- director.js › decide → `GET /axes`، `GET /experts`، `GET /scores`، `GET /workload`، `POST /experts`، `PUT /scores` (صفحه: director.html)
 - manager.js › addExpertDialog → `POST /experts`، `GET /experts` (صفحه: manager.html)
 - manager.js › applyAssignAll → `GET /axes` (صفحه: manager.html)
 - manager.js › applyDeadlineAll → `GET /axes` (صفحه: manager.html)

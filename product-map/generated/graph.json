@@ -2250,7 +2250,9 @@
    "area": "manager",
    "title": "پوستهٔ پنل مدیر",
    "help": false,
-   "places": [],
+   "places": [
+    "آرَن، دستیار مدیریت › عملیات مدیریت"
+   ],
    "files": [
     "frontend/tamin-poshtibani/manager.html",
     "frontend/tamin-poshtibani/manager.js",
@@ -2579,12 +2581,25 @@
    "title": "گزارش‌ها",
    "help": true,
    "places": [
+    "آرَن، دستیار مدیریت › گزارش زنده، گفتگو و حافظهٔ خصوصی",
     "پنل مدیر تدارکات (میز ارجاع) › گزارش‌ها"
    ],
    "files": [
+    "frontend/tamin-poshtibani/director-orb.js",
+    "frontend/tamin-poshtibani/director-voice.js",
+    "frontend/tamin-poshtibani/director.css",
+    "frontend/tamin-poshtibani/director.html",
+    "frontend/tamin-poshtibani/director.js",
+    "worker/director-auth.js",
+    "worker/director.js",
     "worker/reports.js"
    ],
    "endpoints": [
+    "* /director/forget",
+    "* /director/link",
+    "* /director/login",
+    "* /director/logout",
+    "* /director/session",
     "GET /reports/meta",
     "GET /reports/status",
     "GET /reports/status.xlsx",
@@ -2596,22 +2611,42 @@
    ],
    "tests": [
     "backend/tamin-poshtibani/tests/assign-plan.test.mjs",
+    "backend/tamin-poshtibani/tests/director.test.mjs",
     "backend/tamin-poshtibani/tests/reports.test.mjs"
    ],
    "tables": {
     "w": [
+     "director_links",
+     "director_sessions",
+     "director_turns",
      "settings"
     ],
     "r": [
+     "alarms",
+     "assignment_log",
      "assignments",
+     "commission_results",
+     "commission_tables",
+     "decisions",
+     "director_links",
+     "director_sessions",
+     "director_turns",
+     "events",
      "experts",
      "hist_imports",
      "holidays",
      "items",
+     "proformas",
      "purchases",
+     "quotes",
      "req_hist",
      "requests",
-     "settings"
+     "settings",
+     "sp_lines",
+     "sp_msgs",
+     "sp_suppliers",
+     "sp_threads",
+     "tenders"
     ]
    },
    "related": [
@@ -2672,6 +2707,8 @@
    "tables": {
     "w": [
      "assignments",
+     "director_sessions",
+     "director_turns",
      "push_out",
      "push_subs",
      "settings",
@@ -2680,6 +2717,8 @@
     ],
     "r": [
      "assignments",
+     "director_sessions",
+     "director_turns",
      "experts",
      "items",
      "push_out",
@@ -4368,6 +4407,26 @@
    ]
   },
   {
+   "id": "p.director",
+   "page": "frontend/tamin-poshtibani/director.html",
+   "title": "آرَن، دستیار مدیریت",
+   "who": "مدیر",
+   "sections": [
+    {
+     "key": null,
+     "title": "گزارش زنده، گفتگو و حافظهٔ خصوصی",
+     "f": "manager.reports",
+     "sections": []
+    },
+    {
+     "key": null,
+     "title": "عملیات مدیریت",
+     "f": "manager.app",
+     "sections": []
+    }
+   ]
+  },
+  {
    "id": "p.manager",
    "page": "frontend/tamin-poshtibani/manager.html",
    "title": "پنل مدیر تدارکات (میز ارجاع)",
@@ -5565,6 +5624,11 @@
   "frontend/tamin-poshtibani/correspond.html": "corr.main",
   "frontend/tamin-poshtibani/correspond.js": "corr.main",
   "frontend/tamin-poshtibani/cr-admin.js": "support.cr",
+  "frontend/tamin-poshtibani/director-orb.js": "manager.reports",
+  "frontend/tamin-poshtibani/director-voice.js": "manager.reports",
+  "frontend/tamin-poshtibani/director.css": "manager.reports",
+  "frontend/tamin-poshtibani/director.html": "manager.reports",
+  "frontend/tamin-poshtibani/director.js": "manager.reports",
   "frontend/tamin-poshtibani/expert-ai.js": "support.ai",
   "frontend/tamin-poshtibani/expert-assistant.css": "expert.app",
   "frontend/tamin-poshtibani/expert-assistant.js": "expert.app",
@@ -5643,6 +5707,8 @@
   "worker/critique.js": "engine.strategy",
   "worker/d1-guard.js": "infra.core",
   "worker/decisions.js": "manager.log",
+  "worker/director-auth.js": "manager.reports",
+  "worker/director.js": "manager.reports",
   "worker/discovered.js": "expert.smart",
   "worker/discovery.js": "expert.smart",
   "worker/docx.js": "doc.office",
@@ -5765,6 +5831,93 @@
    ],
    "tables": {
     "r": [],
+    "w": []
+   }
+  },
+  {
+   "key": "* /director/forget",
+   "file": "worker/director.js",
+   "fn": "directorRoute",
+   "features": [
+    "manager.reports"
+   ],
+   "uses": [],
+   "tables": {
+    "r": [
+     "director_turns"
+    ],
+    "w": [
+     "director_turns"
+    ]
+   }
+  },
+  {
+   "key": "* /director/link",
+   "file": "worker/director.js",
+   "fn": "directorRoute",
+   "features": [
+    "manager.reports"
+   ],
+   "uses": [
+    "worker/director-auth.js#directorLink",
+    "worker/http.js#HttpError"
+   ],
+   "tables": {
+    "r": [],
+    "w": []
+   }
+  },
+  {
+   "key": "* /director/login",
+   "file": "worker/director.js",
+   "fn": "directorRoute",
+   "features": [
+    "manager.reports"
+   ],
+   "uses": [
+    "worker/director-auth.js#directorLogin",
+    "worker/director-auth.js#directorSession",
+    "worker/expert-voice.js#voiceRoute"
+   ],
+   "tables": {
+    "r": [],
+    "w": []
+   }
+  },
+  {
+   "key": "* /director/logout",
+   "file": "worker/director.js",
+   "fn": "directorRoute",
+   "features": [
+    "manager.reports"
+   ],
+   "uses": [],
+   "tables": {
+    "r": [
+     "director_sessions"
+    ],
+    "w": [
+     "director_sessions"
+    ]
+   }
+  },
+  {
+   "key": "* /director/session",
+   "file": "worker/director.js",
+   "fn": "directorRoute",
+   "features": [
+    "manager.reports"
+   ],
+   "uses": [
+    "worker/expert-voice.js#limitAssistant",
+    "worker/http.js#HttpError",
+    "worker/reports.js#reportProjects",
+    "worker/settings.js#getSettings"
+   ],
+   "tables": {
+    "r": [
+     "experts"
+    ],
     "w": []
    }
   },
@@ -5978,6 +6131,7 @@
     "notify.push"
    ],
    "uses": [
+    "worker/director.js#directorRoute",
     "worker/expert-assistant.js#assistantRoute",
     "worker/expert-voice.js#voiceRoute",
     "worker/push.js#pushSubscribe",
@@ -12374,6 +12528,47 @@
    ]
   },
   {
+   "from": "frontend/tamin-poshtibani/director.js#decide",
+   "path": "/{}",
+   "routes": [
+    "* /health",
+    "* /me",
+    "* /reviews",
+    "GET /alarms",
+    "GET /axes",
+    "GET /decisions",
+    "GET /desk",
+    "GET /events",
+    "GET /experts",
+    "GET /holidays",
+    "GET /imports",
+    "GET /scores",
+    "GET /selftest",
+    "GET /settings",
+    "GET /site",
+    "GET /team",
+    "GET /templates",
+    "GET /tray",
+    "GET /vendors",
+    "GET /workload",
+    "POST /assign",
+    "POST /dispatch",
+    "POST /experts",
+    "POST /login",
+    "POST /proformas",
+    "POST /quotes",
+    "POST /reassign",
+    "POST /templates",
+    "POST /tender-refer",
+    "POST /tender-unrefer",
+    "POST /unassign",
+    "PUT /holidays",
+    "PUT /scores",
+    "PUT /settings",
+    "PUT /site"
+   ]
+  },
+  {
    "from": "frontend/tamin-poshtibani/expert-ai.js#callDialog",
    "path": "/support/ai/{}/calls/{}/replay",
    "routes": [
@@ -13213,6 +13408,13 @@
    "path": "/requests/delete",
    "routes": [
     "POST /requests/delete"
+   ]
+  },
+  {
+   "from": "frontend/tamin-poshtibani/manager.js#call",
+   "path": "/director/link",
+   "routes": [
+    "* /director/link"
    ]
   },
   {
@@ -15103,6 +15305,16 @@
     "worker/api.js",
     "worker/bot.js",
     "worker/d1-guard.js"
+   ]
+  },
+  {
+   "file": "backend/tamin-poshtibani/tests/director.test.mjs",
+   "features": [
+    "manager.reports"
+   ],
+   "imports": [
+    "backend/tamin-poshtibani/tests/run.mjs",
+    "worker/api.js"
    ]
   },
   {

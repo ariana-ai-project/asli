@@ -68,7 +68,7 @@ export const FEATURES = [
   { id: "manager.alerts", endpoints: ["/settings", "/holidays"] },
   { id: "manager.asg", files: [`${F}assign-rules.mjs`], endpoints: ["POST /assign/ai", "POST /assign/ai-req", "POST /dispatch"] },
   { id: "manager.dl" },
-  { id: "manager.reports", files: [`${W}reports.js`], endpoints: ["/reports/*"] },
+  { id: "manager.reports", files: [`${W}reports.js`,`${W}director-auth.js`,`${W}director.js`,`${F}director.html`,`${F}director.js`,`${F}director.css`,`${F}director-orb.js`,`${F}director-voice.js`], endpoints: ["/reports/*","/director/*"] },
   { id: "manager.log", files: [`${W}decisions.js`], endpoints: ["/decisions*", "GET /events", "/alarms*"] },
 
   /* ---------------- مکاتبات و تأمین‌کننده ---------------- */
@@ -194,6 +194,10 @@ export const PANELS = [
       { title: "✉️ قالب پیام", f: "expert.msgtpl" },
     ] },
   ] },
+  { id: "p.director", page: `${F}director.html`, title: "آرَن، دستیار مدیریت", who: "مدیر", sections: [
+    { title: "گزارش زنده، گفتگو و حافظهٔ خصوصی", f: "manager.reports" },
+    { title: "عملیات مدیریت", f: "manager.app" },
+  ] },
   { id: "p.manager", page: `${F}manager.html`, title: "پنل مدیر تدارکات (میز ارجاع)", who: "مدیر تدارکات", sections: [
     { title: "ورود مدیر", f: "login.manager" },
     { key: "desk", title: "میز ارجاع", f: "manager.desk", sections: [
@@ -305,6 +309,7 @@ export const TEST_FEATURES = {
   "assistant-scribe.test.mjs": ["expert.app"],
   "assistant-workflow.test.mjs": ["expert.app","expert.history"],
   "assistant-duplex.test.mjs": ["expert.app"],
+  "director.test.mjs": ["manager.reports"],
   "expert-assistant.test.mjs": ["expert.app"],
   "import.test.mjs": ["manager.import"],
   "closed-items.test.mjs": ["manager.import"],

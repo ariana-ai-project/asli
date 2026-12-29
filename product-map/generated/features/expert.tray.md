@@ -16,7 +16,8 @@
 | `GET /tray` | w/api.js › route | — | ✓ |
 | `POST /assignments/{}/viewed` | w/api.js › route | — | — |
 
-## فراخوان در پنل‌ها (2)
+## فراخوان در پنل‌ها (3)
+- director.js › decide → `GET /tray` (صفحه: director.html)
 - expert.js › loadTray → `GET /tray` (صفحه: expert.html)
 - expert.js › openDetail → `POST /assignments/{}/viewed` (صفحه: expert.html)
 

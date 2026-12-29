@@ -1,0 +1,85 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {sqliteD1} from "./run.mjs";
+import {ensureSchema,route} from "../../../worker/api.js";
+const db=await sqliteD1(),env={DB:db,MANAGER_CODE:"test-admin"};
+await ensureSchema(env);
+const api=async(path,body,code="")=>{
+ const res=await route(new Request("https://local.test/tamin-poshtibani/api/"+path,{
+ method:body===undefined?"GET":"POST",headers:{"X-Manager-Code":code,"Content-Type":"application/json"},
+ body:JSON.stringify(body)}),env,{waitUntil:p=>p.catch(()=>{})});
+ return {status:res.status,...await res.json()};
+};
+const grant=()=>api("director/link",{action:"issue",pin:"5639"},"test-admin");
+const login=g=>api("director/login",{secret:g.secret,pin:"۵۶۳۹"});
+db.raw.exec(`
+DELETE FROM experts;
+INSERT INTO experts(id,name,code,active,created_at) VALUES (1,'خرید الف','9201',1,1),(2,'خرید ب','9202',1,1);
+INSERT INTO requests(id,date,party) VALUES ('991001','1405/08/01','هروی'),('991002','1405/08/02','ساختمان هروی'),('991003','1405/08/03','دیگر'),('991004','1405/08/04','هروی');
+INSERT INTO assignments (id,request_id,expert_id,days,created_at,dispatched_at,commission_at,deadline_at) VALUES
+ (1,'991001',1,2,1,1,100,2),(2,'991001',2,3,1,1,NULL,NULL),(3,'991002',2,3,1,1,NULL,NULL);
+INSERT INTO items(id,request_id,assignment_id,item_key,line_no,title,qty,unit,state) VALUES
+ (1,'991001',1,'i1',1,'میله',100,'متر','open'),(2,'991001',2,'i2',2,'سیم',200,'متر','open'),
+ (3,'991002',3,'i3',1,'تیر',1,'عدد','open'),(4,'991003',NULL,'i4',1,'فولاد',2,'تن','hold'),(5,'991004',NULL,'i5',1,'آهن',2,'تن','closed');
+INSERT INTO events(at,kind,actor,request_id,payload_json) VALUES (123,'dispatch','manager','991001','{"pin":"secret"}'),(124,'commission_ok','support','991001',null);
+`);
+test("link plus PIN required, full manager session, logout, lockout and revocation",async()=>{
+ assert.equal((await api("director/link",{action:"issue",pin:"5639"})).status,401);
+ const g=await grant();assert.equal(g.status,200);
+ assert.equal((await login({})).status,401);
+ const s=await login(g);
+ assert.equal(s.status,200);
+ assert.equal((await api("director/ask",{text:"مکاتبات"},g.secret)).status,401);
+ assert.equal((await api("director/link",{action:"issue",pin:"5639"},s.token)).status,403);
+ assert.equal((await api("decisions",undefined,s.token)).status,200);
+ assert.equal((await api("director/logout",{},s.token)).status,200);
+ assert.equal((await api("decisions",undefined,s.token)).status,401);
+ const s2=await login(g);
+ for(let i=0;i<5;i++)assert.equal((await api("director/login",{secret:g.secret,pin:"5678"})).status,401);
+ assert.equal((await login(g)).status,429);
+ await api("director/link",{action:"revoke",id:g.id},"test-admin");
+ assert.equal((await api("decisions",undefined,s2.token)).status,401);
+ assert.equal((await login(g)).status,401);
+});
+test("project status, disjoint request totals, scoped memory, every report schema",async()=>{
+ const {token}=await login(await grant());
+ const ask=text=>api("director/ask",{text},token);
+ const view=await ask("وضعیت درخواست های پروژه هروی");
+ assert.equal(view.status,200,JSON.stringify(view));
+ assert.deepEqual(view.kpis.map(pair=>pair[1]),[3,2,1,1,1,1]);
+ assert.equal((await ask("فقط بازها")).total,2);
+ assert.equal((await ask("نمودار دایره ای همین ها")).style,"donut");
+ assert.equal((await ask("درخواست ۹۹۱۰۰۱")).total,1);
+ assert.equal((await ask("پروژه ناشناس")).total,0);
+ const log=await ask("فعالیت مدیر پشتیبانی");assert.equal(log.total,1);
+ assert.doesNotMatch(JSON.stringify(log),/secret/);
+ const other=await login(await grant());
+ assert.deepEqual((await api("director/session",{},other.token)).history,[]);
+ for(const name of ["مقایسه پروژه ها","عملکرد کارشناسان","اقلام","رویدادها","استعلام قیمت","پاسخ تامین کنندگان","تصمیم های مدیریتی","هشدارها","نتایج کمیسیون","مناقصات","پیش فاکتورها","مکاتبات","روند درخواست ها","سوابق ارجاع","جدول های کمیسیون"]){
+   const r=await api("director/ask",{text:name},other.token);assert.equal(r.status,200,name+JSON.stringify(r));assert.ok(r.columns.length);
+ }
+ assert.equal((await api("director/forget",{},token)).status,200);
+ assert.deepEqual((await api("director/session",{},token)).history,[]);
+});
+test("live refresh keeps scope, rejects stale results, remembers across sessions and supports manual confirmation",async()=>{
+ const g=await grant(),{token}=await login(g);
+ const ask=body=>api("director/ask",body,token);
+ const one=await ask({text:"وضعیت درخواست‌های پروژه هروی"});
+ assert.equal(one.total,3);
+ const second=await login(g);
+ const part=await api("director/ask",{text:"فقط اونایی که تو کمیسیونن"},second.token);
+ assert.equal(part.total,1);
+ assert.equal(part.rows[0][0],"991001");
+ assert.equal((await ask({refresh:true,version:one.version})).status,409);
+ db.raw.exec("UPDATE assignments SET commission_at=300 WHERE id=3");
+ assert.equal((await ask({refresh:true,version:part.version})).total,2);
+ assert.equal((await ask({text:"این درخواست را تایید کن"})).panel,"log");
+ assert.equal((await ask({text:"چی پرسیدم"})).history,true);
+ assert.equal((await api("director/session",{},token)).history.length,2);
+ assert.equal((await ask({text:"فعالیت پشتیبان"})).rows[0][1],"پشتیبانی");
+ assert.equal((await ask({text:"فعالیت مدیر پشتیبانی"})).rows[0][1],"مدیر تدارکات");
+ assert.equal((await ask({text:"اقلام درخواست ۹۹۱۰۰۱",detail:"991001"})).total,2);
+ db.raw.exec("UPDATE director_links SET expires=1 WHERE id="+Number(g.id));
+ assert.equal((await login(g)).status,401);
+ assert.equal((await api("decisions",undefined,token)).status,401);
+});

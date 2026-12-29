@@ -59,6 +59,8 @@ import { getRules, coverOf, itemNeeds } from "./ai-rules.js";
 import { supportStatus, supportSetup, supportLogin, supportReset, supportChangePass, requireSupport, pubExpert, supportExperts, supportExpert,
   supportActivity, supportThreads, supportThread, commissionList, setCommission } from "./support.js";
 import { assistantRoute } from "./expert-assistant.js";
+import { DIRECTOR_DDL,directorSession } from "./director-auth.js";
+import { directorRoute } from "./director.js";
 import { avalKey,voiceRoute } from "./expert-voice.js";
 import { SECURE_DDL, withSecureConfig, secureOverview, saveSecureConfigVerified, testSecureService } from "./secure-config.js";
 import { LEGAL_AUTH_DDL, listLegalUsers, saveLegalUser } from "./legal-auth.js";
@@ -117,6 +119,8 @@ async function readJson(request) {
 /* احراز هویت                                                            */
 /* ------------------------------------------------------------------ */
 async function requireManager(request, env) {
+  const session=request.headers.get("X-Manager-Code");
+  if(session?.startsWith("dir_")){await directorSession(env,session);return;}
   /* کد مدیر در دیتابیس است (پنل پشتیبانی)، و تا وقتی نیست env.MANAGER_CODE.
      فاز ۰: از هر شبکه در ۱۵ دقیقه ۲۰ کدِ نادرستِ متفاوت؛ بعد حتی کد درست هم ۴۲۹ (worker/auth-guard.js) */
   const k = `ip:${ipOf(request)}`, win = windowOf();
@@ -260,6 +264,7 @@ CREATE TABLE IF NOT EXISTS commission_tables (id INTEGER PRIMARY KEY, assignment
 CREATE INDEX IF NOT EXISTS ix_ctab_asg ON commission_tables(assignment_id);
 CREATE TABLE IF NOT EXISTS closures (id INTEGER PRIMARY KEY, assignment_id INTEGER NOT NULL, request_id TEXT, expert_id INTEGER, action TEXT NOT NULL, item_ids_json TEXT, closed INTEGER, fully_closed INTEGER, actor TEXT, decision_id INTEGER, at INTEGER NOT NULL);
 CREATE INDEX IF NOT EXISTS ix_closures_asg ON closures(assignment_id);
+${DIRECTOR_DDL.trim()}
 ${SP_DDL.trim()}
 ${MODEL_DDL.trim()}
 ${NAV_DDL}
@@ -2233,6 +2238,7 @@ async function route(request, env, ctx) {
     }
 
     /* --- «دستیار سامانه» در کشوی راهنما (worker/help-bot.js): فقط کارکنان، هر کس با ورودِ نقشِ خودش --- */
+    if (path.startsWith("/director/")) return await directorRoute(request,env,path,url,{requireManager,readJson,json});
     if (path.startsWith("/expert-assistant/")) {
       const ex = await requireExpert(request,env);
       if (m === "POST" && ["/expert-assistant/ask","/expert-assistant/prepare","/expert-assistant/confirm","/expert-assistant/memory"].includes(path)) {

@@ -17,7 +17,8 @@
 | `POST /team/delegate` | w/api.js › route | — | — |
 | `POST /tg/team-link` | w/api.js › route | w/bot.js#ensureTeamWebhook، w/bot.js#makeTeamLink | — |
 
-## فراخوان در پنل‌ها (3)
+## فراخوان در پنل‌ها (4)
+- director.js › decide → `GET /team` (صفحه: director.html)
 - expert.js › delegateDialog → `POST /team/delegate` (صفحه: expert.html)
 - expert.js › loadTeam → `GET /team` (صفحه: expert.html)
 - expert.js › teamLink → `POST /tg/team-link` (صفحه: expert.html)

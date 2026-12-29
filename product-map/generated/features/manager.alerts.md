@@ -18,7 +18,8 @@
 | `PUT /holidays` | w/api.js › route | w/assign.js#resetHolidayCache | — |
 | `PUT /settings` | w/api.js › route | — | ✓ |
 
-## فراخوان در پنل‌ها (3)
+## فراخوان در پنل‌ها (4)
+- director.js › decide → `GET /holidays`، `GET /settings`، `PUT /holidays`، `PUT /settings` (صفحه: director.html)
 - manager.js › projectsDialog → `PUT /settings` (صفحه: manager.html)
 - manager.js › save → `PUT /settings` (صفحه: manager.html)
 - manager.js › saveQuiet → `PUT /settings` (صفحه: manager.html)

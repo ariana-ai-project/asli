@@ -17,7 +17,8 @@
 | `POST /assign/ai-req` | w/api.js › route | — | ✓ |
 | `POST /dispatch` | w/api.js › route | — | ✓ |
 
-## فراخوان در پنل‌ها (3)
+## فراخوان در پنل‌ها (4)
+- director.js › decide → `POST /dispatch` (صفحه: director.html)
 - manager.js › doDispatch → `POST /dispatch` (صفحه: manager.html)
 - manager.js › go → `POST /assign/ai` (صفحه: manager.html)
 - manager.js › wire → `POST /assign/ai-req` (صفحه: manager.html)

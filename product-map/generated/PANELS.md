@@ -43,6 +43,13 @@
   - اقلام، پیش‌فاکتور و تأیید بسته `items` → [corr.main](features/corr.main.md) — 18 مسیر، 24 تست | کد: correspond.js › render، correspond.js › askNote، correspond.js › capNote، correspond.js › negHtml، …
   - ✉️ قالب پیام → [expert.msgtpl](features/expert.msgtpl.md) — 4 مسیر، 2 تست
 
+## آرَن، دستیار مدیریت (p.director)
+
+صفحه: `frontend/tamin-poshtibani/director.html` | کاربر: مدیر
+
+- گزارش زنده، گفتگو و حافظهٔ خصوصی → [manager.reports](features/manager.reports.md) — 13 مسیر، 3 تست
+- عملیات مدیریت → [manager.app](features/manager.app.md) — 0 مسیر، 1 تست
+
 ## پنل مدیر تدارکات (میز ارجاع) (p.manager)
 
 صفحه: `frontend/tamin-poshtibani/manager.html` | کاربر: مدیر تدارکات
@@ -54,7 +61,7 @@
 - تنظیم اعلانات `alerts` → [manager.alerts](features/manager.alerts.md) — 4 مسیر، 4 تست | کد: manager.js › grp، manager.js › knob، manager.js › render
 - ارجاع هوشمند `asg` → [manager.asg](features/manager.asg.md) — 3 مسیر، 4 تست | کد: manager.js › grp، manager.js › knobL، manager.js › render
 - مهلت هوشمند `dl` → [manager.dl](features/manager.dl.md) — 0 مسیر، 0 تست | کد: manager.js › grp، manager.js › vDeadline، manager.js › render
-- گزارش‌ها `reports` → [manager.reports](features/manager.reports.md) — 8 مسیر، 2 تست | کد: manager.js › grp، manager.js › vReports، manager.js › render
+- گزارش‌ها `reports` → [manager.reports](features/manager.reports.md) — 13 مسیر، 3 تست | کد: manager.js › grp، manager.js › vReports، manager.js › render
 - تصمیم‌ها و رویدادها `log` → [manager.log](features/manager.log.md) — 6 مسیر، 5 تست | کد: manager.js › grp، manager.js › decCard، manager.js › render
 
 ## پنل پشتیبانی تدارکات (p.support)

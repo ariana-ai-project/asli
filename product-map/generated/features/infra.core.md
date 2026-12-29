@@ -29,8 +29,8 @@
 | `* /reviews` | w/api.js › route | — | — |
 | `GET /selftest` | w/api.js › route | w/selftest.js#selfTest | — |
 
-## فراخوان در پنل‌ها (0)
-—
+## فراخوان در پنل‌ها (1)
+- director.js › decide → `* /health`، `* /reviews`، `GET /selftest` (صفحه: director.html)
 
 متغیرهای Worker (نام): AI_MODEL، ANTHROPIC_API_KEY، ASSETS، COMPANY، D1_GUARD، ELEVENLABS_API_KEY، FILES، INVOICE_FILES، MANAGER_CODE، STT_MODEL، SUPABASE_BUCKET، SUPABASE_SERVICE_KEY، SUPABASE_URL، TG_BOT_TOKEN، TG_BOT_USERNAME، TG_SP_BOT_TOKEN، TG_TEAM_BOT_TOKEN، TG_TEAM_BOT_USERNAME، TG_VB_BOT_TOKEN، TG_WEBHOOK_SECRET
 

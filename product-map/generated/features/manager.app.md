@@ -4,9 +4,12 @@
 
 > صفحه و تب‌های پنل مدیر تدارکات.
 
+محل در رابط:
+- آرَن، دستیار مدیریت › عملیات مدیریت
+
 ## فایل‌های این قابلیت (صاحب)
 - `frontend/tamin-poshtibani/manager.html`
-- `frontend/tamin-poshtibani/manager.js` — settings، fromDate، needAxes، GROUPS، PROJECTS، PL، Wt، guildsOf، projOf، projectKeys، openItems، unassignedOpen، itemsOf، isActive، doneFlags، reqState، readyAssignments، scoreOf، …
+- `frontend/tamin-poshtibani/manager.js` — directorLinks، call، settings، fromDate، needAxes، GROUPS، PROJECTS، PL، Wt، guildsOf، projOf، projectKeys، openItems، unassignedOpen، itemsOf، isActive، doneFlags، reqState، …
 - `frontend/tamin-poshtibani/manifest-manager.webmanifest`
 - `frontend/tamin-poshtibani/mgr.css`
 

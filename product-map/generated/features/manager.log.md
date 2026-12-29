@@ -20,7 +20,8 @@
 | `POST /decisions/{}/approve` | w/api.js › route | w/decisions.js#approveDecision، w/decisions.js#rejectDecision | ✓ |
 | `POST /decisions/{}/reject` | w/api.js › route | w/decisions.js#approveDecision، w/decisions.js#rejectDecision | ✓ |
 
-## فراخوان در پنل‌ها (2)
+## فراخوان در پنل‌ها (3)
+- director.js › decide → `GET /alarms`، `GET /decisions`، `GET /events` (صفحه: director.html)
 - manager.js › loadEvents → `GET /events` (صفحه: manager.html)
 - manager.js › wire → `POST /alarms/{}/ack`، `POST /decisions/{}/reject`، `POST /decisions/{}/approve` (صفحه: manager.html)
 

@@ -12,9 +12,9 @@
 | ai_rates | corr.main، engine.ai | expert.letter، infra.core، support.fb |
 | ai_runs | corr.main، engine.ai، expert.ai، expert.finalcall، infra.core، sup.panel، support.ai، support.dl، support.fb، support.rules | expert.detail، expert.tray، manager.asg، manager.desk، support.md، support.req، support.use |
 | ai_threads | corr.main، engine.ai، infra.core، support.ai، support.fb | expert.detail، expert.picks، sup.panel، support.app، support.chat، support.req |
-| alarms | infra.core، manager.log، notify.alarms، notify.sms، support.log | manager.desk، support.req |
+| alarms | infra.core، manager.log، notify.alarms، notify.sms، support.log | manager.desk، manager.reports، support.req |
 | alerts | bot.team، engine.ai، expert.alerts، expert.smart، infra.core، manager.desk، manager.log | — |
-| assignment_log | engine.records | — |
+| assignment_log | engine.records | manager.reports |
 | assignments | bot.team، engine.ai، engine.tender، expert.alerts، expert.app، expert.comm، expert.detail، expert.tray، infra.core، manager.asg، manager.desk، manager.log، notify.push، support.td | corr.main، engine.records، engine.structure، expert.account، expert.ai، expert.finalcall، expert.history، expert.letter، expert.picks، expert.quotes، expert.smart، expert.team، expert.terms، login.supplier، login.tender، manager.experts، manager.import، manager.reports، sup.panel، support.ai، support.app، support.chat، support.chg، support.cm، support.dl، support.exp، support.fb، support.req، support.use، tender.page |
 | assistant_steps | expert.app | — |
 | auth_fails | infra.auth، infra.site | — |
@@ -26,8 +26,8 @@
 | closures | engine.records | — |
 | commission_notes | infra.core، manager.desk، support.cm | — |
 | commission_packages | expert.finalcall | — |
-| commission_results | infra.core، manager.desk، support.cm | support.app |
-| commission_tables | engine.records | — |
+| commission_results | infra.core، manager.desk، support.cm | manager.reports، support.app |
+| commission_tables | engine.records | manager.reports |
 | counters | engine.structure، expert.comm، infra.core، legal.app، manager.import | — |
 | cr_cache | engine.strategy، support.cr | — |
 | cr_codes | — | engine.strategy |
@@ -39,8 +39,11 @@
 | cr_prices | — | engine.strategy |
 | cr_turns | engine.strategy، infra.core | corr.main، engine.ai، sup.panel |
 | cr_units | — | engine.strategy، expert.picks، expert.smart، support.cr |
-| decisions | expert.detail، infra.core، manager.desk، manager.log | engine.ai، expert.ai، expert.picks، support.ai، support.req |
-| events | bot.team، corr.main، engine.ai، engine.records، engine.strategy، engine.tender، expert.account، expert.ai، expert.detail، expert.finalcall، expert.letter، expert.quotes، expert.smart، expert.terms، infra.core، login.tender، manager.desk، manager.experts، manager.log، sup.panel، support.ai، support.app، support.cm، support.cr، support.dl، support.finalcall، support.md، support.rank، support.rules، support.size، support.smartgate، support.sup، support.sw، support.td، tender.page | support.use |
+| decisions | expert.detail، infra.core، manager.desk، manager.log | engine.ai، expert.ai، expert.picks، manager.reports، support.ai، support.req |
+| director_links | manager.reports | — |
+| director_sessions | manager.reports، notify.push | — |
+| director_turns | manager.reports، notify.push | — |
+| events | bot.team، corr.main، engine.ai، engine.records، engine.strategy، engine.tender، expert.account، expert.ai، expert.detail، expert.finalcall، expert.letter، expert.quotes، expert.smart، expert.terms، infra.core، login.tender، manager.desk، manager.experts، manager.log، sup.panel، support.ai، support.app، support.cm، support.cr، support.dl، support.finalcall، support.md، support.rank، support.rules، support.size، support.smartgate، support.sup، support.sw، support.td، tender.page | manager.reports، support.use |
 | expert_scores | infra.core، manager.experts | engine.records، manager.desk، support.req |
 | experts | bot.team، engine.ai، expert.account، expert.ai، expert.alerts، expert.finalcall، infra.core، manager.experts، support.exp، support.finalcall | bot.sp، engine.records، engine.structure، engine.tender، expert.comm، expert.detail، expert.history، expert.letter، expert.quotes، expert.smart، expert.team، expert.terms، expert.tray، infra.auth، login.expert، login.supplier، login.tender، manager.asg، manager.desk، manager.import، manager.log، manager.reports، notify.alarms، notify.push، sup.panel، support.ai، support.app، support.cm، support.dl، support.fb، support.log، support.req، support.smartgate، support.td، support.use، tender.page |
 | final_call_sups | expert.finalcall، sup.panel | expert.comm، expert.letter |
@@ -71,13 +74,13 @@
 | phone_channel_log | engine.records، expert.quotes | — |
 | phone_channels | engine.records، expert.quotes | expert.smart |
 | price_index | — | — |
-| proformas | bot.team، expert.quotes، infra.core، manager.desk، sup.panel | corr.main، expert.detail، expert.team، expert.tray، support.app، support.exp، support.req، support.use |
+| proformas | bot.team، expert.quotes، infra.core، manager.desk، sup.panel | corr.main، expert.detail، expert.team، expert.tray، manager.reports، support.app، support.exp، support.req، support.use |
 | purchase_history | — | — |
 | purchases | — | engine.catalog، engine.strategy، engine.tender، expert.history، manager.reports، support.cr، support.td |
 | push_out | notify.push | — |
 | push_subs | notify.push | — |
 | quote_edits | bot.team، expert.finalcall، expert.quotes، infra.core | — |
-| quotes | bot.team، engine.ai، engine.records، engine.tender، expert.finalcall، expert.quotes، infra.core، manager.desk، sup.panel، support.td | corr.main، engine.structure، expert.app، expert.comm، expert.detail، expert.letter، expert.team، expert.tray، login.tender، notify.push، support.app، support.cm، support.dl، support.exp، support.req، support.rules، tender.page |
+| quotes | bot.team، engine.ai، engine.records، engine.tender، expert.finalcall، expert.quotes، infra.core، manager.desk، sup.panel، support.td | corr.main، engine.structure، expert.app، expert.comm، expert.detail، expert.letter، expert.team، expert.tray، login.tender، manager.reports، notify.push، support.app، support.cm، support.dl، support.exp، support.req، support.rules، tender.page |
 | quotes_deleted | engine.records | — |
 | req_hist | expert.history، infra.core، manager.desk | manager.reports |
 | requests | expert.detail، infra.core، manager.asg، manager.desk، manager.import | bot.team، corr.main، engine.ai، engine.structure، engine.tender، expert.comm، expert.finalcall، expert.letter، expert.quotes، expert.team، expert.tray، manager.experts، manager.log، manager.reports، sup.panel، support.ai، support.app، support.chat، support.chg، support.cm، support.dl، support.exp، support.fb، support.req، support.td، support.use |
@@ -95,17 +98,17 @@
 | sp_files | infra.core، sup.panel | bot.sp، support.app، support.chat |
 | sp_fixed_pins | sup.panel | — |
 | sp_line_history | corr.main، infra.core، sup.panel | — |
-| sp_lines | corr.main، engine.structure، expert.finalcall، infra.core، sup.panel | bot.sp، engine.ai، engine.strategy، expert.app، expert.detail، expert.picks، expert.quotes، expert.terms، login.tender، notify.push، support.ai، support.app، support.chat، support.fb، support.rules، tender.page |
+| sp_lines | corr.main، engine.structure، expert.finalcall، infra.core، sup.panel | bot.sp، engine.ai، engine.strategy، expert.app، expert.detail، expert.picks، expert.quotes، expert.terms، login.tender، manager.reports، notify.push، support.ai، support.app، support.chat، support.fb، support.rules، tender.page |
 | sp_links | bot.sp، corr.main، sup.panel | — |
-| sp_msgs | expert.finalcall، infra.core، sup.panel، support.cm | bot.sp، corr.main، engine.ai، login.tender، notify.push، support.ai، support.app، support.chat، support.fb، tender.page |
+| sp_msgs | expert.finalcall، infra.core، sup.panel، support.cm | bot.sp، corr.main، engine.ai، login.tender، manager.reports، notify.push، support.ai، support.app، support.chat، support.fb، tender.page |
 | sp_passes | corr.main، login.supplier، sup.panel | — |
 | sp_phones | corr.main، engine.ai، login.supplier، sup.panel، support.ai، support.fb | bot.sp، engine.tender، expert.app، expert.finalcall، expert.picks، login.tender، notify.push، support.cm، support.sup، support.use، tender.page |
 | sp_phones_x | sup.panel | — |
 | sp_sessions | corr.main، login.supplier، sup.panel | — |
 | sp_sms | corr.main، expert.finalcall، infra.core، login.supplier، notify.sms، sup.panel | engine.ai، support.ai، support.fb، support.use |
-| sp_suppliers | sup.panel | bot.sp، corr.main، engine.ai، engine.strategy، engine.tender، expert.app، expert.detail، expert.finalcall، expert.picks، expert.terms، login.supplier، support.ai، support.app، support.chat، support.cm، support.cr، support.exp، support.fb، support.sup، support.td، support.use |
+| sp_suppliers | sup.panel | bot.sp، corr.main، engine.ai، engine.strategy، engine.tender، expert.app، expert.detail، expert.finalcall، expert.picks، expert.terms، login.supplier، manager.reports، support.ai، support.app، support.chat، support.cm، support.cr، support.exp، support.fb، support.sup، support.td، support.use |
 | sp_tg | bot.sp، corr.main، infra.core، login.supplier، login.tender، notify.push، sup.panel، tender.page | engine.ai، engine.tender، infra.auth |
-| sp_threads | bot.sp، corr.main، expert.finalcall، infra.core، login.tender، notify.push، sup.panel، support.cm، tender.page | bot.team، engine.ai، engine.strategy، expert.ai، expert.app، expert.detail، expert.picks، expert.quotes، expert.terms، login.supplier، manager.desk، support.ai، support.app، support.chat، support.exp، support.fb، support.req، support.rules، support.use |
+| sp_threads | bot.sp، corr.main، expert.finalcall، infra.core، login.tender، notify.push، sup.panel، support.cm، tender.page | bot.team، engine.ai، engine.strategy، expert.ai، expert.app، expert.detail، expert.picks، expert.quotes، expert.terms، login.supplier، manager.desk، manager.reports، support.ai، support.app، support.chat، support.exp، support.fb، support.req، support.rules، support.use |
 | sreg | support.cr | engine.strategy، expert.picks، expert.smart، support.sup |
 | sreg_alias | support.cr | support.sup |
 | sreg_edges | support.cr | engine.strategy، expert.picks |
@@ -121,7 +124,7 @@
 | tender_invites | engine.tender، login.tender، support.td، tender.page | — |
 | tender_jobs | engine.tender، support.td | — |
 | tender_sessions | engine.tender، login.tender، support.td، tender.page | — |
-| tenders | engine.tender، manager.desk، support.td | — |
+| tenders | engine.tender، manager.desk، support.td | manager.reports |
 | tg_flows | bot.team، infra.core، manager.desk | — |
 | tg_nav | bot.team، infra.core، manager.desk | — |
 | tg_seen | bot.sp، bot.team، bot.voice، infra.core | — |

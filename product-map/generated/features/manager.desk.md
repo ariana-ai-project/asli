@@ -24,7 +24,8 @@
 | `POST /tender-unrefer` | w/api.js › route | w/tender.js#tenderUnrefer | ✓ |
 | `POST /unassign` | w/api.js › route | — | — |
 
-## فراخوان در پنل‌ها (9)
+## فراخوان در پنل‌ها (10)
+- director.js › decide → `GET /desk`، `POST /assign`، `POST /reassign`، `POST /tender-refer`، `POST /tender-unrefer`، `POST /unassign` (صفحه: director.html)
 - manager.js › applyAssignAll → `POST /assign` (صفحه: manager.html)
 - manager.js › applyDeadlineAll → `POST /assign/days` (صفحه: manager.html)
 - manager.js › askDelete → `POST /requests/delete` (صفحه: manager.html)

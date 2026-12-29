@@ -27,7 +27,7 @@ test("نقشه: پوشش — قابلیت‌های رابط همان موضوع�
   for (const id of Object.keys(model.facts.help.topics)) assert.ok(model.feats.has(id), `موضوع راهنمای ${id} قابلیت ندارد`);
 });
 
-test("نقشه: پوشش — هشت صفحه در درختِ پنل‌ها، دکمه‌ها و دستورهای بات، Cron و کننده‌ی هر گامِ جریان کار", () => {
+test("نقشه: پوشش — همهٔ صفحه‌ها در درختِ پنل‌ها، دکمه‌ها و دستورهای بات، Cron و کننده‌ی هر گامِ جریان کار", () => {
   const pages = model.pages.map((p) => p.file).sort(), placed = model.panels.map((p) => p.page).filter(Boolean).sort();
   assert.deepEqual(placed, pages, "هر صفحهٔ html یک پنل در PANELS دارد");
   assert.ok(model.bot.buttons.length > 100 && model.bot.commands.length >= 8, `دکمه ${model.bot.buttons.length}، دستور ${model.bot.commands.length} — اسکنرِ بات خراب است؟`);
