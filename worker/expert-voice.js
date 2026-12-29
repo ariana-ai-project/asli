@@ -5,7 +5,6 @@ export const CHAT = "deepseek-v4.1-flash";
 const STT = [
   "scribe_v2","gpt-4o-transcribe","gpt-4o-mini-transcribe","whisper-1",
   "scribe_v3","gpt-transcribe","groq.whisper-large-v3-turbo","groq.whisper-large-v3",
-  "gpt-live-transcribe"
 ];
 export const ARAN = "PEdcOLzbXYhL8IKOswXB"; // ElevenLabs Aran – Parsi
 const TTS = ["eleven_v4_turbo","eleven_v3","gpt-4o-mini-tts"];
@@ -105,10 +104,12 @@ export async function voiceRoute(request,env,ex,path,url,{json,readJson}) {
     if(!STT.includes(model)) throw new HttpError("مدل رونویسی مجاز نیست.");
     const form=new FormData();
     form.set("file",await audioFile(request));
-    form.set("language","fa"); form.set("model",model);
+    form.set("model",model);
+    // New transcription APIs reject the legacy singular language hint.
+    if(!["gpt-transcribe","scribe_v3"].includes(model))form.set("language","fa");
     // Keep this vocabulary independent of the current expert, speech and intent.
     // In particular, do not prime the recognizer with approvals or recipient data.
-    if(url.searchParams.get("turn")==="1"&&model.startsWith("gpt-4o")){
+    if(url.searchParams.get("turn")==="1"&&(model.startsWith("gpt-4o")||model.startsWith("groq.whisper"))){
       form.set("prompt","گفت‌وگو به فارسی دربارهٔ پنل کارشناس خرید. واژگان: کارتابل، درخواست، قلم، تب، بررسی سوابق، لایه ویژگی، ساختار، جستجوی هوشمند، استعلامات، پیش‌فاکتور، جدول کمیسیون، نامه، مکاتبات، تأمین‌کننده، وندور لیست، حساب کاربری.");
     }
     const d=await (await aval(env,"audio/transcriptions",form)).json().catch(()=>null);

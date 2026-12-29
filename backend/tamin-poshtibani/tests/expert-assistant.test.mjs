@@ -17,7 +17,7 @@ test("assistant voice, authenticated, bounded, dedicated AvalAI key only",async 
     assert.equal(o.headers.Authorization,"Bearer fake-key"); calls.push(u);
     if(u.endsWith("/models"))return Response.json({data:[{id:"deepseek-v4.1-flash"}]});
     if(u.endsWith("/transcriptions")){
-      assert.equal(o.body.get("language"),"fa");
+      assert.equal(o.body.get("language"),["gpt-transcribe","scribe_v3"].includes(o.body.get("model"))?null:"fa");
       if(o.body.has("prompt")){
         assert.match(o.body.get("prompt"),/کارتابل.*استعلامات/);
         assert.doesNotMatch(o.body.get("prompt"),/تأیید می‌کنم|[0-9]/);
@@ -37,7 +37,7 @@ test("assistant voice, authenticated, bounded, dedicated AvalAI key only",async 
   assert.equal(calls.length,0);
   assert.equal((await (await api("models")).json()).count,1);
   assert.equal((await (await api("listen",new Uint8Array(300),"9012","audio/webm")).json()).text,"سلام");
-  for(const id of ["gpt-4o-transcribe","scribe_v3","groq.whisper-large-v3-turbo","groq.whisper-large-v3","gpt-transcribe","gpt-live-transcribe"]){
+  for(const id of ["gpt-4o-transcribe","scribe_v3","groq.whisper-large-v3-turbo","groq.whisper-large-v3","gpt-transcribe"]){
     const res=await api("listen?model="+id+"&turn=1",new Uint8Array(300),"9012","audio/wav");
     assert.equal(res.status,200);
     assert.equal((await res.json()).model,id);
