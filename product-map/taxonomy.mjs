@@ -48,7 +48,7 @@ export const FEATURES = [
   { id: "expert.smart", files: [`${W}discovered.js`, `${W}discovery.js`], endpoints: ["/search/smart"] },
   { id: "expert.picks", files: [`${W}ai-picks.js`], endpoints: ["/items/{}/picks", "GET /items/{}/invite-preview"] },
   { id: "expert.ai", files: [`${W}first-msg.js`], endpoints: ["POST /items/{}/ai-start", "/items/{}/first-msg", "POST /assignments/{}/handoff", "/me/supervise"] },
-  { id: "expert.quotes", files: [`${W}quote-preview.js`, `${W}proforma.js`, `${W}extract.js`, `${W}quote-src.js`, `${W}quote-rules.js`], endpoints: ["GET /sp/x/quote/{}", "/quotes*", "/proformas*", "/phones/channels"] },
+  { id: "expert.quotes", files: [`${W}quote-preview.js`, `${W}proforma.js`, `${W}extract.js`, `${W}invoice-reader.js`, `${W}quote-src.js`, `${W}quote-rules.js`], endpoints: ["GET /sp/x/quote/{}", "/quotes*", "/proformas*", "/phones/channels"] },
   { id: "expert.comm", files: [`${W}bundle.js`, `${W}sheets.js`], endpoints: ["POST /assignments/{}/commission", "POST /items/{}/commission", "GET /assignments/{}/sheet/*", "GET /assignments/{}/bundle"] },
   { id: "expert.finalcall", files: [`${W}final-call.js`], endpoints: ["/assignments/{}/final-call*"] },
   { id: "expert.letter", files: [`${W}letter.js`], endpoints: ["/assignments/{}/letter*", "GET /support/assignments/{}/letter/file"] },

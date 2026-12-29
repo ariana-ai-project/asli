@@ -67,13 +67,15 @@ async function scribeToken(env){
   const unavailable={available:false};
   if(!env.ELEVENLABS_API_KEY||base!=="https://api.elevenlabs.io")return unavailable;
   try{
-    const r=await fetch(base+"/v1/single-use-token/realtime_scribe",{
+    const r=await fetch(base+"/v1/single-use-token/realtime_scribe?max_session_duration_seconds=90",{
       method:"POST",headers:{"xi-api-key":env.ELEVENLABS_API_KEY},
       signal:AbortSignal.timeout(3500),redirect:"error",cache:"no-store"
     });
     if(!r.ok){
-      await r.body?.cancel?.().catch(()=>{});
-      return {...unavailable,providerStatus:r.status};
+      const error=await r.json().catch(()=>null);
+      const reason=error?.detail?.status||error?.detail?.code;
+      const known=["missing_permissions","invalid_api_key","quota_exceeded","ip_not_allowed","country_blocked","rate_limit_exceeded","unauthorized","forbidden"];
+      return {...unavailable,providerStatus:r.status,...(known.includes(reason)?{reason}:{}),...(!error?{reason:"non_json"}:{})};
     }
     const {token}=await r.json();
     if(typeof token!=="string"||!token.trim()||token===env.ELEVENLABS_API_KEY)return unavailable;
@@ -89,7 +91,7 @@ export async function voiceRoute(request,env,ex,path,url,{json,readJson}) {
   if(path==="/expert-assistant/models" && request.method==="GET") {
     const data=await (await aval(env,"models")).json();
     const ids=(data.data || []).map(x=>x.id).filter(x=>typeof x==="string");
-    return json({count:ids.length, models:ids.filter(x=>/deepseek.*flash|transcribe|whisper|tts|eleven_|scribe_v/i.test(x)).slice(0,200)});
+    return json({count:ids.length, realtime:ids.filter(x=>/realtime|scribe/i.test(x)).slice(0,60), invoiceModel:ids.includes("gpt-5.4"), models:ids.filter(x=>/deepseek.*flash|transcribe|whisper|tts|eleven_|scribe_v/i.test(x)).slice(0,200)});
   }
   if(path==="/expert-assistant/listen" && request.method==="POST") {
     const model=url.searchParams.get("model") || STT[0];

@@ -3,7 +3,7 @@
 > خودکار است؛ دستی ویرایش نکنید. منبع: `product-map/taxonomy.mjs` + کد. بازسازی: `node scripts/map/build.mjs`.
 > اثرِ یک تغییر: `node scripts/map/impact.mjs <فایل|فایل#تابع|مسیر|جدول|قابلیت>` یا `--changed`. راهنمای کامل: `product-map/README.md`.
 
-آمار: 78 قابلیت در 13 بخش | 180 فایل | 384 مسیر (288 در تست صدا زده می‌شوند) | 383 فراخوان پنل | 128 جدول | 98 تست
+آمار: 78 قابلیت در 13 بخش | 181 فایل | 385 مسیر (288 در تست صدا زده می‌شوند) | 383 فراخوان پنل | 128 جدول | 98 تست
 
 نقشه‌های دیگر: [PANELS.md](PANELS.md) پنل ← تب ← قابلیت | [BOTS.md](BOTS.md) دستور و دکمهٔ بات‌ها، Cron | کارتِ هر جریان: workflows/<شناسه>.md
 
@@ -70,7 +70,7 @@
 | [expert.letter](features/expert.letter.md) | نامهٔ کمیسیون | w/letter.js | 8 (4) | 6 |
 | [expert.msgtpl](features/expert.msgtpl.md) | قالب‌های پیام | msg-fill.mjs، w/templates.js | 4 | 2 |
 | [expert.picks](features/expert.picks.md) | 🎯 فهرست دعوت | w/ai-picks.js | 2 | 16 |
-| [expert.quotes](features/expert.quotes.md) | استعلامات | w/extract.js، w/proforma.js، w/quote-preview.js، w/quote-rules.js (+1) | 12 (4) | 14 |
+| [expert.quotes](features/expert.quotes.md) | استعلامات | w/extract.js، w/invoice-reader.js، w/proforma.js، w/quote-preview.js (+2) | 13 (5) | 14 |
 | [expert.smart](features/expert.smart.md) | جستجوی هوشمند | w/discovered.js، w/discovery.js | 2 | 3 |
 | [expert.team](features/expert.team.md) | تیم کارشناسی | w/team.js | 3 (2) | 2 |
 | [expert.terms](features/expert.terms.md) | 📋 شرایط خرید هر قلم | w/terms-locks.js | 1 | 5 |

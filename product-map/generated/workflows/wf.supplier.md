@@ -40,11 +40,11 @@
 | قابلیت | عنوان | مسیر | تست |
 |---|---|---|---|
 | [corr.main](../features/corr.main.md) | مکاتبات با تأمین‌کنندگان | 18 | 24 |
-| [expert.quotes](../features/expert.quotes.md) | استعلامات | 12 | 14 |
+| [expert.quotes](../features/expert.quotes.md) | استعلامات | 13 | 14 |
 
 ## جدول‌هایی که این جریان می‌نویسد
 
-ai_log، ai_props، ai_rates، ai_runs، ai_threads، alarms، events، final_call_sups، item_models، items، offpf، outbox، phone_channel_log، phone_channels، proformas، quote_edits، quotes، settings، sms_outbox، sp_bundles، sp_contact_names، sp_draft_reads، sp_files، sp_fixed_pins، sp_line_history، sp_lines، sp_links، sp_msgs، sp_passes، sp_phones، sp_phones_x، sp_sessions، sp_sms، sp_suppliers، sp_tg، sp_threads، tg_seen، voice_jobs
+ai_log، ai_props، ai_rates، ai_runs، ai_threads، alarms، assignments، events، final_call_sups، item_models، items، offpf، outbox، phone_channel_log، phone_channels، proformas، quote_edits، quotes، settings، sms_outbox، sp_bundles، sp_contact_names، sp_draft_reads، sp_files، sp_fixed_pins، sp_line_history، sp_lines، sp_links، sp_msgs، sp_passes، sp_phones، sp_phones_x، sp_sessions، sp_sms، sp_suppliers، sp_tg، sp_threads، tg_seen، voice_jobs
 
 ## همهٔ تست‌های این جریان (43)
 

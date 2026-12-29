@@ -69,7 +69,7 @@ test("Scribe realtime token is authenticated, single-use scoped and never cached
   assert.equal((await api(name,{},"")).status,401);
   let calls=0;
   t.mock.method(globalThis,"fetch",async(u,o)=>{
-    assert.equal(u,"https://api.elevenlabs.io/v1/single-use-token/realtime_scribe");
+    assert.equal(u,"https://api.elevenlabs.io/v1/single-use-token/realtime_scribe?max_session_duration_seconds=90");
     assert.equal(o.headers["xi-api-key"],"direct-test");assert.equal(o.method,"POST");
     assert.equal(o.redirect,"error");calls++;
     if(calls===2)return Response.json({error:"private failure"},{status:403});

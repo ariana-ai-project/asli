@@ -110,6 +110,7 @@
 | worker/help-knowledge.js | bot.help |
 | worker/history.js | expert.history |
 | worker/http.js | infra.core |
+| worker/invoice-reader.js | expert.quotes |
 | worker/item-models.js | engine.structure |
 | worker/legal-auth.js | legal.app |
 | worker/legal-prompts.js | legal.app |

@@ -1,3 +1,5 @@
+import { readInvoice } from "./invoice-reader.js";
+import { avalKey } from "./expert-voice.js";
 /**
  * استخراج اطلاعات پیش‌فاکتور با مدل زبانی
  *
@@ -31,6 +33,7 @@ const LINE = {
     matched_item_id: { type: ["integer", "null"], description: "شناسهٔ قلمِ درخواست که این سطر با آن یکی است. اگر مطمئن نیستی null بگذار." },
     matched_model_id: { type: ["integer", "null"], description: "اگر قلم چند مدل دارد، شناسهٔ مدلِ دقیقاً همین سطر. اگر مطمئن نیستی null بگذار." },
     title: { type: "string", description: "شرح کالا، دقیقاً همان‌طور که در پیش‌فاکتور نوشته شده" },
+    brand: { type: ["string","null"], description: "برند صریح همین ردیف" },
     spec: { type: ["string", "null"], description: "جنس یا مشخصات فنی، اگر جدا نوشته شده" },
     unit: { type: ["string", "null"], description: "واحد (عدد، متر، کیلوگرم…)" },
     qty: { type: ["number", "null"], description: "مقدار" },
@@ -102,7 +105,7 @@ export const SYSTEM = `تو دستیار استخراج اطلاعات از پی
 خروجی تو مستقیم وارد «جدول مقایسه استعلام بها» می‌شود که کمیسیون خرید بر اساسش تصمیم می‌گیرد و پول واقعی جابه‌جا می‌کند.
 
 اصل اول — خودداری بهتر از حدس است.
-اگر سند خوانا نیست، دست‌نویس است، اسکنش بد است، یا اصلاً پیش‌فاکتور نیست، بگو extractable=false و دلیلش را بنویس.
+اگر سند خوانا نیست، جزئیات اسکن قابل تشخیص نیست، یا اصلاً پیش‌فاکتور نیست، بگو extractable=false و دلیلش را بنویس.
 این پاسخِ درست است و هیچ ایرادی ندارد. یک عدد اشتباه در جدول کمیسیون خیلی بدتر از یک خانهٔ خالی است.
 حتی وقتی extractable=true است، هر فیلدی که مطمئن نیستی را null بگذار، نه حدس.
 
@@ -218,7 +221,7 @@ export class ExtractError extends Error {
  * این است که جدول را در چند ثانیه پر می‌کند، نه اینکه تایپ را حذف می‌کند.
  */
 export async function extractProforma(env, { fileUrl, mime, items, request }) {
-  if (!env.ANTHROPIC_API_KEY) throw new ExtractError("کلید مدل روی این پروژه ست نشده است.", 503);
+  if (!avalKey(env) && !env.ANTHROPIC_API_KEY) throw new ExtractError("کلید مدل روی این پروژه ست نشده است.", 503);
   return onePass(env, { fileUrl, mime, items, request });
 }
 
@@ -237,7 +240,7 @@ async function onePass(env, { fileUrl, mime, items, request }) {
     messages: [{ role: "user", content: userContent(fileUrl, mime, items, request) }],
   };
 
-  const r = await fetch(API(env), {
+  const r = env.invoiceSample && avalKey(env) ? await readInvoice(env, body) : await fetch(API(env), {
     method: "POST",
     headers: {
       "content-type": "application/json",
@@ -271,7 +274,7 @@ async function onePass(env, { fileUrl, mime, items, request }) {
 
 /** برچسب فارسی دلیل خودداری، برای نمایش به کارشناس */
 export const REFUSAL_FA = {
-  handwritten: "دست‌نویس است",
+  handwritten: "بخشی از دست‌نویس خوانا نیست",
   low_quality_scan: "کیفیت اسکن پایین است",
   unclear_structure: "ساختارش روشن نیست",
   not_a_proforma: "پیش‌فاکتور نیست",

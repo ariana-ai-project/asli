@@ -9,12 +9,13 @@
 
 ## فایل‌های این قابلیت (صاحب)
 - `worker/extract.js` — ExtractError، MODEL، PROMPT_VERSION، REFUSAL_FA، SCHEMA، SYSTEM، extractProforma، toRial، userContent
+- `worker/invoice-reader.js` — INVOICE_MODEL، checkTotals، readInvoice
 - `worker/proforma.js` — applyExtraction، extractFor، idList، lineUnitPrice، proformaOf، runExtraction، saveExtraction
 - `worker/quote-preview.js` — quotePreview
 - `worker/quote-rules.js` — ENUMS، INVOICE_AI، INVOICE_DEFAULT، LABELS، OPTIONAL، PER_LINE، PER_SUPPLIER، REQUIRED، VAT_RATE، canSave، emptyOptional، missingRequired، netOf، normalizeDtime، toNumber، validDtime، validateQuote
 - `worker/quote-src.js` — EXTERNAL، PLACEHOLDER_SRC، QUOTE_EDITS_DDL، SRC_FA، SRC_FIELDS، legacyOf، manualStamp، mergeSrc، overrides، srcMap، srcView، stamp
 
-## مسیرهای سرور (12)
+## مسیرهای سرور (13)
 | مسیر | پاسخ‌گو | ماژول‌هایی که صدا می‌زند | در تست |
 |---|---|---|---|
 | `DELETE /quotes/{}` | w/api.js › route | — | ✓ |
@@ -24,6 +25,7 @@
 | `POST /proformas` | w/api.js › route | — | — |
 | `POST /proformas/{}/apply` | w/api.js › route | w/proforma.js#applyExtraction، w/proforma.js#proformaOf | ✓ |
 | `POST /proformas/{}/extract` | w/api.js › route | w/proforma.js#proformaOf، w/proforma.js#runExtraction، w/storage.js#storage | — |
+| `POST /proformas/sample-check` | w/api.js › route | w/expert-assistant.js#assistantRoute، w/expert-voice.js#limitAssistant، w/expert-voice.js#voiceRoute، w/extract.js#extractProforma، w/sp-ai.js#runAiCheck، w/sp-api.js#spRoute | — |
 | `POST /proformas/upload` | w/api.js › route | w/storage.js#MAX_BYTES، w/storage.js#storage، w/storage.js#storageKey | — |
 | `POST /quotes` | w/api.js › route | — | ✓ |
 | `POST /quotes/preview` | w/api.js › route | w/quote-preview.js#quotePreview | ✓ |
@@ -45,8 +47,8 @@
 متغیرهای Worker (نام): AI_MODEL، ANTHROPIC_API_BASE، ANTHROPIC_API_KEY، COMPANY
 
 ## جدول‌ها
-نوشتن: events، phone_channel_log، phone_channels، proformas، quote_edits، quotes
-خواندن: assignments، experts، items، requests، sp_lines، sp_threads
+نوشتن: assignments، events، phone_channel_log، phone_channels، proformas، quote_edits، quotes، sp_tg، sp_threads
+خواندن: experts، items، requests، sp_lines، sp_msgs، sp_phones
 هم‌نویس‌های همین جدول‌ها: bot.team، engine.records، expert.finalcall، infra.core، manager.desk، sup.panel
 
 ## تست‌ها (14)

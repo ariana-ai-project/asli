@@ -73,7 +73,7 @@
 
 | قابلیت | عنوان | مسیر | تست |
 |---|---|---|---|
-| [expert.quotes](../features/expert.quotes.md) | استعلامات | 12 | 14 |
+| [expert.quotes](../features/expert.quotes.md) | استعلامات | 13 | 14 |
 
 ## گام 8 — جدول کمیسیون و نامهٔ کمیسیون
 

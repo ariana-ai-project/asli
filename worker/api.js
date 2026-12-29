@@ -59,7 +59,8 @@ import { getRules, coverOf, itemNeeds } from "./ai-rules.js";
 import { supportStatus, supportSetup, supportLogin, supportReset, supportChangePass, requireSupport, pubExpert, supportExperts, supportExpert,
   supportActivity, supportThreads, supportThread, commissionList, setCommission } from "./support.js";
 import { assistantRoute } from "./expert-assistant.js";
-import { voiceRoute } from "./expert-voice.js";
+import { runAiCheck } from "./sp-ai.js";
+import { avalKey,limitAssistant,voiceRoute } from "./expert-voice.js";
 import { SECURE_DDL, withSecureConfig, secureOverview, saveSecureConfigVerified, testSecureService } from "./secure-config.js";
 import { LEGAL_AUTH_DDL, listLegalUsers, saveLegalUser } from "./legal-auth.js";
 import { VOICE_DDL, resetPass as resetVoicePass } from "./voice-core.js";
@@ -2218,6 +2219,20 @@ async function route(request, env, ctx) {
     }
 
     /* --- «دستیار سامانه» در کشوی راهنما (worker/help-bot.js): فقط کارکنان، هر کس با ورودِ نقشِ خودش --- */
+    if(path==="/proformas/sample-check"&&m==="POST"){
+      env={...env,invoiceSample:true};
+      const ex=await requireExpert(request,env);
+      limitAssistant(ex.id,"invoice-test");
+      if(!(+request.headers.get("content-length")<=3000000))throw new HttpError("size",413);
+      const data=new Uint8Array(await request.arrayBuffer());
+      const digest=Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",data)),x=>x.toString(16).padStart(2,"0")).join("").toUpperCase();
+      if(!["05AE22C04488C0B92C6F36A8D8731169C3342D939E9A7A384266D1C85C20DE1B","CE05BB6C0333ED9152DD31948E71E3FBCE1C11D128DA7F1D06EA829D4863EC4D"].includes(digest))throw new HttpError("sample only",422);
+      let raw=""; for(let i=0;i<data.length;i+=16000)raw+=String.fromCharCode(...data.subarray(i,i+16000));
+      const draftFile=btoa(raw),mime="image/png";
+      const items=[{id:1,title:"لوله فولادی",unit:"متر",qty:12},{id:2,title:"ورق سیاه",unit:"کیلوگرم",qty:20}];
+      if(url.searchParams.has("draft"))return json(await runAiCheck(env,{draftFile,mime,lines:items.map(x=>({...x,req_unit:x.unit,req_qty:x.qty,layers_json:"[]"})),terms:{}}));
+      return json(await extractProforma(env,{fileUrl:"data:image/png;base64,"+draftFile,mime,items,request:{id:1}}));
+    }
     if (path.startsWith("/expert-assistant/")) {
       const ex = await requireExpert(request,env);
       if (m === "POST" && ["/expert-assistant/ask","/expert-assistant/prepare","/expert-assistant/confirm","/expert-assistant/memory"].includes(path)) {

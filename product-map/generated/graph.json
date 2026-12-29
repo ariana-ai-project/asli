@@ -1398,6 +1398,7 @@
    ],
    "files": [
     "worker/extract.js",
+    "worker/invoice-reader.js",
     "worker/proforma.js",
     "worker/quote-preview.js",
     "worker/quote-rules.js",
@@ -1409,6 +1410,7 @@
     "GET /proformas/{}/file",
     "GET /sp/x/quote/{}",
     "POST /proformas",
+    "POST /proformas/sample-check",
     "POST /proformas/upload",
     "POST /proformas/{}/apply",
     "POST /proformas/{}/extract",
@@ -1435,12 +1437,15 @@
    ],
    "tables": {
     "w": [
+     "assignments",
      "events",
      "phone_channel_log",
      "phone_channels",
      "proformas",
      "quote_edits",
-     "quotes"
+     "quotes",
+     "sp_tg",
+     "sp_threads"
     ],
     "r": [
      "assignments",
@@ -1451,6 +1456,9 @@
      "quotes",
      "requests",
      "sp_lines",
+     "sp_msgs",
+     "sp_phones",
+     "sp_tg",
      "sp_threads"
     ]
    },
@@ -2669,26 +2677,14 @@
    ],
    "tables": {
     "w": [
-     "assignments",
      "push_out",
      "push_subs",
-     "settings",
-     "sp_tg",
-     "sp_threads"
+     "settings"
     ],
     "r": [
-     "assignments",
-     "experts",
-     "items",
      "push_out",
      "push_subs",
-     "quotes",
-     "settings",
-     "sp_lines",
-     "sp_msgs",
-     "sp_phones",
-     "sp_tg",
-     "sp_threads"
+     "settings"
     ]
    },
    "related": []
@@ -5644,6 +5640,7 @@
   "worker/help-knowledge.js": "bot.help",
   "worker/history.js": "expert.history",
   "worker/http.js": "infra.core",
+  "worker/invoice-reader.js": "expert.quotes",
   "worker/item-models.js": "engine.structure",
   "worker/legal-auth.js": "legal.app",
   "worker/legal-prompts.js": "legal.app",
@@ -5965,11 +5962,8 @@
     "notify.push"
    ],
    "uses": [
-    "worker/expert-assistant.js#assistantRoute",
-    "worker/expert-voice.js#voiceRoute",
     "worker/push.js#pushSubscribe",
-    "worker/push.js#pushTo",
-    "worker/sp-api.js#spRoute"
+    "worker/push.js#pushTo"
    ],
    "tables": {
     "r": [],
@@ -9695,6 +9689,27 @@
     "worker/proforma.js#proformaOf",
     "worker/proforma.js#runExtraction",
     "worker/storage.js#storage"
+   ],
+   "tables": {
+    "r": [],
+    "w": []
+   }
+  },
+  {
+   "key": "POST /proformas/sample-check",
+   "file": "worker/api.js",
+   "fn": "route",
+   "features": [
+    "expert.quotes"
+   ],
+   "uses": [
+    "worker/expert-assistant.js#assistantRoute",
+    "worker/expert-voice.js#limitAssistant",
+    "worker/expert-voice.js#voiceRoute",
+    "worker/extract.js#extractProforma",
+    "worker/http.js#HttpError",
+    "worker/sp-ai.js#runAiCheck",
+    "worker/sp-api.js#spRoute"
    ],
    "tables": {
     "r": [],
