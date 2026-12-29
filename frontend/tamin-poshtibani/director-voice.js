@@ -14,16 +14,14 @@ function wav(frames,rate){
 }
 window.directorVoice=({api,display,ask,interrupt,notice})=>{
   let ctx,stream,mic,gate,call=false,enabled=true,player,turn,tts,life=0,mode="idle",chimeUntil=0,previousSession;
-  // Same Aran voice as the live answer. Start the relevant introduction
-  // as soon as the database responds, while the actual figures synthesize.
-  const introductions=["requests","projects","experts","activity","suppliers","quotes"];
-  const clips=new Map(),audioCache=new Map();
-  let lastIntro="",fallback;
-  function warm(){
-    for(const name of introductions)if(!clips.has(name)){
-      clips.set(name,fetch("./aran/director-"+name+".mp3",{cache:"force-cache"})
+  const counts=new Map(),audioCache=new Map();
+  let fallback;
+  function spokenCount(index){
+    if(!counts.has(index)){
+      counts.set(index,fetch("./aran/count-"+index+".mp3",{cache:"force-cache"})
         .then(r=>r.ok?r.blob():null).catch(()=>null));
     }
+    return counts.get(index);
   }
   const labels={idle:"برای گفتگو با دیده‌بان، گوی را لمس فرمایید",init:"در حال آماده‌سازی میکروفون…",listen:"بفرمایید، در خدمتم…",think:"در حال بررسی…",speak:"در حال ارائهٔ گزارش"};
   function state(next){
@@ -54,7 +52,7 @@ window.directorVoice=({api,display,ask,interrupt,notice})=>{
   }
   function stop(){
     ++life;call=false;stopAudio();interrupt();
-    fallback?.removeAttribute("src");fallback=null;audioCache.clear();lastIntro="";
+    fallback?.removeAttribute("src");fallback=null;audioCache.clear();
     turn?.controller.abort();turn=null;
     if(mic){mic.port.onmessage=null;mic.disconnect();mic=null;}
     stream?.getTracks().forEach(t=>t.stop());stream=null;
@@ -83,18 +81,25 @@ window.directorVoice=({api,display,ask,interrupt,notice})=>{
     turn?.controller.abort();turn=null;
     gate?.reset();state("think");
   }
-  async function respond(text,view){
+  async function respond(text,count){
     if(!text||!enabled||(!ctx&&!fallback)){listen();return;}
     stopAudio();state("speak");
     const controller=tts=new AbortController(),{signal}=controller;
     const context=ctx;
     const pieces=text.match(/[^.؟!]+[.؟!]?/g)||[text];
     const parts=pieces.length>1&&pieces[0].length>17?[pieces[0],pieces.slice(1).join("")]:[text];
-    async function prepare(s,local=false){
+    async function prepare(s,recording){
       try{
         const line=s.trim().slice(0,860);
-        let blob=local?await clips.get(line):audioCache.get(line);
-        if(!blob&&!local){
+        let blob=audioCache.get(line);
+        if(Number.isInteger(recording)&&recording>=0&&recording<=20){
+          const local=await spokenCount(recording);
+          if(signal.aborted)return null;
+          if(local&&context){
+            try{return await context.decodeAudioData(await local.arrayBuffer());}catch{}
+          }else if(local)return local;
+        }
+        if(!blob){
           blob=await api("speak",{model:"eleven_v4_turbo",text:line},signal);
           if(signal.aborted)return null;
           if(audioCache.size>=12)audioCache.delete(audioCache.keys().next().value);
@@ -105,13 +110,11 @@ window.directorVoice=({api,display,ask,interrupt,notice})=>{
         if(context.state!=="running")await context.resume().catch(()=>{});
         if(context.state!=="running"&&fallback)return blob;
         return await context.decodeAudioData(await blob.arrayBuffer());
-      }catch(e){return local?null:{error:e};}
+      }catch(e){return {error:e};}
     }
     try{
-      const intro=call&&view&&view!==lastIntro&&clips.has(view)&&!audioCache.has(parts[0].trim());
-      const loads=parts.filter(s=>s.trim()).map(s=>prepare(s));
-      if(intro)loads.unshift(prepare(view,true));
-      lastIntro=view;
+      // Start with the actual answer, not an introductory announcement.
+      const loads=parts.filter(s=>s.trim()).map((s,i)=>prepare(s,i?undefined:count));
       for(const loaded of loads){
         const buffer=await loaded;
         if(signal.aborted||ctx!==context)return;
@@ -155,7 +158,8 @@ window.directorVoice=({api,display,ask,interrupt,notice})=>{
     try{
       let answer=await t.asr.finish(t.frames);
       if(turn!==t)return;
-      if(answer?.error&&!answer.error.status?.toString().startsWith("4"))
+      const doubtful=/مراوده|مناغص/.test(answer?.text||"");
+      if(doubtful||(answer?.error&&!answer.error.status?.toString().startsWith("4")))
         answer=await api("listen?model=scribe_v2",wav(t.frames,ctx.sampleRate),t.controller.signal);
       if(turn!==t)return;
       if(!answer?.text)throw answer?.error||Error("لطفاً دوباره بفرمایید.");
@@ -186,7 +190,7 @@ window.directorVoice=({api,display,ask,interrupt,notice})=>{
     if(!turn){if(ctx.currentTime-last>60){stop();notice("میکروفون پس از یک دقیقه سکوت بسته شد.");}return;}
     const t=turn;
     t.frames.push(v.frame);t.quiet=v.voice?0:t.quiet+gate.dt;
-    if(t.quiet>.47||t.frames.length*gate.dt>52){finish(t);return;}
+    if(t.quiet>.39||t.frames.length*gate.dt>52){finish(t);return;}
     t.asr.push(t.frames,v.voice,t.quiet);
   }
   async function toggle(){
@@ -210,7 +214,7 @@ window.directorVoice=({api,display,ask,interrupt,notice})=>{
       context.createMediaStreamSource(stream).connect(mic);mic.connect(context.destination);
       mic.port.onmessage=feed;
       mic.onprocessorerror=stream.getAudioTracks()[0].onended=()=>{if(current===life)stop();};
-      last=ctx.currentTime;chime();listen();warm();
+      last=ctx.currentTime;chime();listen();spokenCount(0);
     }catch{if(life===current){stop();notice("اجازهٔ میکروفون و تنظیمات صدای مرورگر را بررسی کنید.");}}
   }
   document.addEventListener("visibilitychange",()=>{if(document.hidden&&(call||player))stop();});

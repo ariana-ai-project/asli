@@ -159,12 +159,15 @@ async function ask(text,detail=null,view=null,term=""){
     const data=await api("ask",{text,detail,view,term},controller.signal);
     if(my!==revision||!token)return;
     $("#said").textContent=data.reply;$("#said").scrollTop=0;
+    if(data.clarify){
+      report=null;$("#report").hidden=true;$("#report").replaceChildren();document.body.classList.remove("reporting");
+    }
     if(data.columns){
       lastQuestion=text;report=data;sort=-1;style=data.style;
       draw(true);$("#report").scrollTop=0;
     }
     if(data.panel){openDesk(data.panel);return;}
-    voice.respond(data.reply,data.total>0?data.view:null);
+    voice.respond(data.reply,data.spokenCount);
   }catch(e){
     if(my===revision){voice.listen();$("#said").textContent=e.name==="AbortError"?"پاسخ طول کشید. دوباره تلاش کنید.":e.message;}
   }finally{clearTimeout(timeout);if(my===revision){controller=null;$("#send").disabled=false;}}

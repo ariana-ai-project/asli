@@ -26,7 +26,7 @@ h1{font-size:clamp(26px,3.2vw,48px);font-weight:510;margin:5px 0 0;letter-spacin
 #wave{position:absolute;width:100%;height:130%;top:-15%;left:0;pointer-events:none}
 #orb{position:relative;width:min(34svh,68vw,420px);aspect-ratio:1;border:0;border-radius:50%;background:transparent;padding:0;isolation:isolate;outline-offset:9px}
 #orb:before{position:absolute;content:"";inset:-25%;background:radial-gradient(circle,#5183ff38 22%,#4483ff34 45%,transparent 69%);filter:blur(16px);z-index:-1}
-#plasma{width:138%;height:138%;position:absolute;pointer-events:none;transition:transform .11s}
+#plasma{width:138%;height:138%;position:absolute;pointer-events:none}
 #orb:hover:not(:disabled){transform:scale(1.035)}
 #access,#liveIntro{z-index:1;max-width:96vw;color:var(--muted)}
 #access{min-height:145px}#pinLabel,#mode{font-size:16px;font-weight:450;color:#d9e8ff}

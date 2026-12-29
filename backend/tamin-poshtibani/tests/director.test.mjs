@@ -156,3 +156,28 @@ test("executive financial totals, server search, pagination and legal summaries"
  assert.equal(legal.total,1);
  assert.doesNotMatch(JSON.stringify(legal),/hidden-test|private/);
 });
+test("spoken counts use current filters, reject ambiguous nouns and do not invent pending or active rows",async()=>{
+ const {token}=await executive();
+ const ask=text=>api("director/ask",{text,preview:true},token);
+ const queries=[
+  ["چند تا هشدار دیده‌نشده داریم.","alerts",0],
+  ["چند تا تصمیم در انتظار تایید داریم.","decisions",0],
+  ["چند تا مناقصه‌ی جاری داریم؟","tenders",0],
+  ["چند تا درخواست از مهلتشون گذشته.","requests",1],
+  ["از درخواست‌های هروی چند تا تو کمیسیون هستن؟","requests",2],
+  ["چند درخواست باز داریم؟","requests",2]
+ ];
+ for(const [q,view,n] of queries){
+  const r=await ask(q);
+  assert.equal(r.view,view,q);assert.equal(r.total,n,q);assert.equal(r.spokenCount,n,q);
+ }
+ const unclear=await ask("چند تا مراوده جاری داریم.");
+ assert.ok(unclear.clarify);assert.equal(unclear.rows,undefined);
+ assert.ok((await ask("چند تا گزینه جاری داریم؟")).clarify);
+ assert.equal((await ask("وضعیت درخواست‌های پروژه هروی چطوره؟")).spokenCount,undefined);
+ assert.deepEqual((await api("director/session",{},token)).history,[]);
+ db.raw.exec("INSERT INTO alarms(at,kind,title) VALUES (10,'test','اول'),(11,'test','دوم')");
+ assert.equal((await ask(queries[0][0])).spokenCount,2);
+ db.raw.exec("UPDATE alarms SET ack_m=99 WHERE title='اول'");
+ assert.equal((await ask(queries[0][0])).spokenCount,1);
+});
