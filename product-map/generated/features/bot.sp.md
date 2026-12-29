@@ -31,6 +31,7 @@
 | `go:` | w/sp-bot.js › onCallback | w/ai-agent.js › tellExpert، w/sp-push.js › pushMsgs، w/sp-push.js › deliverSms |
 | `ic:` | w/sp-bot.js › onCallback | w/sp-bot.js › supplierCard، w/sp-push.js › lineCard |
 | `oc:` | w/sp-bot.js › onCallback | w/sp-bot.js › offpfReply |
+| `offer:` | w/sp-bot.js › onCallback | w/sp-bot.js › lineCardSend |
 | `op:` | w/sp-bot.js › onCallback | w/sp-bot.js › supplierCard، w/sp-bot.js › offpfReply، w/sp-bot.js › itemsCardSend، w/sp-bot.js › onCallback |
 | `pf:` | w/bot.js › onCallback، w/sp-bot.js › bundleAction | w/bot.js › dropFileKb، w/bot.js › freeProforma، w/bot.js › uploadItems، w/bot.js › uploadSupplier، w/bot.js › awaitedProforma |
 | `rfq:` | w/expert-assistant.js › plan، w/sp-bot.js › onCallback | w/sp-bot.js › listSupplierThreads، w/sp-bot.js › supplierMessage، w/sp-bot.js › onCallback، w/sp-push.js › actionKb |

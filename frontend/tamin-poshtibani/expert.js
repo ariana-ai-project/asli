@@ -27,10 +27,10 @@
   /* فیلدهای استعلام: [کلید, عنوان, عرض, نوع, اختیاری؟]
      اجباری: واحد، مقدار، قیمت واحد، زمان تحویل، شرایط تسویه، نوع فاکتور (پیش‌فرض غیررسمی؛ با خواندن پیش‌فاکتور، رسمی).
      اختیاری: مشخصات فنی، اعتبار، روش حمل، محل معامله، محل تحویل — خالی بودنشان مانع ثبت موقت نیست. */
-  const QF = [["spec", "جنس / مشخصات فنی", 170, "", true], ["unit", "واحد", 70], ["qty", "مقدار", 80, "num"], ["price", "قیمت واحد خالص (ریال)", 130, "num"], ["discount", "تخفیف ردیف (ریال)", 122, "num", true],
+  const QF = [["brand","برند",120,"",true],["offer_note","توضیحات کالا",210,"",true],["credit_months","مدت اعتبار (ماه)",105,"num",true],["spec", "جنس / مشخصات فنی", 170, "", true], ["unit", "واحد", 70], ["qty", "مقدار", 80, "num"], ["price", "قیمت واحد خالص (ریال)", 130, "num"], ["discount", "تخفیف ردیف (ریال)", 122, "num", true],
               ["dtime", "زمان تحویل", 116, "date"], ["valid_days", "اعتبار پیش‌فاکتور (روز)", 100, "num", true], ["ship", "روش حمل", 130, "", true]];
   const OPTL = ' <span class="dim" style="font-weight:400;font-size:.75rem">(اختیاری)</span>';
-  const LBL = { discount: "تخفیف کل ردیف (ریال)", spec: "جنس / مشخصات فنی", unit: "واحد", qty: "مقدار", price: "قیمت واحد", dtime: "زمان تحویل", valid_days: "اعتبار پیش‌فاکتور", ship: "روش حمل",
+  const LBL = { brand:"برند",offer_note:"توضیحات کالا",credit_months:"مدت اعتبار (ماه)",discount: "تخفیف کل ردیف (ریال)", spec: "جنس / مشخصات فنی", unit: "واحد", qty: "مقدار", price: "قیمت واحد", dtime: "زمان تحویل", valid_days: "اعتبار پیش‌فاکتور", ship: "روش حمل",
     place: "محل تحویل", place_other: "محل تحویل (سایر)", pay: "شرایط تسویه", vat: "ارزش افزوده", deal: "محل معامله", invoice: "نوع فاکتور" };
 
   /* ---------- وضعیت ---------- */
@@ -556,6 +556,8 @@
   const TERM_ONE = { place: PLACES, deal: DEALS };
   const TERM_LAB = { pay: "شرایط تسویه", invoice: "نوع فاکتور", vat: "ارزش افزوده", dtime: "زمان تحویل", place: "محل تحویل", deal: "محل معامله", ship: "روش حمل", valid: "اعتبار پیش‌فاکتور", offpf: "الزام ارسال پیش‌فاکتور" };
   /* ترتیبِ جدولِ کمیسیون: تسویه، تحویل (زمان و محل)، فاکتور، ارزش افزوده، محل معامله، حمل، اعتبار */
+  const offerLabels={brand:"برند",grade:"جنس / گرید",model_name:"نام مدل",note:"توضیح کالا",pay:"شرایط تسویه",ship:"روش حمل",place:"محل تحویل",deal:"محل معامله",dtime:"زمان تحویل",invoice:"نوع فاکتور",vat:"ارزش افزوده",valid_days:"اعتبار پیش‌فاکتور"};
+  const starSummary=L=>[...(L?.required||[]).map(k=>offerLabels[k]),L?.question].filter(Boolean).map(s=>"★ "+s).join(" · ");
   const TERM_ORDER = ["pay", "dtime", "place", "invoice", "vat", "deal", "ship", "valid", "offpf"];
   /* 🔒 در فیلدهایی که تأمین‌کننده خودش می‌زند یعنی «بیرونش پذیرفته نیست»؛ در شرطِ شرکت (محل، معامله، حمل) یعنی «الزامی»، که پیش‌فاکتور با همان ساخته می‌شود */
   const TERM_LOCK_TIP = { pay: "🔒: تأمین‌کننده فقط همین گزینه‌ها را می‌تواند بزند", invoice: "🔒: تأمین‌کننده فقط همین گزینه‌ها را می‌تواند بزند", vat: "🔒: تأمین‌کننده فقط همین گزینه‌ها را می‌تواند بزند",
@@ -578,12 +580,12 @@
   }
   function termsSummary(L) {
     if (!L) return "";
-    return TERM_ORDER.filter((f) => termVal(f, L[f])).map((f) => `${TERM_LAB[f]} ${L[f].lock ? "🔒" : "🔓"} ${termVal(f, L[f])}`).join(" · ");
+    return [...TERM_ORDER.filter((f) => termVal(f, L[f])).map((f) => `${TERM_LAB[f]} ${L[f].lock ? "🔒" : "🔓"} ${termVal(f, L[f])}`),starSummary(L)].filter(Boolean).join(" · ");
   }
   /** پیش‌نویس، هم‌شکلِ سرور (terms-locks.js:cleanLimits) — برای «ذخیره نشده» */
   function termsNorm(D) {
     const lat = (s) => String(s == null ? "" : s).replace(/[۰-۹]/g, (d) => "۰۱۲۳۴۵۶۷۸۹".indexOf(d)).trim();
-    const out = [];
+    const out = [starSummary(D)];
     for (const f of TERM_ORDER) {
       const v = D && D[f];
       if (!termVal(f, v)) continue;
@@ -598,13 +600,14 @@
     if (!it || it.state !== "open") return "";
     const L = termsOfItem(it), ro = termsFixed(it), open = !!S.termsOpen[it.id] && !ro;
     const set = TERM_ORDER.filter((f) => L && termVal(f, L[f]));
+    const count=set.length+(L?.required?.length||0)+(L?.question?1:0);
     const dirty = termsDirty(it);
     const why = it.sp_lock ? "این قلم برای تأمین‌کننده رفته؛ شرایطش مثلِ ساختارش ثابت است تا همه عینِ همان را بگیرند" : "این قلم به کارشناس هوشمند سپرده شده و منجمد است";
     /* 🔒/🔓ِ عنوان و مقدار برای تأمین‌کننده — کنارِ بقیهٔ قفل‌ها (مهر ۱۴۰۵؛ پیش‌تر در «نرمال‌سازی اقلام»)؛ کلیک همان لحظه ذخیره می‌شود */
     const tq = tqOf(it), tqDis = ro ? "disabled" : "";
     const tqBtn = (k, on, label, tip) => `<button class="tp-btn xs lockbtn ${on ? "on" : ""}" data-tq-lock="${k}" ${tqDis} title="${esc(tip)}">${on ? "🔒" : "🔓"} ${label}</button>`;
     const head = `<div class="toolrow" style="margin:0"><b>📋 شرایط خرید</b>
-      ${set.length ? `<span class="chip info">${M(set.length)} شرط</span>` : `<span class="dim" style="font-size:.85rem">${ro ? "بی قید فرستاده شد" : "هنوز شرطی نگذاشته‌اید — تأمین‌کننده هر شرطی را می‌تواند بدهد"}</span>`}
+      ${count ? `<span class="chip info">${M(count)} شرط</span>` : `<span class="dim" style="font-size:.85rem">${ro ? "بی قید فرستاده شد" : "هنوز شرطی نگذاشته‌اید — تأمین‌کننده هر شرطی را می‌تواند بدهد"}</span>`}
       ${dirty && !open ? `<span class="chip warn">ذخیره نشده</span>` : ""}
       ${tqBtn("title", tq.title, "عنوان", tq.title ? "🔒 تأمین‌کننده عنوان را عوض نمی‌کند — کلیک: باز" : "🔓 تأمین‌کننده می‌تواند عنوان را اصلاح کند — کلیک: قفل")}
       ${tqBtn("qty", tq.qty, `مقدار${it.qty != null ? ` (${M(it.qty)} ${esc(it.unit || "")})` : ""}`, tq.qty ? "🔒 کلِ مقدار لازم است — کلیک: باز" : "🔓 تأمین‌کننده می‌تواند مقدارِ کمتری پیشنهاد دهد — کلیک: قفل")}
@@ -613,7 +616,7 @@
         : `<button class="tp-btn sm ${set.length ? "" : "primary"}" data-terms-open>${open ? "بستن" : set.length ? "✏️ ویرایشِ شرایط" : "✏️ تعیینِ شرایط"}</button>`}</div>`;
     /* بسته یا ثابت: همان شرط‌ها، فقط‌خواندنی */
     if (!open) {
-      return `<div class="terms-box">${head}${set.length ? `<div class="tp-scroll"><table class="tp-table terms-ro" style="width:auto;margin-top:6px"><tbody>
+      return `<div class="terms-box">${head}${starSummary(L)?`<p class="tp-note">${esc(starSummary(L))}</p>`:""}${set.length ? `<div class="tp-scroll"><table class="tp-table terms-ro" style="width:auto;margin-top:6px"><tbody>
         ${set.map((f) => `<tr><td class="rt"><b>${TERM_LAB[f]}</b></td><td class="rt">${esc(termVal(f, L[f]))}</td><td title="${esc(TERM_LOCK_TIP[f])}">${L[f].lock ? "🔒 الزامی" : "🔓 خواستهٔ شرکت"}</td></tr>`).join("")}
         </tbody></table></div>` : ""}${ro ? `<div class="dim" style="font-size:.8rem;margin-top:4px">${esc(why)}.</div>` : ""}</div>`;
     }
@@ -640,6 +643,15 @@
     return `<div class="terms-box">${head}
       <div class="tp-scroll"><table class="tp-table" style="width:auto;margin-top:8px"><tbody>${TERM_ORDER.map(row).join("")}</tbody></table></div>
       <div class="dim" style="font-size:.8rem;margin:6px 0">خالی = بی قید · 🔒 الزامی · 🔓 خواستهٔ شرکت. همهٔ این‌ها زیرِ هر قلمِ پیامِ استعلام برای تأمین‌کننده می‌رود و پیش‌فاکتورِ سامانه محل تحویل، محل معامله و روش حمل را از همین‌جا می‌گیرد. ${TP.ui.info("expert.terms", "راهنمای شرایط خرید")}</div>
+      <fieldset class="tp-note" style="min-width:0;margin:12px 0">
+        <legend><b>★ پاسخ الزامی تأمین‌کننده</b></legend>
+        <p>با ستاره، پاسخ این قلم را از فروشنده بخواهید. قفل جدول بالا برای تعیین مقدار مجاز است. زمان تحویل، تسویه، فاکتور، مالیات و اعتبار پیش‌فاکتور همیشه لازم‌اند.</p>
+        <div style="display:flex;flex-wrap:wrap;gap:8px">${Object.entries(offerLabels).map(([k,label])=>{
+          const fixed=["pay","dtime","invoice","vat","valid_days"].includes(k);
+          return `<label class="tp-btn sm"><input type="checkbox" data-star="${k}" ${fixed?"disabled checked":D.required?.includes(k)?"checked":""}> ★ ${label}</label>`;
+        }).join("")}</div>
+        <label style="display:block;margin-top:12px">★ شرط الزامی دلخواه <input class="tp-input" data-question maxlength="100" placeholder="مثلاً استاندارد ورق یا کشور سازنده" value="${esc(D.question||"")}"></label>
+      </fieldset>
       <div class="toolrow" style="margin:0"><button class="tp-btn primary sm" data-terms-save>💾 ذخیرهٔ شرایط</button><button class="tp-btn sm" data-terms-reset>برگرداندن</button>${dirty ? `<span class="chip warn">ذخیره نشده</span>` : ""}</div></div>`;
   }
   /* قفلِ عنوان و مقدار: ساختارِ تأییدشده (norm_json.locks)، وگرنه پیش‌نویسِ ویرایشگر (با «تأیید» می‌رود)؛ پیش‌فرض 🔒 */
@@ -3164,10 +3176,20 @@
       .page { break-after: page; page-break-after: always; display: flex; justify-content: center; }
       .page:last-child { break-after: auto; page-break-after: auto; }
       .page .rqdoc { --u: 1.0144mm; }
-      .page table.xsheet { font-size: min(calc(281mm / var(--wem)), calc(193mm / var(--hem))); }
+      .page table.xsheet { font-size: min(calc(278mm / var(--wem)), calc(181mm / var(--hem))); }
     </style></head><body><div class="page">${sh.rq.html}</div><div class="page">${sh.cm.html}</div></body></html>`);
     doc.close();
-    const go = () => { try { f.contentWindow.focus(); f.contentWindow.print(); } catch (err) { TP.modal("پرینت", esc(err.message), null, "باشد", ""); } };
+    const go = () => { try {
+      const table=doc.querySelector("table.xsheet");
+      if(table){
+        // Measure the actual fallback font, wrapped descriptions and loaded logo.
+        for(let i=0;i<4;i++){
+          const ratio=Math.min(1,278*96/25.4/table.offsetWidth,190*96/25.4/table.offsetHeight);
+          if(ratio>=1)break;
+          table.style.fontSize=parseFloat(f.contentWindow.getComputedStyle(table).fontSize)*ratio*.985+"px";
+        }
+      }
+      f.contentWindow.focus(); f.contentWindow.print(); } catch (err) { TP.modal("پرینت", esc(err.message), null, "باشد", ""); } };
     /* لوگو باید پیش از چاپ بار شده باشد */
     Promise.all([...doc.images].map((im) => (im.complete ? 0 : new Promise((ok) => { im.onload = im.onerror = ok; })))).then(() => setTimeout(go, 150));
   }
@@ -4283,6 +4305,11 @@
       D.dtime = { ...(D.dtime || {}), [x.dataset.tmDt]: String(v || "").split("،")[0].trim() }; render();
     }, { single: true }));
     const tmc = G("[data-tm-dtclr]"); if (tmc) tmc.onclick = () => { const D = termsDraftOf(item()); D.dtime = { lock: !!(D.dtime && D.dtime.lock) }; render(); };
+    Q("[data-star]").forEach(c=>c.onchange=()=>{
+      termsDraftOf(item()).required=Array.from(Q("[data-star]:checked:not(:disabled)"),x=>x.dataset.star);
+    });
+    const question=G("[data-question]");
+    if(question)question.oninput=()=>termsDraftOf(item()).question=question.value.trim();
     const tms = G("[data-terms-save]"); if (tms) tms.onclick = () => saveTermsUI(item());
     const tmr = G("[data-terms-reset]"); if (tmr) tmr.onclick = () => { delete S.termsEd[item().id]; render(); };
     /* هر فراخوانی مدل با کادرِ تأیید */

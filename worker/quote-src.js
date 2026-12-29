@@ -13,7 +13,7 @@ export const SRC_FA = {
 /* مقدارِ این منبع‌ها را کسی بیرون از کارشناس داده؛ جایگزینیِ دستی‌اش علت می‌خواهد */
 export const EXTERNAL = new Set(["bundle", "bundle_ai", "pf", "pf_off", "tender"]);
 /* خانه‌هایی که منبع می‌گیرند */
-export const SRC_FIELDS = ["discount", "supplier_code", "spec", "unit", "qty", "price", "dtime", "valid_days", "ship", "invoice", "pay", "vat", "deal", "place", "place_other", "prices_json"];
+export const SRC_FIELDS = ["brand","offer_note","credit_months","discount", "supplier_code", "spec", "unit", "qty", "price", "dtime", "valid_days", "ship", "invoice", "pay", "vat", "deal", "place", "place_other", "prices_json"];
 
 const T = (v) => String(v == null ? "" : v).trim();
 const parse = (s, d) => { try { return s ? JSON.parse(s) : d; } catch (_) { return d; } };

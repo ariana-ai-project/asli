@@ -20,7 +20,7 @@ import * as C from "./sp-core.js";
 import * as P from "./sp-push.js";
 import { deliverPass } from "./sp-sms.js";
 import { aiKick, autoDecide, propCardsNow } from "./ai-agent.js";
-import { rangeTxt, payModes, priceRows, pricesMissing, PRICE_FA } from "./terms-locks.js";
+import { OFFER_LABELS, rangeTxt, payModes, priceRows, pricesMissing, PRICE_FA } from "./terms-locks.js";
 import { runAiCheck, aiUsable } from "./sp-ai.js";
 import { ENUMS } from "./quote-rules.js";
 import { ingestVoice, VOICE_MAX } from "./sp-voice.js";
@@ -589,6 +589,7 @@ async function askValue(env, row, l, f, head, yi, opt) {
   else if (wz && opt.skip) kb.push([{ text: opt.skipTxt || "⏭ رد شدن", callback_data: `wz:${l.id}:s` }]);
   kb.push([{ text: "✖️ انصراف", callback_data: `si:${l.id}` }]);
   let prompt = VAL_PROMPT[f];
+  if(["p","pc","p1","p2"].includes(f)&&l.req_unit)prompt+="\nقیمت برای هر <b>"+esc(l.req_unit)+"</b> است.";
   if (f === "q") {
     const lk = C.locksOfLine(l);
     if (!lk.legacy && !lk.qty && l.req_qty != null) prompt = `🔢 مقدار را بنویسید (فقط عدد) — 🔓 کمتر هم می‌شود، حداکثر ${P.qty(l.req_qty)} ${esc(l.req_unit || "")}:`;
@@ -773,6 +774,14 @@ async function supplierMessage(env, row, msg, text) {
       return itemsCardSend(env, row, sup, th.id, null, `${head} نتیجهٔ بررسی را همین‌جا خبر می‌دهیم.`);
     } catch (e) { await P.send(env, row, `⚠️ ${esc(e.message)}`); return { ok: true }; }
   }
+  if(f?.step==="offer"&&text){
+    try{
+      await C.lineSave(env,sup,f.line,{[f.key]:text});
+      P.setFlow(row,null);
+      if(f.wz)return wizardNext(env,row,sup,f.line,f.wz,"✅ ثبت شد.");
+      return lineCardSend(env,row,sup,f.line,null,"✅ ثبت شد.");
+    }catch(e){await P.send(env,row,"⚠️ "+esc(e.message));return {ok:true};}
+  }
   if (f && f.step === "term" && text) {
     try {
       const l = await env.DB.prepare("SELECT id, thread_id, model_id FROM sp_lines WHERE id=?").bind(f.line).first();
@@ -889,6 +898,13 @@ async function voiceToExpert(env, row, sup, v) {
 /* فقط ویسِ واقعی دوباره با sendVoice برای کارشناس می‌رود؛ فایلِ صوتیِ معمولی نه */
 const msgVoiceId = (v) => (v && v.file_id && /ogg|opus/i.test(v.mime_type || "audio/ogg") ? v.file_id : null);
 
+function offerPrompts(l,lim){
+  const labels={brand:OFFER_LABELS.brand,model_name:OFFER_LABELS.model_name,grade:OFFER_LABELS.grade};
+  for(const k of ["place","deal","ship"])if(lim?.required?.includes(k))labels[k]=OFFER_LABELS[k];
+  if(lim?.question)labels.answer=lim.question;
+  if(lineTerms(l).pay==="اعتباری"&&!payModes(lim))labels.credit_months="مدت اعتبار به ماه";
+  return labels;
+}
 async function lineCardSend(env, row, sup, lineId, mid, head) {
   const l = await env.DB.prepare("SELECT l.*, t.supplier_id, t.terms_json AS thread_terms_json FROM sp_lines l JOIN sp_threads t ON t.id=l.thread_id WHERE l.id=?").bind(lineId).first();
   if (!l || l.supplier_id !== sup.supplier_id) { await P.send(env, row, "این قلم پیدا نشد."); return { ok: true }; }
@@ -900,6 +916,15 @@ async function lineCardSend(env, row, sup, lineId, mid, head) {
   const lim = (await C.limitsOfLines(env, [l])).get(l.item_id) || null;
   const revise = l.state === "final" ? await C.revisable(env, l.thread_id) : false;
   const c = P.lineCard(l, files.results || [], rest ? rest.n : 0, lineTerms(l), { limits: lim, revise, env });
+  if(!l.unavailable){
+    const offer=C.lineOut(l).offer, buttons=[];
+    for(const [k,name] of Object.entries(offerPrompts(l,lim))){
+      const star=lim?.required?.includes(k)||["answer","credit_months"].includes(k);
+      if(offer[k])c.text+="\n"+esc(name)+" · "+esc(String(offer[k]).slice(0,80));
+      if(C.LINE_EDITABLE.includes(l.state))buttons.push({text:(offer[k]?"✓ ":star?"★ ":"")+name.slice(0,35),callback_data:"offer:"+l.id+":"+k});
+    }
+    for(let i=0;i<buttons.length;i+=2)c.kb.splice(1+i/2,0,buttons.slice(i,i+2));
+  }
   await P.show(env, row, mid, `${head ? `${head}\n\n` : ""}${c.text}`, c.kb);
   return { ok: true };
 }
@@ -1084,6 +1109,16 @@ async function onCallback(env, cq, ctx) {
       }
       return await wizardNext(env, row, sup, l.id, { steps: wizardSteps(l, await payModesOfLine(env, l)), i: -1, mid: null });
     }
+    if (a === "offer") {
+      const l=await env.DB.prepare("SELECT l.*, t.terms_json AS thread_terms_json FROM sp_lines l JOIN sp_threads t ON t.id=l.thread_id WHERE l.id=? AND t.supplier_id=?").bind(n(1),sup.supplier_id).first();
+      if(!l||l.unavailable||!C.LINE_EDITABLE.includes(l.state)){await ack("این ردیف قابل ویرایش نیست.",true);return {ok:true};}
+      const fields=offerPrompts(l,(await C.limitsOfLines(env,[l])).get(l.item_id)),key=parts[2];
+      if(!Object.hasOwn(fields,key)){await ack("فرم را دوباره باز کنید.",true);return {ok:true};}
+      await ack();
+      P.setFlow(row,{step:"offer",line:l.id,key});
+      await P.send(env,row,"<b>"+esc(fields[key])+"</b> را بنویسید.",[[{text:"انصراف",callback_data:"si:"+l.id}]]);
+      return {ok:true};
+    }
     if (a === "sv") {
       const f = parts[2];
       const l = await env.DB.prepare("SELECT l.*, t.supplier_id FROM sp_lines l JOIN sp_threads t ON t.id=l.thread_id WHERE l.id=?").bind(n(1)).first();
@@ -1141,6 +1176,11 @@ async function onCallback(env, cq, ctx) {
       try { await saveTerm(env, sup, l, { [P.TERM_KEY[k]]: v }); await ack(v); }
       catch (e) { await ack(String(e.message).slice(0, 180), true); return { ok: true }; }
       const f0 = P.flowOf(row);
+      if(v==="اعتباری"){
+        P.setFlow(row,{step:"offer",line:l.id,key:"credit_months",wz:f0?.line===l.id?f0.wz:null});
+        await P.send(env,row,"مدت اعتبار را به ماه بنویسید. برای دو ماه عدد ۲ را بفرستید.");
+        return {ok:true};
+      }
       if (f0 && f0.wz && f0.line === n(1)) { P.setFlow(row, null); return await wizardNext(env, row, sup, n(1), f0.wz, `✅ ${C.TERM_FA[P.TERM_KEY[k]]}: ${v}`); }
       return await afterSave(env, row, sup, n(1), `✅ ${C.TERM_FA[P.TERM_KEY[k]]}: ${v}`);
     }

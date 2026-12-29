@@ -16,7 +16,7 @@
 | /stop | w/bot.js › handleTeamUpdate، w/bot.js › onMessage | bot.team |
 | /support | w/bot.js › onMessage | bot.team |
 
-## دکمه‌ها (77)
+## دکمه‌ها (78)
 
 | دکمه | پاسخ‌گو | قابلیتِ پاسخ‌گو | سازنده‌ها |
 |---|---|---|---|
@@ -50,6 +50,7 @@
 | `mn:` | w/bot.js › onCallback | bot.team | w/bot.js › manualStart، w/bot.js › manualItems |
 | `mseen:` | w/bot.js › onCallback | bot.team | w/manager.js › notifyClosed |
 | `oc:` | w/sp-bot.js › onCallback | bot.sp | w/sp-bot.js › offpfReply |
+| `offer:` | w/sp-bot.js › onCallback | bot.sp | w/sp-bot.js › lineCardSend |
 | `op:` | w/sp-bot.js › onCallback | bot.sp | w/sp-bot.js › supplierCard، w/sp-bot.js › offpfReply، w/sp-bot.js › itemsCardSend، w/sp-bot.js › onCallback |
 | `pb:` | w/bot.js › onCallback | bot.team | w/bot.js › propAfterReason |
 | `pbx:` | w/bot.js › onCallback | bot.team | w/bot.js › boxKb |

@@ -12,7 +12,7 @@ function sheet(env, request, supplier, rows, date) {
   const common = new Map(termRows(terms));
   const lines = rows.map(q => {
     const layers = [
-      { k: "مدل", v: q.model_no }, { k: "مشخصات فنی", v: q.spec },
+      { k:"برند",v:q.brand }, { k:"توضیحات",v:q.offer_note }, { k:"اعتبار (ماه)",v:q.credit_months }, { k: "مدل", v: q.model_no }, { k: "مشخصات فنی", v: q.spec },
       { k: "کد تأمین‌کننده", v: q.supplier_code },
       ...termRows(q).filter(([k, v]) => common.get(k) !== v).map(([k, v]) => ({ k, v })),
     ];

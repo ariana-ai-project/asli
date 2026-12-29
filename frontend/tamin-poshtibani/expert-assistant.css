@@ -131,3 +131,5 @@ body:has(#ava .av-launch:not([hidden])) #app.sp-app:has(.ph-compose){height:calc
 #ava.av-short .av-head{top:4px}
 #ava.av-short .av-overlay{padding-top:60px;padding-bottom:5px}
 @media(max-width:355px){#ava .av-call svg{display:none}#ava .av-controls{gap:1px}}
+
+@media (max-width:960px){body:has(.tp-help-fab) #ava .av-launch{left:calc(94px + env(safe-area-inset-left))}}

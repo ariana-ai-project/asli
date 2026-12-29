@@ -62,9 +62,11 @@ async function audioFile(request) {
 }
 // The direct credential is never returned to a browser or sent to a different
 // gateway. Realtime uses a short-lived, single-use token, not the AvalAI key.
+let retryScribeAt=0;
 async function scribeToken(env){
   const base=(env.ELEVENLABS_API_BASE||"https://api.elevenlabs.io").replace(/\/+$/,"");
   const unavailable={available:false};
+  if(Date.now()<retryScribeAt)return {...unavailable,providerStatus:403,reason:"non_json"};
   if(!env.ELEVENLABS_API_KEY||base!=="https://api.elevenlabs.io")return unavailable;
   try{
     const r=await fetch(base+"/v1/single-use-token/realtime_scribe?max_session_duration_seconds=90",{
@@ -73,6 +75,7 @@ async function scribeToken(env){
     });
     if(!r.ok){
       const error=await r.json().catch(()=>null);
+      if(!error&&r.status===403)retryScribeAt=Date.now()+60000;
       const reason=error?.detail?.status||error?.detail?.code;
       const known=["missing_permissions","invalid_api_key","quota_exceeded","ip_not_allowed","country_blocked","rate_limit_exceeded","unauthorized","forbidden"];
       return {...unavailable,providerStatus:r.status,...(known.includes(reason)?{reason}:{}),...(!error?{reason:"non_json"}:{})};

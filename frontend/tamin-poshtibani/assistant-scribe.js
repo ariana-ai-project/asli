@@ -79,7 +79,7 @@
       const session = await token(controller.signal);
       if (done) return;
       if (!session?.available || !session.token || session.model !== "scribe_v2_realtime") {
-        retryAfter = Date.now() + 60000;
+        retryAfter = Date.now() + (session?.providerStatus===403?300000:60000);
         return cancel();
       }
       const params = new URLSearchParams({model_id:session.model, token:session.token,

@@ -114,8 +114,8 @@
       ...(S.me && !spApp ? [{ label: "پنل کارشناس", icon: "user", href: "expert" }, { label: "تدارکات", icon: "home", href: "./" }] : [])];
     /* «بازگشت» در گوشی و تبلت (یک‌ستونه): یک پله بالا — گفت‌وگو ← تأمین‌کنندگان ← درخواست‌ها ← پنل کارشناس.
        در دسکتاپ (ستون‌ها کنار هم) پنهان است؛ مینی‌اپ تلگرام دکمهٔ بازگشتِ خودش را دارد */
-    const back = spApp ? null : S.view === "chat" && S.th ? { attrs: 'data-back="sup"', label: "بازگشت به تأمین‌کنندگان" }
-      : S.view === "sup" ? { attrs: 'data-back="req"', label: "بازگشت به درخواست‌ها" } : { href: "expert", label: "بازگشت به پنل کارشناس" };
+    const back = !phoneMode&&S.view==="chat"&&S.tab==="items"?{attrs:'data-tab="chat"',label:"بازگشت به گفت‌وگو"}:S.view === "chat" && S.th ? { attrs: 'data-back="sup"', label: "بازگشت به تأمین‌کنندگان" }
+      : S.view === "sup" ? { attrs: 'data-back="req"', label: "بازگشت به درخواست‌ها" } : spApp?null:{ href: "expert", label: "بازگشت به پنل کارشناس" };
     return TP.ui.topbar({ title: "مکاتبات با تأمین‌کنندگان", sub: S.me ? esc(S.me.label || S.me.name) : "", home: spApp ? "#" : "expert", homeTitle: "پنل کارشناس",
       back, user: S.me ? { name: S.me.label || S.me.name, sub: "کارشناس خرید" } : null, items });
   }
@@ -418,12 +418,58 @@
   }
   /* «⏱ با مهلت»: شمارِ پیشنهادهای کارشناس هوشمند که منتظرِ «تأیید» یا «رد»ِ شمایند (سرور: sp-core.js:expertThreads، همان یک کوئریِ فهرست) */
   const propBadge = (n) => (n ? `<span class="sp-badge prop" title="${fa(n)} پیشنهادِ کارشناس هوشمند منتظرِ «تأیید» یا «رد»ِ شما — با مهلت، بی‌پاسخ سرِ مهلت خودکار می‌رود">⏱ ${fa(n)}</span>` : "");
+  // Keep the browser back gesture and panel navigation on the same stack.
+  let restoring=false, lastView="", lastThread=null;
+  const scrolls=new Map();
+  function trackPanel(){
+    if(phoneMode)return;
+    const level=S.view==="req"?0:S.view==="sup"?1:S.tab==="items"?3:2;
+    const entry=n=>({level:n,aid:n?S.aid:null,th:n>=2?S.th:null});
+    const old=history.state?.arianaCorr;
+    if(!restoring){
+      try{
+        if(!old)history.replaceState({...history.state,arianaCorr:entry(0)},"");
+        for(let i=(old?.level||0)+1;i<=level;i++)history.pushState({arianaCorr:entry(i)},"");
+        history.replaceState({...history.state,arianaCorr:entry(level)},"");
+      }catch{}
+    }
+    const prev=lastView==="req"?$("[data-reqs]"):lastView==="sup"?$("[data-sups]"):lastView==="items"?$(".sp-main"):$("#chat");
+    if(prev&&prev.clientHeight>0)scrolls.set(lastView+":"+lastThread,prev.scrollTop);
+    if(lastView==="chat"&&level===3)S.chatPos=null;
+    if(level===2&&lastView==="items"&&S.chatPos==null)S.chatPos=scrolls.get("chat:"+S.th)??null;
+    lastView=["req","sup","chat","items"][level];
+    lastThread=level===0?0:level===1?S.aid:S.th;
+  }
+  function returnPanel(level){
+    const from=history.state?.arianaCorr?.level;
+    if(!phoneMode&&from>level){history.go(level-from);return;}
+    S.view=level===0?"req":level===1?"sup":"chat";S.tab="chat";render();
+  }
+  window.addEventListener("popstate",async e=>{
+    const route=e.state?.arianaCorr;
+    if(!route||!S.me)return;
+    restoring=true;
+    try{
+      const g=S.reqs.find(x=>x.assignment_id===route.aid);
+      if(!route.level||!g){
+        clearSelection(null);S.view="req";render();return;
+      }
+      if(route.level===1||findThread(route.th)?.g.assignment_id!==route.aid){
+        clearSelection(route.aid);render();return;
+      }
+      S.view="chat";S.tab=route.level===3?"items":"chat";S.aid=route.aid;
+      if(S.th===route.th&&S.d)render();
+      else{S.th=route.th;S.d=null;await loadThread();}
+    }catch{shut("گفت‌وگو در دسترس نیست.");}
+    finally{restoring=false;}
+  });
   function render() {
+    trackPanel();
     const g = S.reqs.find((x) => x.assignment_id === S.aid);
     /* پیش‌نویسِ نیمه‌کارهٔ هر گفت‌وگو با رسمِ دوباره (تغییر پهنا، تصمیم روی بسته) پاک نمی‌شود */
     const was = $("#msgIn"); if (was && was.dataset.draft) S.drafts[was.dataset.draft] = was.value;
     const on = !!(S.th && S.d);
-    const screenInMain = !phoneMode && on && S.tab !== "items";
+    const screenInMain = !phoneMode && S.view==="chat" && on && S.tab !== "items";
     const main = !on ? `<div class="sp-empty" style="margin-top:12vh">یک تأمین‌کننده را انتخاب کنید.</div>`
       : screenInMain ? screen(false) : convo();
     app.classList.add("sp-app");
@@ -445,6 +491,10 @@
     const inp = $("#msgIn"); if (inp && S.drafts[S.th]) { inp.value = S.drafts[S.th]; composerState(inp); }
     const c = $("#chat"); if (c) c.scrollTop = S.chatPos != null ? S.chatPos : c.scrollHeight;
     S.chatPos = null;
+    if(!phoneMode&&["req","sup"].includes(lastView)){
+      const el=$(lastView==="req"?"[data-reqs]":"[data-sups]");
+      if(el)el.scrollTop=scrolls.get(lastView+":"+lastThread)||0;
+    }
     if (S.goto) { const sel = S.goto; S.goto = null; jumpTo(sel); }
     else if ((phoneMode || S.tab === "items") && S.mainScroll) { const m = $(".sp-main"); if (m) m.scrollTop = S.mainScroll; }
   }
@@ -678,7 +728,7 @@
       nav: {
         /* در گوشی «بازگشت به تأمین‌کنندگان» در نوار بالای صفحه است (top())؛ دو دکمهٔ هم‌کار روی هم نمی‌آید. جای خالیِ همین سمت: نشانِ
            «⏱ n»ِ پیشنهادهای معطل (W3) — کلیکش به اولین پیشنهاد می‌رود */
-        start: propChip("ph-glass ph-pchip").trim(),
+        start: !framed&&spApp?'<button class="ph-glass ph-circ" data-back="sup" aria-label="بازگشت">→</button>':propChip("ph-glass ph-pchip").trim(),
         title: `${humanOf() ? "✋ " : ""}${th.supplier}`, initial: String(th.supplier || "").replace(/^(تأمین‌کنندهٔ|شرکت|فروشگاه)\s+/, "").trim()[0] || "؟",
         whoAttrs: "data-items", whoTitle: `${th.supplier} · 📞 \u2066${th.phone || ""}\u2069 · درخواست ${th.request_id} · ${visitLabel(th)}`,
         acts: `${humanOf() ? `<button class="ph-glass ph-circ" type="button" data-handback aria-label="برگرداندن به کارشناس هوشمند" title="✋ اضطراری دستِ شماست — برگرداندن به کارشناس هوشمند">🤖</button>` : ""}${framed ? "" : `<button class="ph-glass ph-circ" type="button" data-help="corr.main" aria-label="راهنما" title="راهنما">${TP.ui.ICON.help}</button>`}<button class="ph-glass ph-circ" data-clear-chat aria-label="پاک کردن گفت‌وگو" title="پاک کردن گفت‌وگو — فقط از صفحهٔ شما">${I.erase}</button>
@@ -743,6 +793,9 @@
     for (const x of l.layers || []) if (x.s) out.push(`🔓 ${esc(x.k)}: <b>${esc(x.s)}</b> (درخواست: ${esc(x.v)})`);
     if (l.extra.length) out.push(`➕ ${l.extra.map(extraTxt).join("، ")}`);
     if (l.locks && !l.locks.legacy && l.req_qty != null && l.qty != null && Number(l.qty) < Number(l.req_qty)) out.push(`🔓 مقدار کمتر از درخواست (${qty(l.req_qty)} ${esc(l.req_unit || "")})`);
+    if(l.offer)for(const [k,label] of Object.entries({brand:"برند",model_name:"مدل",grade:"جنس / گرید",answer:l.limits?.question||"شرط ویژه",credit_months:"مدت اعتبار (ماه)",ship:"روش حمل",place:"محل تحویل",deal:"محل معامله"})){
+      if(l.offer[k]&&(k!=="credit_months"||(l.terms||S.d.thread.terms)?.pay==="اعتباری"))out.push(`${esc(label)} · ${esc(l.offer[k])}`);
+    }
     if (l.note) out.push(`📝 ${esc(l.note)}`);
     return out.length ? `<div class="sp-muted">${out.join("<br>")}</div>` : "";
   }
@@ -840,6 +893,7 @@
       const chips = [...l.layers.map(chip), ...l.extra.map((x) => `<span class="sp-chip add">➕ <i>${esc(x.k)}:</i> ${esc(x.v)}${x.u ? ` ${esc(x.u)}` : ""}</span>`)];
       const shown = chips.slice(0, SHOW), rest = chips.slice(SHOW);
       return `<div class="sp-card sp-it2" data-no="${l.no || ""}"><header>${code(l)}<h3>${esc(l.title)}</h3><span class="sp-st ${l.state}">${esc(l.state_fa)}</span></header>
+      ${l.offer&&Object.keys(l.offer).length?lineMore(l):""}
       <div class="sp-price">${l.price != null ? `<b class="p">${money(l.price)}</b><span class="sp-muted">ریال × ${qty(l.qty)} ${esc(l.unit || "")}</span><b class="t">= ${money(l.total)}</b>` : `<span class="sp-muted">هنوز قیمتی نیامده</span>`}
         <span class="sp-muted q" title="مقدارِ درخواست">خواسته${qLock(l)}: ${qty(l.req_qty)} ${esc(l.req_unit || "")}</span></div>
       <div class="sp-chips">${l.head ? `<span class="sp-chip lock"><i>نوع:</i> ${esc(l.head)}</span>` : ""}${shown.join("")}</div>
@@ -877,8 +931,8 @@
     $$("[data-negdoc]").forEach((b) => { b.onclick = () => negDoc(b); });
     const hb = $("[data-handback]"); if (hb) hb.onclick = handbackDialog;
     $$("[data-th-lock]").forEach((b) => { b.onclick = () => say("این گفت‌وگو را کارشناس هوشمند پیش می‌برد و تا وقتی تیکِ شما در «پنل پشتیبانی» روی «🤖 هوشمند» است برای شما بسته است.\nاگر سؤالی از شما داشته باشد همین‌جا با 🚨 باز می‌شود و در تلگرام هم خبر می‌دهد.", "🔒 گفت‌وگوی کارشناس هوشمند"); });
-    $$("[data-back]").forEach((b) => { b.onclick = () => { S.view = b.dataset.back; render(); }; });
-    $$("[data-tab]").forEach((b) => { b.onclick = () => { S.tab = b.dataset.tab; S.mainScroll = 0; render(); }; });
+    $$("[data-back]").forEach((b) => { b.onclick = () => { if(phoneMode){S.view=b.dataset.back;render();}else returnPanel(b.dataset.back==="req"?0:1); }; });
+    $$("[data-tab]").forEach((b) => { b.onclick = () => { if(!phoneMode&&b.dataset.tab==="chat")return returnPanel(2); S.tab = b.dataset.tab; S.mainScroll = 0; render(); }; });
     $$("[data-pane]").forEach((b) => { b.onclick = () => { S.pane = b.dataset.pane; S.mainScroll = 0; render(); }; });
     const tg = $("[data-tg]"); if (tg) tg.onclick = connectTg;
     $$("[data-follow]").forEach(b => b.onclick = () => followDialog(b.dataset.follow === "renew").catch(e => say(e.message)));

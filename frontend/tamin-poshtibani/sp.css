@@ -822,3 +822,40 @@ body.sp-sheet-on { overflow: hidden; }
   .rfq-footer .rfq-choice small { font-size:.69rem; }
 }
 @media(max-height:520px) { .rfq-footer, .rfq-nav { position:static; } }
+
+/* Correspondence has one active scroll container on a small screen. */
+@media(max-width:960px){
+  html.sp-lock #app.sp-app{min-height:0;max-height:var(--app-h,100dvh);overflow:hidden}
+  .sp-full,.sp-col,.sp-main,.sp-cols{min-width:0;min-height:0}
+  .sp-cols{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr);overflow:hidden}
+  .sp-col .scroll,.sp-main:not(.is-screen),.ph-screen.full .ph-scroll,.rfq-work .sup-side{
+    overflow-y:auto;overflow-x:hidden;overscroll-behavior-y:contain;-webkit-overflow-scrolling:touch;touch-action:pan-y pinch-zoom;
+  }
+  .sp-main:not(.is-screen),.sp-col .scroll{padding-bottom:calc(68px + env(safe-area-inset-bottom))}
+  .sp-main:not(.is-screen)>*,.ph-screen.full .ph-scroll>*{flex-shrink:0;min-width:0;max-width:100%}
+  .sp-cols .sp-main.is-screen{height:100%;overflow:hidden}
+  .sp-main .ph-screen.full{min-width:0;width:100%;height:100%;font-size:clamp(14px,3.8vw,16px)}
+  .ph-screen.full .ph-nav{max-width:100%;gap:4px}
+  .sp-main .ph-circ,.sp-col .sp-back{min-width:40px;min-height:40px}
+  .sp-main .tp-btn,.sp-col .tp-btn,.rfq-work .tp-btn{min-height:40px;white-space:normal;overflow-wrap:anywhere}
+  .sp-col .sp-back{display:inline-flex}
+  .sp-app input:not([type=checkbox]),.sp-app textarea,.sp-app select{font-size:16px;min-width:0;max-width:100%}
+  .sp-col>h4,.sp-main .sp-head,.sp-main .sp-row{flex-wrap:wrap}
+  .sp-main .sp-card,.sp-main .sp-box3,.sp-col .scroll{overflow-wrap:anywhere}
+  .sp-main .sp-sticky{position:static}
+  .rfq-work .sp-grid4,.rfq-work .sp-grid5{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .rfq-work .sp-dtl,.rfq-work .amount label:has([data-f=price]){grid-column:1/-1}
+  .rfq-work .sup-side{scroll-padding-bottom:72px}
+  .rfq-dock-in [data-send-box]{max-width:100%;white-space:normal;line-height:1.55}
+}
+@media(max-width:390px){
+  .rfq-work .sp-grid5,.rfq-work .sp-grid4{grid-template-columns:minmax(0,1fr)}
+  .sp-main .ph-screen.full .ph-nav{font-size:13px}
+}
+.rfq-work [hidden]{display:none!important}
+.rfq-work [aria-invalid=true]{outline:2px solid #e87729;outline-offset:2px}
+.rfq-work [data-pick-count]{color:var(--tp-fg);font-weight:600}
+.rfq-dock-in .rfq-complete{background:#08775e;color:white}
+.rfq-work .amount strong{color:var(--tp-accent);font-weight:800}
+.rfq-work .sp-grid4 label,.rfq-work .sp-grid5 label{min-width:0;overflow-wrap:anywhere}
+.rfq-work input[data-f=price],.rfq-work input[data-pr]{direction:ltr;text-align:left}

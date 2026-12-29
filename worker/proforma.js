@@ -5,6 +5,7 @@
  * و نباید دو پیاده‌سازی داشته باشند.
  */
 import { HttpError } from "./http.js";
+import { differentUnits } from "./invoice-reader.js";
 import { extractProforma, toRial } from "./extract.js";
 import { VAT_RATE, netOf, ENUMS, missingRequired, validateQuote, INVOICE_AI } from "./quote-rules.js";
 import { SRC_FIELDS, stamp, mergeSrc } from "./quote-src.js";
@@ -162,6 +163,9 @@ export async function applyExtraction(env, p, body) {
     const low = line.confidence !== "high" || stripVat || (derived && price !== raw) ? 1 : 0;
     n++;
     const old = existing.get(modelKey(itemId, modelId));
+    if (differentUnits(line.unit,it.unit)||differentUnits(line.unit,old?.unit)) {
+      throw new HttpError("واحد پیش‌فاکتور با واحد درخواست یا استعلام فعلی متفاوت است. قبل از انتقال، قیمت را بر مبنای واحد درخواست بررسی کنید.",422);
+    }
     if (!old) created++;
 
     /* خطِ نهایی پس از نشستنِ خوانده‌ها روی خطِ موجود — همان چیزی که ذخیره می‌شود */
@@ -174,6 +178,7 @@ export async function applyExtraction(env, p, body) {
     /* ثبت موقت فقط وقتی همهٔ اجباری‌ها هستند و قالبشان درست است (همان قاعدهٔ «ثبت موقت» پنل: مثلاً
        «تحویل فوری از انبار» زمان تحویل نیست و «چک ۴۵ روزه» گزینهٔ تسویه نیست)؛ وگرنه خط می‌ماند تا
        کارشناس در بات یا پنل درستش کند */
+    merged.brand=String(line.brand||old?.brand||"").slice(0,100)||null;
     const miss = [...missingRequired(merged), ...validateQuote(merged).map((b) => b.field)];
     const saved = miss.length ? 0 : 1;
     if (saved) savedN++; else miss.forEach((f) => missingAll.add(f));
@@ -183,14 +188,15 @@ export async function applyExtraction(env, p, body) {
     const fromPf = SRC_FIELDS.filter((f) => f !== "prices_json" && merged[f] != null && String(merged[f]) !== "" && (!old || String(old[f] ?? "") !== String(merged[f])));
     const src = mergeSrc(old ? old.src_json : null, stamp(fromPf, "pf", { at: t, ref: `pf:${p.id}` }));
     stmts.push(old
-      ? env.DB.prepare(`UPDATE quotes SET discount=NULL, supplier_code=?, spec=?, unit=?, qty=?, price=?, dtime=?, valid_days=?, ship=?, invoice=?,
+      ? env.DB.prepare(`UPDATE quotes SET discount=NULL, brand=?, supplier_code=?, spec=?, unit=?, qty=?, price=?, dtime=?, valid_days=?, ship=?, invoice=?,
            pay=?, vat=?, place=?, place_other=?, low_conf=?, saved=?, source='extract', src_json=?, updated_at=? WHERE id=?`)
-        .bind(merged.supplier_code, merged.spec, merged.unit, merged.qty, price, merged.dtime, merged.valid_days, merged.ship, merged.invoice,
+        .bind(merged.brand,merged.supplier_code, merged.spec, merged.unit, merged.qty, price, merged.dtime, merged.valid_days, merged.ship, merged.invoice,
           merged.pay, merged.vat, merged.place, merged.place_other, low, saved, src, t, old.id)
       : (() => {
         const columns = ["assignment_id", "item_id", "supplier_name", "supplier_code", "spec", "unit", "qty", "price", "dtime", "valid_days", "ship", "invoice", "pay", "vat", "place", "place_other", "saved", "final", "low_conf", "source", "origin", "src_json", "model_id", "model_no", "created_at", "updated_at"];
         const values = [p.assignment_id, itemId, supplier, merged.supplier_code, merged.spec, merged.unit, merged.qty, price, merged.dtime,
           merged.valid_days, merged.ship, merged.invoice, merged.pay, merged.vat, merged.place, merged.place_other, saved, 0, low, "extract", "proforma", src, modelId, modelNo, t, t];
+        columns.push("brand");values.push(merged.brand);
         return env.DB.prepare(`INSERT INTO quotes (${columns.join(",")}) VALUES (${values.map(() => "?").join(",")})`).bind(...values);
       })());
   }

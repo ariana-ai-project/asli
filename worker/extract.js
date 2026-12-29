@@ -240,7 +240,7 @@ async function onePass(env, { fileUrl, mime, items, request }) {
     messages: [{ role: "user", content: userContent(fileUrl, mime, items, request) }],
   };
 
-  const r = env.invoiceSample && avalKey(env) ? await readInvoice(env, body) : await fetch(API(env), {
+  const r = avalKey(env) ? await readInvoice(env, body) : await fetch(API(env), {
     method: "POST",
     headers: {
       "content-type": "application/json",

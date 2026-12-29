@@ -29,6 +29,7 @@ import { canSave, validDtime, normalizeDtime, ENUMS } from "./quote-rules.js";
 import { limitsOf, combineLocks, violations, violationError, LIMIT_FA, limitsTxt, withCompany, payModes, priceRows, pricesMissing, PRICE_FA, CREDIT_MONTHS } from "./terms-locks.js";
 import { stamp, mergeSrc } from "./quote-src.js";
 import { aiUsable, resolve, acceptable, lineKey, headKey } from "./sp-ai.js";
+import { deliverSms } from "./sp-sms.js";
 import { phoneChars } from "./sms.js";
 import { buyIntro } from "./sms-patterns.js";
 import { aiThread, askAnswered, aiRejected, AI_THREAD_MSG, AI_WATCH_MSG, AI_ASK_SQL, AI_REJECTED_SQL, AI_SUP_SQL } from "./ai-lock.js";
@@ -68,7 +69,7 @@ CREATE TABLE IF NOT EXISTS sp_draft_reads (supplier_id INTEGER NOT NULL, request
 CREATE TABLE IF NOT EXISTS sp_line_history (line_id INTEGER PRIMARY KEY, thread_id INTEGER NOT NULL, bundle_id INTEGER NOT NULL, row_json TEXT NOT NULL);
 CREATE INDEX IF NOT EXISTS ix_splh_thread ON sp_line_history(thread_id);
 CREATE INDEX IF NOT EXISTS ix_splh_bundle ON sp_line_history(bundle_id);
-CREATE TABLE IF NOT EXISTS sp_lines (id INTEGER PRIMARY KEY, thread_id INTEGER NOT NULL, item_id INTEGER NOT NULL, title TEXT NOT NULL, head TEXT, layers_json TEXT, extra_json TEXT, req_qty REAL, req_unit TEXT, qty REAL, unit TEXT, price REAL, note TEXT, state TEXT NOT NULL DEFAULT 'new', bundle_id INTEGER, quote_id INTEGER, no INTEGER, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL, locks_json TEXT, s_json TEXT, prices_json TEXT, model_id INTEGER NOT NULL DEFAULT 0, model_no INTEGER NOT NULL DEFAULT 0, terms_json TEXT, unavailable INTEGER NOT NULL DEFAULT 0, UNIQUE(thread_id, item_id, model_id));
+CREATE TABLE IF NOT EXISTS sp_lines (id INTEGER PRIMARY KEY, thread_id INTEGER NOT NULL, item_id INTEGER NOT NULL, title TEXT NOT NULL, head TEXT, layers_json TEXT, extra_json TEXT, req_qty REAL, req_unit TEXT, qty REAL, unit TEXT, price REAL, note TEXT, state TEXT NOT NULL DEFAULT 'new', bundle_id INTEGER, quote_id INTEGER, no INTEGER, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL, locks_json TEXT, s_json TEXT, prices_json TEXT, model_id INTEGER NOT NULL DEFAULT 0, model_no INTEGER NOT NULL DEFAULT 0, terms_json TEXT, unavailable INTEGER NOT NULL DEFAULT 0, offer_json TEXT, UNIQUE(thread_id, item_id, model_id));
 CREATE TABLE IF NOT EXISTS sp_bundles (id INTEGER PRIMARY KEY, thread_id INTEGER NOT NULL, line_ids TEXT NOT NULL, state TEXT NOT NULL DEFAULT 'pending', comment TEXT, pf_key TEXT, pf_name TEXT, pf_mime TEXT, pf_size INTEGER, pf_at INTEGER, ai_json TEXT, ai_at INTEGER, manual_ok INTEGER, accept_json TEXT, terms_json TEXT, created_at INTEGER NOT NULL, decided_at INTEGER);
 CREATE INDEX IF NOT EXISTS ix_spb_thread ON sp_bundles(thread_id);
 CREATE TABLE IF NOT EXISTS sp_msgs (id INTEGER PRIMARY KEY, thread_id INTEGER NOT NULL, who TEXT NOT NULL, kind TEXT NOT NULL DEFAULT 'text', body TEXT NOT NULL, meta_json TEXT, at INTEGER NOT NULL);
@@ -90,7 +91,7 @@ CREATE INDEX IF NOT EXISTS ix_sppass_phone ON sp_passes(phone_id, created_at);
    پیامک‌های شبیه‌سازی‌شده‌ای که منتظرند کارشناس بات مکاتبات را وصل کند؛ و (دور دوم) «پاک کردن گفت‌وگو»ی هر طرف
    — پیام‌ها در دیتابیس می‌مانند و فقط از صفحهٔ همان طرف می‌روند — و شرایطِ فاکتورِ اعلامیِ تأمین‌کننده (و عکسش
    روی هر بسته در لحظهٔ ارسال). */
-export const SP_COLUMNS = [["sp_lines", "no", "INTEGER"], ["sp_bundles", "accept_json", "TEXT"], ["sp_links", "payload", "TEXT"],
+export const SP_COLUMNS = [["sp_lines","offer_json","TEXT"], ["sp_sms","thanks_bundle","INTEGER"], ["sp_lines", "no", "INTEGER"], ["sp_bundles", "accept_json", "TEXT"], ["sp_links", "payload", "TEXT"],
   ["sp_threads", "link_opened_at", "INTEGER"], ["sp_threads", "panel_seen_at", "INTEGER"],
   ["sp_threads", "hidden_by", "INTEGER"], ["sp_threads", "hidden_msg", "INTEGER"],
   ["sp_threads", "e_clear", "INTEGER"], ["sp_threads", "s_clear", "INTEGER"], ["sp_threads", "terms_json", "TEXT"], ["sp_bundles", "terms_json", "TEXT"],
@@ -845,6 +846,32 @@ export const clearedUpTo = (th, side) => Number((side === "e" ? th.e_clear : th.
  * خط برای صفحه‌ها. layers: لایه‌های بسته، هر کدام با lock (🔒؟) و s (مقدارِ تأمین‌کننده روی 🔓، اگر عوضش کرده)؛ s_title:
  * عنوانِ پیشنهادیِ او وقتی عنوان 🔓 است؛ locks: {title, qty, unit, legacy} — qty 🔒 یعنی کلِ مقدار، unit یعنی واحدِ درخواست ثابت است.
  */
+import { OFFER_LABELS } from "./terms-locks.js";
+const offerOf = l => parse(l.offer_json, {}) || {};
+function saveOffer(l,b){
+  const o={...offerOf(l)};
+  for(const k of ["brand","grade","model_name","answer","credit_months","ship","place","deal"]){
+    if(!(k in b))continue;
+    const value=nrm(b[k]).slice(0,k==="answer"?300:100);
+    if(!value){delete o[k];continue;}
+    if(k==="credit_months"){
+      const months=Number(latin(value));
+      if(!Number.isInteger(months)||months<1||months>120)throw new HttpError("مدت اعتبار را از ۱ تا ۱۲۰ ماه وارد کنید.",422,{field:k});
+      o[k]=months;
+    }else o[k]=value;
+  }
+  return o;
+}
+function offerMissing(l,tm,L){
+  const o=offerOf(l), missing=[];
+  for(const k of L?.required||[]){
+    if(!T(k==="note"?l.note:tm[k]||o[k]))missing.push(OFFER_LABELS[k]);
+  }
+  if(L?.question&&!T(o.answer))missing.push(L.question);
+  if(tm.pay==="اعتباری"&&!payModes(L)&&!(o.credit_months>0))missing.push("مدت اعتبار (ماه)");
+  if(T(l.req_unit)&&nkey(l.unit)!==nkey(l.req_unit))missing.push("قیمت به ازای هر "+l.req_unit);
+  return missing;
+}
 export function lineOut(l) {
   const qty = l.qty == null ? null : Number(l.qty), price = l.unavailable || l.price == null ? null : Number(l.price);
   const lk = locksOfLine(l), s = sOf(l), ch = s.layers || {};
@@ -853,7 +880,7 @@ export function lineOut(l) {
     layers: parse(l.layers_json, []).map((x) => ({ ...x, lock: lk.layers[x.k] !== false, ...(T(ch[x.k]) && T(ch[x.k]) !== x.v ? { s: T(ch[x.k]) } : {}) })),
     extra: parse(l.extra_json, []), locks: { title: lk.title, qty: lk.qty, unit: lk.unit, legacy: lk.legacy },
     req_qty: l.req_qty, req_unit: l.req_unit, qty, unit: l.unit, price, total: qty != null && price != null ? qty * price : null,
-    note: l.note, state: l.state, state_fa: LINE_FA[l.state] || l.state, bundle_id: l.bundle_id, quote_id: l.quote_id, missing: lineMissing(l), prices: l.unavailable ? null : pricesOf(l),
+    offer: offerOf(l), note: l.note, state: l.state, state_fa: LINE_FA[l.state] || l.state, bundle_id: l.bundle_id, quote_id: l.quote_id, missing: lineMissing(l), prices: l.unavailable ? null : pricesOf(l),
     terms: parse(l.terms_json, null), unavailable: !!l.unavailable,
   };
 }
@@ -1193,7 +1220,9 @@ export async function createSupplierModel(env, sup, lineId, body) {
   }
   if (layers.some((l) => !T(l.v))) throw new HttpError("مقدار لایه‌های مدل نمی‌تواند خالی باشد.", 422);
   const head = nrm(parent ? parent.head : source.head) || "مشخصات فنی";
-  const key = supplierSpecKey(head, layers, source.thread_id);
+  const offer=saveOffer({}, {brand:body?.brand,model_name:body?.model_name,grade:body?.grade});
+  const variant=[offer.brand,offer.model_name,offer.grade].map(nkey);
+  const key = supplierSpecKey(head, layers, source.thread_id)+(variant.some(Boolean)?"|"+JSON.stringify(variant):"");
   const item = await env.DB.prepare("SELECT request_id FROM items WHERE id=?").bind(source.item_id).first();
   if (!item) throw new HttpError("قلمِ مبنای مدل دیگر وجود ندارد.", 409);
   const t = now();
@@ -1211,6 +1240,7 @@ export async function createSupplierModel(env, sup, lineId, body) {
   const no = await env.DB.prepare("SELECT COALESCE(MAX(no),0) AS n FROM sp_lines WHERE thread_id=?").bind(source.thread_id).first();
   const lineColumns = ["thread_id", "item_id", "title", "head", "layers_json", "extra_json", "req_qty", "req_unit", "qty", "unit", "price", "note", "state", "no", "created_at", "updated_at", "locks_json", "s_json", "prices_json", "model_id", "model_no", "terms_json", "unavailable"];
   const lineValues = [source.thread_id, source.item_id, source.title, head, JSON.stringify(layers), source.extra_json, source.req_qty, source.req_unit, source.qty, source.req_unit, null, null, "draft", (no?.n || 0) + 1, t, t, JSON.stringify(parent ? parent.locks : locks), null, null, modelId, modelNo, null, 0];
+  lineColumns.push("offer_json");lineValues.push(JSON.stringify(offer));
   const line = await env.DB.prepare(`INSERT INTO sp_lines (${lineColumns.join(",")}) VALUES (${lineValues.map(() => "?").join(",")})`).bind(...lineValues).run();
   return { ok: true, line: lineOut(await env.DB.prepare("SELECT * FROM sp_lines WHERE id=?").bind(line.meta.last_row_id).first()), model: await modelById(env, modelId) };
 }
@@ -1334,6 +1364,8 @@ export async function lineSave(env, sup, lineId, b) {
     sets.push("prices_json=?"); args.push(["cash", "c1", "c2"].some((k) => clean[k]) ? JSON.stringify(clean) : null);
     if (!("price" in b)) { sets.push("price=?"); args.push(clean.cash ?? clean.c1 ?? clean.c2 ?? null); }
   }
+  const offer=saveOffer(l,b);
+  if(JSON.stringify(offer)!==JSON.stringify(offerOf(l))){sets.push("offer_json=?");args.push(JSON.stringify(offer));}
   if (b.terms && typeof b.terms === "object") {
     const th = l.terms_json ? null : await env.DB.prepare("SELECT terms_json FROM sp_threads WHERE id=?").bind(l.thread_id).first();
     const terms = cleanTerms(lineTermsOf(l, termsOf(th)), b.terms);
@@ -1407,7 +1439,7 @@ export async function lineReady(env, sup, lineId, on) {
     /* «قیمتِ نقدی و اعتباری»: قیمت‌های لازمِ همین قلم؛ شرایط تسویهٔ این قلم از خودِ قیمت‌ها پیداست */
     const pm = payModes(lim.get(l.item_id));
     const tm = withPay(lineTermsOf(l, termsOf(th)), pm, l);
-    const miss = [...lineMissing(l), ...pricesMissing(pm, pricesEff(l, pm)).map((k) => PRICE_FA[k]), ...termsMissing(tm)];
+    const miss = [...lineMissing(l), ...pricesMissing(pm, pricesEff(l, pm)).map((k) => PRICE_FA[k]), ...termsMissing(tm), ...offerMissing(l,tm,lim.get(l.item_id))];
     if (miss.length) throw new HttpError(`برای «آمادهٔ ارسال» این‌ها را پر کنید: ${miss.join("، ")}`, 422, { missing: miss });
     /* فاز ۴ب گام ۳: شرایطِ اعلامی با قفلِ شرایطِ همین قلم */
     const v = violations(tm, lockOfLines([l], lim).lock);
@@ -1449,17 +1481,17 @@ export async function submitLines(env, sup, thId, lineIds, pf) {
   if (!active.length && pf) throw new HttpError("عدم تأمین را بدون پیش‌فاکتور اعلام کنید.", 422);
   const pBad = active.map((l) => [l, pricesMissing(payModes(lim0.get(l.item_id)), pricesEff(l, payModes(lim0.get(l.item_id))))]).filter(([, m]) => m.length);
   if (pBad.length) throw new HttpError(`قیمت‌های لازم کامل نیست: ${pBad.map(([l, m]) => `${codeTxt(l.no)}«${l.title}»: ${m.map((k) => PRICE_FA[k]).join("، ")}`).join("؛ ")}`, 422);
+  const { conflict } = lockOfLines(active, lim0);
+  if (conflict.length) {
+    throw new HttpError(`این اقلام شرایطِ قفلِ ناسازگار دارند (${conflict.map((f) => LIMIT_FA[f]).join("، ")})؛ هر بار فقط اقلامی را بفرستید که شرایطشان با هم می‌خواند.`, 422, { conflict });
+  }
   const multi = active.filter((l) => payModes(lim0.get(l.item_id)));
   const terms0 = termsOf(th);
   const terms = multi.length && (multi.length === active.length || !T(terms0.pay)) ? withPay(terms0, payModes(lim0.get(multi[0].item_id)), multi[0]) : terms0;
   for (const l of active) {
-    const tm = withPay(lineTermsOf(l, terms), payModes(lim0.get(l.item_id)), l);
-    const tmiss = termsMissing(tm);
+    const tm = withPay(lineTermsOf(l, terms0), payModes(lim0.get(l.item_id)), l);
+    const tmiss = [...termsMissing(tm), ...offerMissing(l,tm,lim0.get(l.item_id))];
     if (tmiss.length) throw new HttpError(`شرایط فاکتور کامل نیست: ${tmiss.join("، ")} — ${lineTitle(l)}`, 422, { missing: tmiss, line_id: l.id });
-  }
-  const { conflict } = lockOfLines(active, lim0);
-  if (conflict.length) {
-    throw new HttpError(`این اقلام شرایطِ قفلِ ناسازگار دارند (${conflict.map((f) => LIMIT_FA[f]).join("، ")})؛ هر بار فقط اقلامی را بفرستید که شرایطشان با هم می‌خواند.`, 422, { conflict });
   }
   for (const l of active) {
     const tv = violations(withPay(lineTermsOf(l, terms), payModes(lim0.get(l.item_id)), l), lockOfLines([l], lim0).lock);
@@ -1664,7 +1696,7 @@ export function proformaInput(env, th, lines, terms, { no = null, at = now() } =
     lines: lines.filter((l) => !l.unavailable).map((l) => {
       const lineTerms = lineTermsOf(l, terms);
       const ownTerms = l.terms_json ? termsLine(lineTerms) : lineTerms.vat ? `ارزش افزوده: ${lineTerms.vat}` : "";
-      return { no: l.no, title: lineTitle(l), layers: [...lineLayers(l).map(({ k, v }) => ({ k, v })), ...(ownTerms ? [{ k: "شرایط این قلم/مدل", v: ownTerms }] : [])], extras: extraOf(l),
+      return { no: l.no, title: lineTitle(l), layers: [...lineLayers(l).map(({ k, v }) => ({ k, v })), ...Object.entries(offerOf(l)).filter(([k])=>k!=="credit_months"||lineTerms.pay==="اعتباری").map(([k,v])=>({k:OFFER_LABELS[k]||(k==="credit_months"?"مدت اعتبار (ماه)":"پاسخ شرط ویژه"),v:String(v)})), ...(ownTerms ? [{ k: "شرایط این قلم/مدل", v: ownTerms }] : [])], extras: extraOf(l),
         qty: l.qty, unit: l.unit, price: l.price, vat: lineTerms.vat || "", prices: pricesOf(l), note: l.note };
     }),
     terms: terms || {},
@@ -1794,6 +1826,16 @@ const aiOf = (b) => { const ai = parse(b.ai_json, null); return aiUsable(ai) ? a
  * خوانش هوشمند خاموش (فاز ۴): approve همان final است و final از هر بستهٔ باز، با مقدارهای خودِ تأمین‌کننده (supplierRes) و
  * پیش‌فاکتورِ Word تولیدی در جدول پیش‌فاکتورها.
  */
+async function thankSupplier(env,th,b){
+  const ph=await env.DB.prepare("SELECT phone FROM sp_phones WHERE id=? AND supplier_id=?").bind(th.phone_id,th.supplier_id).first();
+  if(!ph?.phone||ph.phone===RESERVED_PHONE)return;
+  const text=`تأمین‌کننده گرامی، از مشارکت شما در استعلام ${th.request_id||th.assignment_id} سپاسگزاریم. پیشنهاد شما ثبت و برای بررسی به کمیسیون خرید ارجاع شد. این پیام به‌معنای سفارش خرید نیست.
+${COMPANY(env)}`;
+  const r=await env.DB.prepare(`INSERT INTO sp_sms(phone_id,thread_id,expert_id,kind,body,at,thanks_bundle)
+    SELECT ?,?,?,'thanks',?,?,? WHERE NOT EXISTS(SELECT 1 FROM sp_sms WHERE thanks_bundle=?)`)
+    .bind(th.phone_id,th.id,th.expert_id,text,now(),b.id,b.id).run();
+  if(r.meta.changes)await deliverSms(env,{smsId:r.meta.last_row_id,to:ph.phone,text},{sim:"log"});
+}
 export async function decide(env, ex, bundleId, action0, { comment, ai, sup } = {}) {
   const { b, th } = await bundleFor(env, { expert: ex, ai: !!ai }, bundleId);
   /* sup: تصمیمِ خودِ کارشناس همراهِ «❌ رد»ِ پیشنهادِ «👁 حالت تأیید» (ai-agent.js:propDecide) */
@@ -1867,6 +1909,7 @@ export async function decide(env, ex, bundleId, action0, { comment, ai, sup } = 
     const link = lines.filter((l) => byItem.has(modelKey(l.item_id, l.model_id))).map((l) => env.DB.prepare("UPDATE sp_lines SET quote_id=? WHERE id=?").bind(byItem.get(modelKey(l.item_id, l.model_id)), l.id));
     if (link.length) await env.DB.batch(link);
     quoteIds = lines.map((l) => byItem.get(modelKey(l.item_id, l.model_id))).filter(Boolean);
+    if(!declined&&!ai&&quoteIds.length)await thankSupplier(env,th,b).catch(e=>console.error("supplier thanks",e.name));
   }
   /* gen: Word تولیدی در پیش‌فاکتورها نشست (فاز ۴) — بی انبار یا با پیش‌فاکتورِ خودِ کارشناس نه */
   return { ok: true, state: { approve: "approved", return: "returned", reject: "rejected", final: "final" }[action], quote_ids: quoteIds, gaps, gen: !!pfFile,
@@ -1898,23 +1941,29 @@ async function quoteStmts(env, th, b, lines, res, t, gen = null, ownPf = true) {
     const v = byLine.get(l.id) || {};
     const pr = l.unavailable ? null : v.prices || pricesEff(l, payModes(lim.get(l.item_id)));
     const pj = pr ? JSON.stringify(pr) : null;
-    const spec = [l.head ? `نوع قلم: ${l.head}` : null, ...(v.spec || []).map((x) => `${x.k}: ${x.v}`)].filter(Boolean).join("، ").slice(0, 500) || null;
+    const offer=offerOf(l), L=lim.get(l.item_id);
+    const brand=offer.brand||null, note=l.note||null;
+    const duration=!payModes(L)&&tm.pay==="اعتباری"?offer.credit_months||null:null;
+    const details=[offer.model_name&&"مدل: "+offer.model_name,offer.grade&&"گرید: "+offer.grade,L?.question&&offer.answer&&L.question+": "+offer.answer,
+      ...(L?.required||[]).filter(k=>["ship","place","deal"].includes(k)&&offer[k]).map(k=>OFFER_LABELS[k]+": "+offer[k])];
+    const spec = [...details,l.head ? `نوع قلم: ${l.head}` : null, ...(v.spec || []).map((x) => `${x.k}: ${x.v}`)].filter(Boolean).join("، ").slice(0, 500) || null;
     const q = { unit: v.unit || null, qty: v.qty ?? null, price: l.unavailable ? null : v.price ?? null, dtime: tm.dtime || null, pay: tm.pay || null, invoice: tm.invoice || null, vat: tm.vat || null };
     const ok = l.unavailable ? 0 : canSave(q) ? 1 : 0;
     const unavailable = l.unavailable ? 1 : 0;
     const vals = [spec, q.unit, q.qty, q.price, q.dtime, tm.valid_days != null ? String(tm.valid_days) : null, tm.ship || null, q.invoice, q.pay, q.vat,
       tm.deal || null, tm.place || null, tm.place_other || null, ok, ok, ok ? t : null, unavailable];
     const fromCo = ["deal", "place", "place_other", "ship"].filter((f) => tm[f] != null && T(tm[f]) && !T((declared || {})[f]));
-    const filled = [...COLS.filter((f, i) => vals[i] != null && String(vals[i]) !== ""), ...(pj ? ["prices_json"] : [])];
+    const filled = [...(brand?["brand"]:[]),...(note?["offer_note"]:[]),...(duration?["credit_months"]:[]),...COLS.filter((f, i) => vals[i] != null && String(vals[i]) !== ""), ...(pj ? ["prices_json"] : [])];
     const src = mergeSrc(have.has(modelKey(l.item_id, l.model_id)) ? have.get(modelKey(l.item_id, l.model_id)).src_json : null,
       { ...stamp(filled.filter((f) => !fromCo.includes(f)), kind, { at: t, ref: `b:${b.id}` }), ...stamp(fromCo.filter((f) => filled.includes(f)), "company", { at: t }) });
     if (have.has(modelKey(l.item_id, l.model_id))) {
-      stmts.push(env.DB.prepare(`UPDATE quotes SET discount=NULL, spec=?, unit=?, qty=?, price=?, dtime=?, valid_days=?, ship=?, invoice=?, pay=?, vat=?, deal=?, place=?, place_other=?, saved=?,
+      stmts.push(env.DB.prepare(`UPDATE quotes SET discount=NULL, brand=?, offer_note=?, credit_months=?, spec=?, unit=?, qty=?, price=?, dtime=?, valid_days=?, ship=?, invoice=?, pay=?, vat=?, deal=?, place=?, place_other=?, saved=?,
           final=?, final_at=?, low_conf=0, unavailable=?, invoice_src=NULL, source='supplier', origin='supplier', origin_ref=?, src_json=?, prices_json=?, updated_at=? WHERE id=?`)
-        .bind(...vals, b.id, src, pj, t, have.get(modelKey(l.item_id, l.model_id)).id));
+        .bind(brand,note,duration,...vals, b.id, src, pj, t, have.get(modelKey(l.item_id, l.model_id)).id));
     } else {
       const insertColumns = ["assignment_id", "item_id", "supplier_name", "spec", "unit", "qty", "price", "dtime", "valid_days", "ship", "invoice", "pay", "vat", "deal", "place", "place_other", "saved", "final", "final_at", "low_conf", "unavailable", "source", "origin", "origin_ref", "src_json", "prices_json", "model_id", "model_no", "created_at", "updated_at"];
       const insertValues = [th.assignment_id, l.item_id, th.supplier_name, ...vals.slice(0, 16), 0, unavailable, "supplier", "supplier", b.id, src, pj, l.model_id || 0, l.model_no || 0, t, t];
+      insertColumns.push("brand","offer_note","credit_months");insertValues.push(brand,note,duration);
       stmts.push(env.DB.prepare(`INSERT INTO quotes (${insertColumns.join(",")}) VALUES (${insertValues.map(() => "?").join(",")})`).bind(...insertValues));
     }
   }

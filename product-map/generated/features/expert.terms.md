@@ -8,7 +8,7 @@
 - پنل کارشناس خرید › صفحهٔ درخواست › 📋 شرایط خرید هر قلم
 
 ## فایل‌های این قابلیت (صاحب)
-- `worker/terms-locks.js` — CREDIT_MONTHS، ENUM_FIELDS، LIMIT_ENUMS، LIMIT_FA، LIMIT_FIELDS، ONE_FIELDS، PRICE_FA، cleanLimits، combineLocks، dtimeDate، fieldTxt، limitsOf، limitsTxt، payModes، priceRows، pricesMissing، rangeTxt، violationError، …
+- `worker/terms-locks.js` — CREDIT_MONTHS، ENUM_FIELDS، LIMIT_ENUMS، LIMIT_FA، LIMIT_FIELDS، OFFER_LABELS، ONE_FIELDS، PRICE_FA، cleanLimits، combineLocks، dtimeDate، fieldTxt، limitsOf، limitsTxt، payModes، priceRows، pricesMissing، rangeTxt، …
 
 ## مسیرهای سرور (1)
 | مسیر | پاسخ‌گو | ماژول‌هایی که صدا می‌زند | در تست |

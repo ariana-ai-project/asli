@@ -37,9 +37,13 @@ export const LIMIT_ENUMS = { pay: ENUMS.pay, invoice: ENUMS.invoice, vat: ENUMS.
 export const limitsOf = (it) => { const v = parse(it && it.terms_json, null); return v && typeof v === "object" && Object.keys(v).length ? v : null; };
 
 /** ورودیِ کارشناس → شکلِ استاندارد، یا null (بی قید). گزینهٔ بیرون از فهرست یا تاریخِ نادرست ← ۴۲۲ */
+export const OFFER_LABELS = {brand:"برند",grade:"جنس / گرید",model_name:"نام مدل",note:"توضیح کالا",pay:"شرایط تسویه",ship:"روش حمل",place:"محل تحویل",deal:"محل معامله",dtime:"زمان تحویل",invoice:"نوع فاکتور",vat:"ارزش افزوده",valid_days:"اعتبار پیش‌فاکتور"};
 export function cleanLimits(raw) {
   const x = raw && typeof raw === "object" ? raw : {};
   const out = {};
+  const required=Object.keys(OFFER_LABELS).filter(k=>Array.isArray(x.required)&&x.required.includes(k));
+  if(required.length)out.required=required;
+  if(T(x.question))out.question=T(x.question).slice(0,100);
   for (const f of ENUM_FIELDS) {
     const v = x[f];
     if (!v || typeof v !== "object") continue;
@@ -207,6 +211,8 @@ export function fieldTxt(f, v) {
 export function limitsTxt(L) {
   if (!L) return "";
   const parts = [];
+  if(L.required?.length)parts.push("★ پاسخ الزامی: "+L.required.map(k=>OFFER_LABELS[k]).join("، "));
+  if(L.question)parts.push("★ "+L.question);
   for (const f of ENUM_FIELDS) if (L[f]) parts.push(`${LIMIT_FA[f]} ${L[f].lock ? "🔒" : "🔓"} ${L[f].opts.map((o) => `«${o}»${o === "اعتباری" && Array.isArray(L[f].credit) ? ` (${MONTHS_FA(L[f].credit)})` : ""}`).join(" یا ")}`);
   if (L.dtime && (L.dtime.from || L.dtime.to)) parts.push(`${LIMIT_FA.dtime} ${L.dtime.lock ? "🔒" : "🔓"} ${rangeTxt(L.dtime)}`);
   if (L.place) parts.push(`${LIMIT_FA.place} ${L.place.lock ? "🔒" : "🔓"} «${L.place.opt}»${L.place.note ? ` (${L.place.note})` : ""}`);

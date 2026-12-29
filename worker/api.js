@@ -59,8 +59,7 @@ import { getRules, coverOf, itemNeeds } from "./ai-rules.js";
 import { supportStatus, supportSetup, supportLogin, supportReset, supportChangePass, requireSupport, pubExpert, supportExperts, supportExpert,
   supportActivity, supportThreads, supportThread, commissionList, setCommission } from "./support.js";
 import { assistantRoute } from "./expert-assistant.js";
-import { runAiCheck } from "./sp-ai.js";
-import { avalKey,limitAssistant,voiceRoute } from "./expert-voice.js";
+import { avalKey,voiceRoute } from "./expert-voice.js";
 import { SECURE_DDL, withSecureConfig, secureOverview, saveSecureConfigVerified, testSecureService } from "./secure-config.js";
 import { LEGAL_AUTH_DDL, listLegalUsers, saveLegalUser } from "./legal-auth.js";
 import { VOICE_DDL, resetPass as resetVoicePass } from "./voice-core.js";
@@ -337,6 +336,7 @@ const COLUMN_MIGRATIONS = [
   ["quotes", "commission_at", "INTEGER"],         /* در آخرین جدول کمیسیونِ ساخته‌شده بود */
   ["quotes", "src_json", "TEXT"],                 /* منبعِ هر خانه (quote-src.js): دستی، بستهٔ پنل یا مذاکرهٔ هوشمند، خوانشِ پیش‌فاکتور، … */
   ["quotes", "prices_json", "TEXT"],
+  ["quotes", "brand", "TEXT"], ["quotes", "offer_note", "TEXT"], ["quotes", "credit_months", "INTEGER"],
   ["quotes", "discount", "INTEGER"],
   ["experts", "phone", "TEXT"],                    /* «📨 فراخوانِ پیش‌فاکتورِ رسمی»: پیامکِ «شمارهٔ تأمین‌کننده نیست» به همراهِ کارشناس (پنل پشتیبانی) */              /* «قیمتِ نقدی و اعتباری»: {cash, c1, c2, r1, r2} — price همان قیمتِ اصلی */
   /* تیم کارشناسی (تصمیم مدیر، شهریور ۱۴۰۵): کارشناس ارشد، سرپرستِ هر کارشناس، مقصد اعلان‌های پایش
@@ -1713,7 +1713,7 @@ async function markProgress(env, ex, itemId, stage) {
 }
 
 /* استعلام‌ها */
-const QUOTE_FIELDS = ["discount", "supplier_name", "supplier_code", "spec", "unit", "qty", "price", "dtime", "valid_days", "ship", "invoice", "pay", "vat", "deal", "place", "place_other", "final", "low_conf", "item_id"];
+const QUOTE_FIELDS = ["brand","offer_note","credit_months","discount", "supplier_name", "supplier_code", "spec", "unit", "qty", "price", "dtime", "valid_days", "ship", "invoice", "pay", "vat", "deal", "place", "place_other", "final", "low_conf", "item_id"];
 async function ownAssignment(env, ex, aid) {
   const a = await env.DB.prepare("SELECT id FROM assignments WHERE id=? AND expert_id=?").bind(aid, ex.id).first();
   if (!a) throw new HttpError("ارجاع متعلق به شما نیست.", 403);
@@ -1723,7 +1723,7 @@ async function ownAssignment(env, ex, aid) {
  * `item_ids` چند قلم را در یک درخواست می‌گیرد؛ `item_id` تکی هم برای سازگاری می‌ماند.
  * قلمی که برای همین تأمین‌کننده از قبل خط دارد رد می‌شود، نه اینکه کل درخواست شکست بخورد.
  */
-async function quoteCreate(env, ex, body) {
+async function quoteCreate(env, ex, body,ctx) {
   const aid = int(body.assignment_id); await ownAssignment(env, ex, aid);
   const supplier = T(body.supplier_name);
   if (!supplier) throw new HttpError("نام تأمین‌کننده لازم است.");
@@ -1763,15 +1763,16 @@ async function quoteCreate(env, ex, body) {
       ...("invoice" in hand ? {} : stamp(["invoice"], "def", { at: t })) };
     if (T(body.supplier_code)) Object.assign(src, stamp(["supplier_code"], "manual", { at: t, by }));
     return env.DB.prepare(`INSERT INTO quotes (assignment_id,item_id,supplier_name,supplier_code,spec,unit,qty,price,dtime,valid_days,ship,invoice,invoice_src,pay,vat,deal,place,place_other,
-        discount,source,origin,origin_ref,src_json,model_id,model_no,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,'panel',?,?,?,?,?,?,?)`)
+        discount,brand,offer_note,credit_months,source,origin,origin_ref,src_json,model_id,model_no,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,'panel',?,?,?,?,?,?,?)`)
       .bind(aid, item, supplier, T(body.supplier_code) || null, hv("spec"), "unit" in hand ? hv("unit") : it.unit || null, "qty" in hand ? hv("qty") : it.qty ?? null,
         hv("price"), hv("dtime"), hv("valid_days"), hv("ship"), "invoice" in hand ? hv("invoice") : INVOICE_DEFAULT, "invoice" in hand ? "manual" : null,
-        hv("pay"), hv("vat"), hv("deal"), hv("place"), hv("place_other"), hv("discount"), origin, originRef, JSON.stringify(src), modelId, modelNo, t, t);
+        hv("pay"), hv("vat"), hv("deal"), hv("place"), hv("place_other"), hv("discount"), hv("brand"),hv("offer_note"),hv("credit_months"),origin, originRef, JSON.stringify(src), modelId, modelNo, t, t);
   });
   /* شرایطِ تازه روی خط‌های دستیِ پیشینِ همین تأمین‌کننده — پیش از ساختنِ خط‌های تازه */
   if (sync) stmts.unshift(termsSync(env, aid, supplier, terms, 0, by, modelId));
   const res = await env.DB.batch(stmts);
   const ids = res.slice(sync ? 1 : 0).map((r) => r.meta.last_row_id);
+  if(origin==="manual"&&ids.length)await quoteNotice(env,ctx,ex,aid,supplier,["ردیف جدید",...Object.keys(hand)]);
   return { ok: true, id: ids[0], ids, skipped: wanted.length - fresh.length, synced: sync ? res[0].meta.changes || 0 : 0 };
 }
 /** مقدارِ ذخیره‌شدنیِ یک خانهٔ خط استعلام: قیمت و مقدار عدد، تیک‌ها صفر و یک، زمان تحویل یکدست، اعتبار عددِ روز، بقیه متن (خالی = NULL) */
@@ -1781,7 +1782,7 @@ const quoteVal = (f, v) => (["qty", "price", "discount"].includes(f) ? toNumber(
    نمی‌شوند — تأمین‌کننده یا قلمِ دیگر، خطِ تازه است */
 const ALWAYS_LOCKED = ["supplier_name", "item_id", "low_conf"];
 /** خانه‌هایی که خطِ دستیِ تازه از بدنهٔ «افزودن» هم می‌گیرد؛ کدِ تأمین‌کننده مثل پیش برای هر خطِ تازه جدا */
-const HAND_NEW = ["discount", ...PER_LINE, ...PER_SUPPLIER.filter((f) => f !== "supplier_code")];
+const HAND_NEW = ["brand","offer_note","credit_months","discount", ...PER_LINE, ...PER_SUPPLIER.filter((f) => f !== "supplier_code")];
 /* شرطِ SQLِ «این خانهٔ این خط مقدارِ یک منبعِ بیرونی دارد» — پخشِ شرایط روی آن نمی‌نشیند (quote-src.js:EXTERNAL و legacyOf) */
 const EXT_SQL = (f) => `(COALESCE(json_extract(src_json,'$.${f}.s'), CASE WHEN origin IN ('supplier','tender') OR source IN ('supplier','tender','extract','ai') OR origin='proforma' THEN 'ext' ELSE 'manual' END)
   IN ('bundle','bundle_ai','pf','pf_off','tender','ext') AND COALESCE(${f},'')<>'')`;
@@ -1807,7 +1808,17 @@ function termsSync(env, aid, supplier, vals, notId, by, modelId = 0) {
  * قبلی در src_json.prev و quote_edits می‌ماند. خطی که کارشناس هوشمند همین حالا رویش مذاکره می‌کند تا «🚨 باز کردن» دست‌نخوردنی است؛
  * تیکِ «تأیید نهایی»ِ خطِ کارشناس هوشمند هم با خودِ اوست.
  */
-async function quoteUpdate(env, ex, id, body) {
+async function quoteNotice(env,ctx,ex,aid,supplier,fields,reason){
+  try{
+    const assignment=await env.DB.prepare("SELECT request_id FROM assignments WHERE id=?").bind(aid).first();
+    const names=fields.map(k=>QUOTE_LABELS[k]||k).join("، ");
+    const body=[ex.name||"کارشناس "+ex.id,"درخواست "+(assignment?.request_id||aid),supplier,names,reason].filter(Boolean).join(" · ");
+    const {queued}=await raiseAlarm(env,{kind:"quote_manual",title:"تغییر دستی استعلام",body,
+      request_id:assignment?.request_id,assignment_id:aid,expert_id:ex.id,payload:{supplier,fields}},ctx);
+    if(queued)flush(env,ctx,1);
+  }catch(e){console.error("quote alert failed",e.name);}
+}
+async function quoteUpdate(env, ex, id, body,ctx) {
   const b = body && typeof body === "object" ? body : {};
   const q = await env.DB.prepare("SELECT q.* FROM quotes q JOIN assignments a ON a.id=q.assignment_id WHERE q.id=? AND a.expert_id=?").bind(id, ex.id).first();
   if (!q) throw new HttpError("استعلام پیدا نشد.", 404);
@@ -1874,16 +1885,19 @@ async function quoteUpdate(env, ex, id, body) {
   /* گزارش رخدادهای پنل پشتیبانی: «ثبت موقت» از پنل هم مثل بات (bot.js، quote_saved) با زمانش می‌ماند */
   if (b.save === true) stmts.push(ev(env, by, "quote_saved", null, q.item_id, { assignment_id: q.assignment_id, supplier: q.supplier_name, channel: "panel" }));
   const res = stmts.length > 1 ? await env.DB.batch(stmts) : [await stmts[0].run()];
+  if(Object.keys(changed).length)await quoteNotice(env,ctx,ex,q.assignment_id,q.supplier_name,Object.keys(changed),reason);
   const si = sync ? stmts.length - (b.save === true ? 2 : 1) : -1;
   /* همهٔ خط‌های همین تأمین‌کننده — پنل همان‌ها را بی بازخوانیِ کلِ درخواست در جدول جایگزین می‌کند */
   const rows = (await env.DB.prepare("SELECT * FROM quotes WHERE assignment_id=? AND supplier_name=? ORDER BY id").bind(q.assignment_id, q.supplier_name).all()).results || [];
   return { ok: true, synced: si >= 0 ? (res[si] && res[si].meta && res[si].meta.changes) || 0 : 0, quotes: rows.map((x) => ({ ...x, src: srcView(x) })) };
 }
 /* حذف: از تب و بات کامل بیرون می‌رود، نسخه‌اش در quotes_deleted می‌ماند (records.js) */
-async function quoteDelete(env, ex, id) {
+async function quoteDelete(env, ex, id,ctx) {
   const q = await env.DB.prepare("SELECT q.* FROM quotes q JOIN assignments a ON a.id=q.assignment_id WHERE q.id=? AND a.expert_id=?").bind(id, ex.id).first();
   if (q) await aiQuoteGuard(env, q);
-  return { ok: true, deleted: await deleteQuotes(env, { ids: [id], expertId: ex.id, channel: "panel" }) };
+  const deleted=await deleteQuotes(env, { ids: [id], expertId: ex.id, channel: "panel" });
+  if(q && deleted)await quoteNotice(env,ctx,ex,q.assignment_id,q.supplier_name,["حذف ردیف"]);
+  return {ok:true,deleted};
 }
 
 /* جدول کمیسیون: نگهبان حداقل استعلام برای هر قلم + حداقل یک تأیید نهایی */
@@ -2219,20 +2233,6 @@ async function route(request, env, ctx) {
     }
 
     /* --- «دستیار سامانه» در کشوی راهنما (worker/help-bot.js): فقط کارکنان، هر کس با ورودِ نقشِ خودش --- */
-    if(path==="/proformas/sample-check"&&m==="POST"){
-      env={...env,invoiceSample:true};
-      const ex=await requireExpert(request,env);
-      limitAssistant(ex.id,"invoice-test");
-      if(!(+request.headers.get("content-length")<=3000000))throw new HttpError("size",413);
-      const data=new Uint8Array(await request.arrayBuffer());
-      const digest=Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",data)),x=>x.toString(16).padStart(2,"0")).join("").toUpperCase();
-      if(!["05AE22C04488C0B92C6F36A8D8731169C3342D939E9A7A384266D1C85C20DE1B","CE05BB6C0333ED9152DD31948E71E3FBCE1C11D128DA7F1D06EA829D4863EC4D"].includes(digest))throw new HttpError("sample only",422);
-      let raw=""; for(let i=0;i<data.length;i+=16000)raw+=String.fromCharCode(...data.subarray(i,i+16000));
-      const draftFile=btoa(raw),mime="image/png";
-      const items=[{id:1,title:"لوله فولادی",unit:"متر",qty:12},{id:2,title:"ورق سیاه",unit:"کیلوگرم",qty:20}];
-      if(url.searchParams.has("draft"))return json(await runAiCheck(env,{draftFile,mime,lines:items.map(x=>({...x,req_unit:x.unit,req_qty:x.qty,layers_json:"[]"})),terms:{}}));
-      return json(await extractProforma(env,{fileUrl:"data:image/png;base64,"+draftFile,mime,items,request:{id:1}}));
-    }
     if (path.startsWith("/expert-assistant/")) {
       const ex = await requireExpert(request,env);
       if (m === "POST" && ["/expert-assistant/ask","/expert-assistant/prepare","/expert-assistant/confirm","/expert-assistant/memory"].includes(path)) {
@@ -2724,9 +2724,9 @@ async function route(request, env, ctx) {
       if (!a || !(await canSee(env, { role: "expert", expert: ex }, a.expert_id))) throw new HttpError("این ارجاع متعلق به شما نیست.", 403);
       return json(await quotePreview(env, a, b.selection));
     }
-    if (path === "/quotes" && m === "POST") { const ex = await requireExpert(request, env); return json(await quoteCreate(env, ex, await readJson(request))); }
-    if ((mm = /^\/quotes\/(\d+)$/.exec(path)) && m === "PUT") { const ex = await requireExpert(request, env); return json(await quoteUpdate(env, ex, int(mm[1]), await readJson(request))); }
-    if ((mm = /^\/quotes\/(\d+)$/.exec(path)) && m === "DELETE") { const ex = await requireExpert(request, env); return json(await quoteDelete(env, ex, int(mm[1]))); }
+    if (path === "/quotes" && m === "POST") { const ex = await requireExpert(request, env); return json(await quoteCreate(env, ex, await readJson(request),ctx)); }
+    if ((mm = /^\/quotes\/(\d+)$/.exec(path)) && m === "PUT") { const ex = await requireExpert(request, env); return json(await quoteUpdate(env, ex, int(mm[1]), await readJson(request),ctx)); }
+    if ((mm = /^\/quotes\/(\d+)$/.exec(path)) && m === "DELETE") { const ex = await requireExpert(request, env); return json(await quoteDelete(env, ex, int(mm[1]),ctx)); }
     if (path === "/proformas" && m === "POST") {
       const ex = await requireExpert(request, env); const b = await readJson(request); await ownAssignment(env, ex, int(b.assignment_id));
       await env.DB.prepare("INSERT INTO proformas (assignment_id,supplier_name,filename,uploaded_at) VALUES (?,?,?,?) ON CONFLICT(assignment_id,supplier_name) DO UPDATE SET filename=excluded.filename, uploaded_at=excluded.uploaded_at, item_ids=NULL")
@@ -2746,7 +2746,7 @@ async function route(request, env, ctx) {
       const store = storage(env);
       if (!store || !p.storage_key) return NOT_CONNECTED("انبار فایل");
       if (!store.signedUrl) throw new HttpError("انبار فعلی لینک امضاشده نمی‌سازد؛ استخراج فقط با Supabase کار می‌کند.", 503);
-      if (!env.ANTHROPIC_API_KEY) return NOT_CONNECTED("استخراج هوشمند");
+      if (!avalKey(env) && !env.ANTHROPIC_API_KEY) return NOT_CONNECTED("استخراج هوشمند");
       return json(await runExtraction(env, store, p));
     }
     /* ثبت نتیجهٔ استخراج در جدول استعلام‌ها — با تأیید صریح کارشناس */

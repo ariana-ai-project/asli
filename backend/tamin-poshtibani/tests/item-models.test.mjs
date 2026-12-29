@@ -106,6 +106,8 @@ test("چند مدل از یک قلم در یک بسته، قیمت و شرایط
   assert.ok(noCard.kb.flat().some((b) => b.callback_data === `av:${line2.id}:1`), "بازگشت به دارم در بات");
   r = await call(`/sp/line/${line3.id}`, { method: "PUT", headers: H, body: { price: 2000, terms: { dtime: "25", pay: "اعتباری", invoice: "رسمی", vat: "دارد", valid_days: 10 } } });
   assert.equal(r.status, 200, JSON.stringify(r.data));
+  assert.equal((await call(`/sp/line/${line3.id}/ready`,{headers:H,body:{on:true}})).status,422);
+  assert.equal((await call(`/sp/line/${line3.id}`,{method:"PUT",headers:H,body:{credit_months:2,brand:"آذر",note:"مدل آزمایشی"}})).status,200);
   assert.equal((await call(`/sp/line/${line3.id}/ready`, { headers: H, body: { on: true } })).status, 200);
 
   const sub = await call(`/sp/thread/${sent.data.thread_id}/submit`, { headers: H, body: {} });
@@ -115,11 +117,31 @@ test("چند مدل از یک قلم در یک بسته، قیمت و شرایط
   assert.equal(snapshots[line1.id].dtime, "10");
   assert.equal(snapshots[line3.id].dtime, "25");
   assert.ok(bundle.terms_json, "عکس شرایط بسته نیز ذخیره شده است");
-  const fin = await call(`/sp/x/bundle/${sub.data.bundle_id}/decide`, { headers: EX, body: { action: "final" } });
+  const sentThanks=[],previousFetch=globalThis.fetch;
+  Object.assign(env,{SMS_PROVIDER:"ippanel",IPPANEL_FROM:"3000505",IPPANEL_API_KEY:"fake"});
+  globalThis.fetch=async (url,opts)=>{
+    if(!String(url).endsWith("/api/send"))return previousFetch(url,opts);
+    sentThanks.push(JSON.parse(opts.body));
+    return Response.json({meta:{status:true},data:{message_outbox_ids:[91]}});
+  };
+  let fin;
+  try {
+    fin = await call(`/sp/x/bundle/${sub.data.bundle_id}/decide`, { headers: EX, body: { action: "final" } });
+    await call(`/sp/x/bundle/${sub.data.bundle_id}/decide`, { headers: EX, body: { action: "final" } });
+  } finally {
+    globalThis.fetch=previousFetch;
+    for(const k of ["SMS_PROVIDER","IPPANEL_FROM","IPPANEL_API_KEY"])delete env[k];
+  }
+  assert.equal(sentThanks.length,1);
+  assert.deepEqual(sentThanks[0].params.recipients,["+989120000601"]);
+  assert.match(sentThanks[0].message,/سپاسگزاریم.*کمیسیون/);
+
   assert.equal(fin.status, 200, JSON.stringify(fin.data));
   const q1 = DB.raw.prepare("SELECT * FROM quotes WHERE model_id=?").get(m1.data.id), q2 = DB.raw.prepare("SELECT * FROM quotes WHERE model_id=?").get(m2.data.id), q3 = DB.raw.prepare("SELECT * FROM quotes WHERE model_id=?").get(line3.model_id);
   assert.deepEqual([q1.price, q1.dtime, q1.pay, q1.saved], [1000, "10", "نقدی", 1]);
   assert.deepEqual([q3.price, q3.dtime, q3.pay, q3.saved], [2000, "25", "اعتباری", 1]);
+  assert.deepEqual([q3.credit_months,q3.brand,q3.offer_note],[2,"آذر","مدل آزمایشی"]);
+  assert.equal(DB.raw.prepare("SELECT count(*) n FROM sp_sms WHERE kind='thanks' AND thanks_bundle=?").get(sub.data.bundle_id).n,1);
   assert.match(q3.spec, /کشور: چین/, "لایهٔ تغییرکردهٔ مدل تأمین‌کننده به استعلام می‌رسد");
   assert.doesNotMatch(q3.spec, /کشور: ایتالیا/);
   assert.deepEqual([q2.unavailable, q2.price, q2.saved], [1, null, 0]);
@@ -216,7 +238,7 @@ test("شرایط هر قلم بدون مدل نیز مستقل است، در و�
 
   let r = await call(`/sp/line/${raw1}`, { method: "PUT", headers: H, body: { price: 1000, terms: { dtime: "10", invoice: "رسمی", vat: "دارد", valid_days: 7 } } });
   assert.equal(r.status, 200, JSON.stringify(r.data));
-  r = await call(`/sp/line/${raw2}`, { method: "PUT", headers: H, body: { price: 2000, terms: { dtime: "25", invoice: "رسمی", vat: "دارد", valid_days: 10 } } });
+  r = await call(`/sp/line/${raw2}`, { method: "PUT", headers: H, body: { price: 2000,credit_months:1, terms: { dtime: "25", invoice: "رسمی", vat: "دارد", valid_days: 10 } } });
   assert.equal(r.status, 200, JSON.stringify(r.data));
   assert.equal((await call(`/sp/line/${raw1}/ready`, { headers: H, body: { on: true } })).status, 200);
   assert.equal((await call(`/sp/line/${raw2}/ready`, { headers: H, body: { on: true } })).status, 200);

@@ -23,6 +23,7 @@ export const PER_SUPPLIER = ["dtime", "pay", "invoice", "valid_days", "ship", "d
 export const PER_LINE = ["price", "qty", "unit", "spec", "vat"];
 
 export const LABELS = {
+  brand:"برند", offer_note:"توضیحات کالا", credit_months:"مدت اعتبار (ماه)",
   supplier_name: "تأمین‌کننده", supplier_code: "کد تأمین‌کننده", spec: "جنس / مشخصات فنی", unit: "واحد", qty: "مقدار",
   discount: "تخفیف ردیف (ریال)", price: "قیمت واحد (ریال)", dtime: "زمان تحویل", valid_days: "اعتبار پیش‌فاکتور (روز)", ship: "روش حمل",
   invoice: "نوع فاکتور", pay: "شرایط تسویه", vat: "ارزش افزوده", deal: "محل معامله", place: "محل تحویل", place_other: "محل تحویل (سایر)",
@@ -94,6 +95,8 @@ export const normalizeDtime = (s) => { const x = T(s); if (!x) return null; retu
 export function validateQuote(q) {
   const out = [];
   const has = (f) => f in q && T(q[f]) !== "";
+  if(has("credit_months")&&(!isInt(q.credit_months)||!(toNumber(q.credit_months)>=1&&toNumber(q.credit_months)<=120)))
+    out.push({field:"credit_months",message:"مدت اعتبار باید بین ۱ تا ۱۲۰ ماه باشد."});
   if (has("discount")) {
     const discount = toNumber(q.discount);
     if (!isInt(q.discount) || !Number.isSafeInteger(discount)) out.push({ field: "discount", message: "مبلغ تخفیف باید عدد صحیح نامنفی به ریال باشد." });

@@ -370,6 +370,12 @@
   /* ================================================================
      رسم
      ================================================================ */
+  window.addEventListener("beforeunload",e=>{
+    if(!S.d||S.submitting||!S.me)return;
+    if(S.dirty.size||S.d.lines.some(l=>["draft","ready"].includes(l.state)&&(l.price>0||l.unavailable))){
+      e.preventDefault();e.returnValue="";
+    }
+  });
   function renderAll() {
     const keepSide = keepSideState();
     const chatPos = chatScroll();
@@ -525,10 +531,67 @@
   /** پاسخِ «قیمتِ اعتباری»: «۳٪» یا «۳ درصد» درصد است، بقیه قیمت */
   const pctOf = (s) => { const x = latin(String(s || "")).replace(/[٬,\s]/g, ""); const m = /^(-?\d+(?:[.٫]\d+)?)(?:%|٪|درصد)$/.exec(x); return m ? Number(m[1].replace("٫", ".")) : null; };
   /** مانده‌های «آمادهٔ ارسال»ِ یک قلم: در قلمِ چندقیمتی «قیمت واحد» و «شرایط تسویه» جایشان را به ردیف‌های قیمت می‌دهند */
+  const offerNames={brand:"برند",grade:"جنس / گرید",model_name:"نام مدل",ship:"روش حمل",place:"محل تحویل",deal:"محل معامله",note:"توضیح کالا",answer:"پاسخ شرط ویژه",credit_months:"مدت اعتبار (ماه)"};
+  function offerKeys(l,terms){
+    const keys=(l.limits?.required||[]).filter(k=>offerNames[k]);
+    if(l.limits?.question)keys.push("answer");
+    if(!payModesOf(l)&&terms.pay==="اعتباری")keys.push("credit_months");
+    return keys;
+  }
+  const offerName=(l,k)=>k==="answer"?l.limits?.question||offerNames.answer:offerNames[k];
+  function offerSummary(l){
+    return Object.entries(l.offer||{}).filter(([k,v])=>v&&(k!=="credit_months"||termsFor(l).pay==="اعتباری")).map(([k,v])=>esc(offerName(l,k)+" · "+v)).join(" | ");
+  }
+  function offerFields(l,ed){
+    const required=offerKeys(l,termsFor(l));
+    const keys=new Set(["brand","model_name","grade",...required]);
+    keys.delete("credit_months");keys.delete("note");
+    return `<div class="sp-box3"><b class="sp-bt">مشخصات کالای پیشنهادی</b><div class="sp-grid4">${[...keys].map(k=>
+      `<label>${esc(offerName(l,k))} ${required.includes(k)?'<i class="sp-req">★ الزامی</i>':""}<input class="tp-input" data-f="${k}" maxlength="${k==="answer"?300:100}" value="${esc(l.offer?.[k]||"")}" ${ed?"":"readonly"}></label>`
+    ).join("")}</div></div>`;
+  }
+  function firstIncomplete(l){
+    if(l.unavailable)return;
+    const c=$(`[data-line="${l.id}"]`);
+    const value=(k)=>c?.querySelector(`[data-f="${k}"]`)?.value??l.offer?.[k]??l[k];
+    const tm=termsFor(l),pm=payModesOf(l);
+    if(!(toNum(value("qty"))>0))return ["مقدار",'[data-f="qty"]'];
+    if(!pm&&!(toNum(value("price"))>0))return ["قیمت",'[data-f="price"]'];
+    if(pm){
+      const rows=priceRowsOf(pm);
+      const has=k=>toNum(c?.querySelector(`[data-pr="${k}"]`)?.value??l.prices?.[k])>0;
+      const miss=pm.lock?rows.find(k=>!has(k)):rows.some(has)?null:rows[0];
+      if(miss)return [PR_FA[miss],`[data-pr="${miss}"]`];
+    }
+    for(const k of offerKeys(l,tm)){
+      if(!String(value(k)??"").trim())return [offerName(l,k),`[data-f="${k}"]`];
+    }
+    for(const k of TERM_REQUIRED){
+      if(k==="pay"&&pm)continue;
+      if(!String(tm[k]??"").trim())return [termFa(k),k==="dtime"?"[data-dtd]":`[data-t="${k}"]`];
+    }
+  }
+  function nextField(){
+    for(const l of pending()){
+      const missing=firstIncomplete(l);
+      if(missing)return {l,missing};
+    }
+  }
+  function focusMissing({l,missing}){
+    if(S.tab!=="spec"||S.formOpen[l.id]===false){
+      S.tab="spec";S.formOpen[l.id]=true;renderAll();
+    }
+    const el=$(`[data-line="${l.id}"] ${missing[1]}`);
+    if(!el)return;
+    el.setAttribute("aria-invalid","true");
+    el.focus({preventScroll:true});el.scrollIntoView({block:"center",behavior:"smooth"});
+    el.addEventListener("input",()=>el.removeAttribute("aria-invalid"),{once:true});
+  }
   function missOf(l) {
     if (l.unavailable) return [];
     const pm = payModesOf(l);
-    return [...(l.missing || []).filter((x) => !(pm && x === "قیمت واحد")), ...prMissing(l).map((k) => PR_FA[k].replace(/^\S+ /, "")),
+    const required=offerKeys(l,termsFor(l)).filter(k=>!String((k==="note"?l.note:l.offer?.[k])??"").trim()).map(k=>offerName(l,k));
+    return [...required,...(l.missing || []).filter((x) => !(pm && x === "قیمت واحد")), ...prMissing(l).map((k) => PR_FA[k].replace(/^\S+ /, "")),
       ...termsMissing(termsFor(l)).filter((x) => !(pm && x === termFa("pay")))];
   }
   const TERM_KEY = { d: "dtime", p: "pay", i: "invoice", v: "vat", x: "valid_days" };
@@ -1271,16 +1334,16 @@
       const rows = item.fields.map((field) => {
         const { key, value, sure } = field;
         const layer = key.startsWith("layer:") && l.layers.find((x) => x.k === key.slice(6));
-        const current = layer ? layer.s || layer.v : TERM_FIELDS.includes(key) ? tm[key] : key === "title" ? l.s_title || l.title : key === "price" && mode?.cash ? l.prices?.cash : l[key];
-        const fixed = layer ? layer.lock !== false : (key === "title" && lock.title) || (key === "unit" && lock.unit) || (key === "qty" && lock.qty)
+        const current = key==="brand"?l.offer?.brand:layer ? layer.s || layer.v : TERM_FIELDS.includes(key) ? tm[key] : key === "title" ? l.s_title || l.title : key === "price" && mode?.cash ? l.prices?.cash : l[key];
+        const fixed = field.blocked || (layer ? layer.lock !== false : (key === "title" && lock.title) || (key === "unit" && lock.unit) || (key === "qty" && lock.qty)
           || (key === "pay" && mode) || (key === "price" && mode && !mode.cash)
-          || (allowOf(key, l) && !allowOf(key, l).includes(value));
+          || (allowOf(key, l) && !allowOf(key, l).includes(value)));
         const same = String(value) === String(current);
         const index = entries.push({ item, field, mode }) - 1;
         const confident = sure && !(key === "price" && mode && !item.fields.some((f) => f.key === "pay" && f.value === "نقدی"));
-        const status = same ? "یکسان" : fixed ? "قفل یا خارج از شرایط" : !confident ? "نیاز به بررسی" : current ? "جایگزین مقدار فعلی" : "";
+        const status = field.blocked ? esc(field.blocked) : same ? "یکسان" : fixed ? "قفل یا خارج از شرایط" : !confident ? "نیاز به بررسی" : current ? "جایگزین مقدار فعلی" : "";
         const display = (v) => v == null || v === "" ? "—" : key === "price" ? money(v) : esc(fa(String(v)));
-        return `<tr><td><input type="checkbox" aria-label="${esc(field.label)}" data-pdf-field="${index}" ${fixed || same ? "disabled" : "checked"}></td>
+        return `<tr><td><input type="checkbox" aria-label="${esc(field.label)}" data-pdf-field="${index}" ${fixed || same ? "disabled" : confident ? "checked" : ""}></td>
           <td class="t">${esc(field.label)}${key === "price" && mode?.cash ? " · نقد" : ""}${status ? `<div class="sp-muted">${status}</div>` : ""}</td>
           <td>${display(current)}</td><td><b>${display(value)}</b></td></tr>`;
       }).join("");
@@ -1352,6 +1415,7 @@
     const lines = editable.length ? editable : S.d.lines;
     const required = editable.some(l => requiresFile([l.id]));
     return `<div class="rfq-intro">
+      ${editable.some(l=>l.state!=="new") ? '<div class="rfq-warning">پاسخ شما هنوز ارسال نشده است. <button class="tp-btn primary sm" data-manual-form>تکمیل و ارسال پاسخ</button></div>' : ""}
       <div class="rfq-heading"><h2>اقلام درخواستی</h2><span>${fa(lines.length)} ردیف</span></div>
       ${lines.map((l,i) => `<article class="rfq-item">
         <span class="rfq-index">${fa(i+1)}</span><div><header><strong>${esc(l.title)}${l.model_no ? " · مدل " + fa(l.model_no) : ""}</strong>
@@ -1493,7 +1557,8 @@
     return `<div class="sp-box3 terms"><b class="sp-bt">🧾 شرایط فاکتور</b>
       <div class="sp-grid5">
         <div class="sp-field sp-dtl">${termFa("dtime")}${req("dtime")}${limHint("dtime", l)}${dtimeBox(t.dtime, ed)}</div>
-        <label>${termFa("pay")}${req("pay")}${limHint("pay", l)}<select class="tp-select" data-t="pay" ${ro}>${opt("pay")}</select></label>
+        ${payModesOf(l)?"":`<label>${termFa("pay")}${req("pay")}${limHint("pay", l)}<select class="tp-select" data-t="pay" ${ro}>${opt("pay")}</select></label>
+        <label data-credit ${t.pay==="اعتباری"?"":"hidden"}>مدت اعتبار (ماه) <i class="sp-req">★</i><input class="tp-input" inputmode="numeric" data-f="credit_months" value="${esc(l.offer?.credit_months??"")}" placeholder="مثلاً ۲" ${ed?"":"readonly"}></label>`}
         <label>${termFa("invoice")}${req("invoice")}${limHint("invoice", l)}<select class="tp-select" data-t="invoice" ${ro}>${opt("invoice")}</select></label>
         <label>${termFa("vat")}${req("vat")}${limHint("vat", l)}<select class="tp-select" data-t="vat" ${ro}>${opt("vat")}</select></label>
         <label>${termFa("valid_days")}${req("valid_days")}${limHint("valid_days", l)}<input class="tp-input" data-t="valid_days" inputmode="numeric" placeholder="مثلاً ۷" value="${esc(t.valid_days ?? "")}" ${ed ? "" : "readonly"}></label>
@@ -1526,8 +1591,15 @@
   }
   function supplierModelDialog(l) {
     const layers = Object.fromEntries(l.layers.map((x) => [x.k, x.s || x.v]));
-    const dlg = modal(`＋ ثبت مدل از «${esc(l.title)}${l.model_no ? ` — مدل ${fa(l.model_no)}` : " — قلم اصلی"}»`, `<p>فقط لایه‌های 🔓 را عوض کنید؛ نوع قلم و لایه‌های 🔒 ثابت می‌مانند. مدل تازه تا ارسال فقط در همین گفت‌وگوست.</p>${l.layers.map((x) => `<label class="sp-open">${x.lock === false ? "🔓" : "🔒"} ${esc(x.k)}<input class="tp-input" data-new-layer="${esc(x.k)}" value="${esc(x.s || x.v)}" ${x.lock === false ? "" : "disabled"}></label>`).join("")}`, async () => {
-      try { await api(`/sp/line/${l.id}/model`, { json: { layers } }); await loadThread(); } catch (e) { say(e.message); }
+    const dlg = modal(`＋ ثبت مدل از «${esc(l.title)}${l.model_no ? ` — مدل ${fa(l.model_no)}` : " — قلم اصلی"}»`, `<label class="sp-open">برند پیشنهادی<input class="tp-input" maxlength="100" data-alt-brand></label>
+      <label class="sp-open">نام یا کد مدل<input class="tp-input" maxlength="100" data-alt-model></label>
+      <label class="sp-open">جنس / گرید<input class="tp-input" maxlength="100" data-alt-grade></label>
+      <p>فقط لایه‌های 🔓 را عوض کنید؛ نوع قلم و لایه‌های 🔒 ثابت می‌مانند. مدل تازه تا ارسال فقط در همین گفت‌وگوست.</p>${l.layers.map((x) => `<label class="sp-open">${x.lock === false ? "🔓" : "🔒"} ${esc(x.k)}<input class="tp-input" data-new-layer="${esc(x.k)}" value="${esc(x.s || x.v)}" ${x.lock === false ? "" : "disabled"}></label>`).join("")}`, async () => {
+      try {
+        await saveDirty();
+        const r=await api(`/sp/line/${l.id}/model`, { json: { layers,brand:$("[data-alt-brand]",dlg).value,model_name:$("[data-alt-model]",dlg).value,grade:$("[data-alt-grade]",dlg).value } });
+        S.formOpen[r.line.id]=true;await loadThread();jumpTo(`[data-line="${r.line.id}"]`);
+      } catch (e) { say(e.message); }
     }, "ثبت مدل", "انصراف");
     dlg.querySelectorAll("[data-new-layer]").forEach((i) => i.addEventListener("input", () => { layers[i.dataset.newLayer] = i.value; }));
   }
@@ -1562,7 +1634,7 @@
     const lockChips = l.layers.filter((x) => x.lock !== false).map((x) => `<span class="sp-chip lock ${modelChanged(l, x) ? "changed" : ""}">🔒 <i>${esc(x.k)}:</i> ${esc(x.s || x.v)}${modelChanged(l, x) ? " · متفاوت" : ""}</span>`).join("");
     const openRows = l.layers.filter((x) => x.lock === false).map((x) => `<label class="sp-open ${modelChanged(l, x) ? "changed" : ""}">🔓 ${esc(x.k)}${modelChanged(l, x) ? " · متفاوت" : ""} <span class="sp-muted">(درخواست: ${esc(x.v)} — خالی یعنی همان)</span>
         <input class="tp-input" data-ly="${esc(x.k)}" value="${esc(x.s || "")}" placeholder="${esc(x.v)}" ${ro}></label>`).join("");
-    const readyMsg = "اطلاعات کامل است. برای تغییر قیمت یا شرایط، ویرایش را بزنید.";
+    const readyMsg = "هنوز ارسال نشده است. ارسال به کارشناس را بزنید و پیش‌نمایش را تأیید کنید.";
     return `<article class="sp-card" data-line="${l.id}" data-line-no="${l.no || ""}">
       <header><h3>${code(l)}${esc(l.title)}${l.model_no ? ` — مدل ${fa(l.model_no)}` : ""}</h3><span class="sp-st ${l.state}">${l.unavailable ? "ندارم" : esc(l.state_fa)}</span></header>
       ${!lk.legacy && !lk.title ? `<label class="sp-open sp-title">🔓 عنوانِ پیشنهادیِ شما <span class="sp-muted">(اختیاری؛ خالی یعنی همان عنوانِ درخواست)</span>
@@ -1572,9 +1644,10 @@
       <div class="sp-box3 amount"><b class="sp-bt">📦 مقدار، واحد و قیمت</b><div class="sp-grid4">
         <label>مقدار${qLock ? " 🔒" : lk.legacy ? "" : " 🔓"}<input class="tp-input" data-f="qty" inputmode="decimal" value="${l.qty == null ? "" : esc(l.qty)}" ${ed && !qLock && !l.unavailable ? "" : "readonly"}></label>
         <label>واحد${uLock ? " 🔒" : ""}<input class="tp-input" data-f="unit" value="${esc(l.unit || "")}" ${ed && !uLock && !l.unavailable ? "" : "readonly"}></label>
-        ${payModesOf(l) ? "" : `<label>قیمت واحد (ریال، بدون ارزش افزوده)<input class="tp-input sp-strong" data-f="price" inputmode="numeric" value="${l.price == null ? "" : esc(l.price)}" ${ro}></label>`}
+        ${payModesOf(l) ? "" : `<label>قیمت هر <strong>${esc(l.req_unit||l.unit||"واحد")}</strong> (ریال، بدون ارزش افزوده) <i class="sp-req">★</i><input class="tp-input sp-strong" data-f="price" inputmode="numeric" value="${l.price == null ? "" : esc(l.price)}" ${ro}></label>`}
         <label>قیمت کل (ریال)${payModesOf(l) ? " <span class=\"sp-muted\">— به قیمتِ اصلی</span>" : ""}<div class="sp-total" data-total>${money(l.total)}</div></label>
       </div>${payModesOf(l) ? pricesBox(l, ed && !l.unavailable) : ""}<div class="sp-muted" style="margin-top:4px">${qHint}</div></div>
+      ${offerFields(l,ed&&!l.unavailable)}
       ${termsBox(l, ed && !l.unavailable)}
       <div class="sp-box3 layers"><b class="sp-bt">${lk.legacy ? "🔒 نوع قلم و لایه‌های ویژگی" : `نوع قلم و لایه‌های ویژگی <span class="sp-muted">(🔒 ثابت · 🔓 قابل تغییر)</span>`}</b>
         ${l.head ? `<div class="sp-head-name">نوع قلم: <b>${esc(l.head)}</b></div>` : ""}
@@ -1584,12 +1657,12 @@
         ${ed ? `<div class="sp-addlayer"><input class="tp-input" data-nk placeholder="لایهٔ تازه (مثلاً برند یا وزن)"><input class="tp-input" data-nv placeholder="مقدار">
           <select class="tp-select" data-nt aria-label="نوع لایه"><option value="">کیفی (متن)</option><option value="num">کمّی (عدد)</option></select>
           <input class="tp-input hide" data-nu placeholder="واحد (مثلاً کیلوگرم)"><button class="tp-btn sm" data-add-layer>➕ افزودن</button></div>` : ""}</div>
-      <div class="sp-sec"><b>📝 توضیح زیر همین قلم</b><textarea class="tp-input tp-textarea" data-f="note" rows="2" style="min-height:54px" placeholder="اگر دربارهٔ لایه‌های 🔒، مقدار، تحویل یا کالای جایگزین توضیحی دارید همین‌جا بنویسید" ${ro}>${esc(l.note || "")}</textarea></div>
+      <div class="sp-sec"><b>توضیح کالا ${l.limits?.required?.includes("note")?"★ الزامی":""}</b><textarea class="tp-input tp-textarea" data-f="note" rows="2" style="min-height:54px" placeholder="اگر دربارهٔ لایه‌های 🔒، مقدار، تحویل یا کالای جایگزین توضیحی دارید همین‌جا بنویسید" ${ro}>${esc(l.note || "")}</textarea></div>
       <div class="sp-sec"><b>📎 پیوست‌ها — هر پیوست یک برچسب دارد</b><div class="sp-files">${files.map((f) => fileRow(f, ed)).join("") || `<span class="sp-muted">—</span>`}</div>
         ${!["final", "rejected"].includes(l.state) ? `<div class="sp-upl"><select class="tp-select" data-flabel>${opts}</select><input class="tp-input hide" data-flabel2 placeholder="برچسب دلخواه">
           <input class="tp-input" data-fnote placeholder="توضیح پیوست (اختیاری)"><input class="tp-input full" type="file" data-file accept=".pdf,image/*,.doc,.docx,.xls,.xlsx">
           <button class="tp-btn sm full" data-upload>بارگذاری پیوست</button></div>` : ""}</div>
-      ${ed ? `<div class="sp-actions">${l.layers.some((x) => x.lock === false) ? `<button class="tp-btn" data-new-model="${l.id}">＋ ثبت مدل روی لایه‌های باز</button>` : ""}<button class="tp-btn" data-form-close="${l.id}">↩ خلاصه</button><button class="tp-btn" data-save>ذخیره</button></div>`
+      ${ed ? `<div class="sp-actions"><button class="tp-btn" data-new-model="${l.id}">＋ پیشنهاد برند یا مدل دیگر</button><button class="tp-btn" data-form-close="${l.id}">↩ خلاصه</button><button class="tp-btn" data-save>ذخیرهٔ پیش‌نویس</button></div>`
         : l.state === "ready" ? `<div class="sp-lockedmsg">${readyMsg}</div>
           <div class="sp-actions"><button class="tp-btn" data-ready="0">✏️ ویرایش</button></div>`
         : `<div class="sp-lockedmsg">${esc(lockedMsg(l))}</div>${l.state === "final" && S.d.revise ? `<div class="sp-actions"><button class="tp-btn" data-revise="${l.id}" title="قیمت یا شرایطِ بهتری دارید؟ پیشنهاد دوباره باز می‌شود؛ ارسالِ تازه جای قبلی را می‌گیرد">✏️ اصلاحِ پیشنهاد</button></div>` : ""}`}
@@ -1652,6 +1725,7 @@
       ${payModesOf(l) ? `<div class="sp-limline">💰 ${esc(pricesLine(l.prices)) || "قیمت‌های نقدی و اعتباری هنوز خالی است"} <i class="sp-muted">(${payModesOf(l).lock ? "🔒 همه الزامی" : "🔓 هر کدام که دارید"})</i></div>` : ""}
       <div class="sp-muted">🧾 ${esc(termsLine(tm)) || "شرایط فاکتور: —"}</div>
       ${l.limits_txt ? `<div class="sp-limline">📋 <b>شرایط خریدِ شرکت:</b> ${esc(l.limits_txt)} <i class="sp-muted">(🔒 الزامی · 🔓 خواستهٔ شرکت)</i></div>` : ""}
+      <div class="sp-muted">${offerSummary(l)}</div>
       ${l.note ? `<div class="sp-muted">📝 ${esc(l.note)}</div>` : ""}${files.length ? `<div class="sp-muted">📎 ${files.map((f) => esc(f.label)).join("، ")}</div>` : ""}
       ${miss.length ? `<div class="sp-muted" style="margin-top:6px">مانده: <b>${esc(miss.join("، "))}</b></div>` : `<div class="sp-ok">اطلاعات کامل است.</div>`}
       <div class="sp-actions"><button class="tp-btn" data-form-open="${l.id}">ویرایش اطلاعات</button></div>
@@ -1710,7 +1784,7 @@
     const m = payModesOf(l), P = l.prices || {}, ro = ed ? "" : "readonly";
     const row = (k) => {
       const n = k === "cash" ? null : k.slice(1);
-      return `<div class="sp-prow" data-prow="${k}"><label>${PR_FA[k]} ${m.lock ? `<i class="sp-req">🔒 الزامی</i>` : `<i class="sp-opt">اختیاری</i>`}
+      return `<div class="sp-prow" data-prow="${k}"><label>${PR_FA[k]} · هر ${esc(l.req_unit||l.unit||"واحد")} (ریال) ${m.lock ? `<i class="sp-req">🔒 الزامی</i>` : `<i class="sp-opt">اختیاری</i>`}
           <input class="tp-input sp-strong" data-pr="${k}" inputmode="numeric" value="${P[k] == null ? "" : esc(P[k])}" placeholder="ریال" ${ro}></label>
         ${n ? `<label class="sp-pct">درصدِ تعدیل<span><input class="tp-input" data-rt="${n}" inputmode="decimal" value="${P[`r${n}`] == null ? "" : esc(P[`r${n}`])}" placeholder="مثلاً ۳" ${ro}><b>٪</b></span></label>` : ""}</div>`;
     };
@@ -1783,6 +1857,10 @@
       const sync = () => {
         const line = lineOf(cardOf(i).id);
         setTerm(i.dataset.t, i.value, line);
+        if(i.dataset.t==="pay"){
+          const credit=$("[data-credit]",cardOf(i).c);
+          if(credit)credit.hidden=i.value!=="اعتباری";
+        }
       };
       i.oninput = sync; i.onchange = sync;
     });
@@ -1839,17 +1917,39 @@
       const selected = [...sendIds(S.tab).map(lineOf), ...pending()];
       const priced = selected.filter((l) => !l.unavailable);
       Q("[data-reuse-pf]").forEach(b => { b.hidden = returnedInvoice()?.id !== +b.dataset.reusePf; });
-      Q("[data-pick-count]").forEach(c => { c.textContent = `${fa(selected.length)} ردیف انتخاب شده`; });
+      const next=nextField();
+      Q("[data-pick-count]").forEach(c => { c.textContent = selected.length ? `${fa(selected.length)} ردیف · هنوز ارسال نشده` : "یک ردیف انتخاب کنید"; });
       Q("[data-pf-required]").forEach(el => { el.hidden = !!S.pfFile || !requiresFile(selected.map(l => l.id)); });
       Q("[data-send-box]").forEach(b => {
         b.disabled = !selected.length || S.submitting || S.preparing;
-        b.textContent = selected.length && !priced.length ? "اعلام عدم تأمین" : "ارسال";
+        b.textContent = next ? "تکمیل "+next.missing[0]+" ←" : selected.length && !priced.length ? "اعلام عدم تأمین" : "ارسال به کارشناس";
+        b.classList.toggle("rfq-complete",!!selected.length&&!next);
+        b.title=next?"برای تکمیل اطلاعات به این بخش بروید":"پیش‌نمایش و تأیید نهایی";
       });
       Q("[data-selected-sum]").forEach((c) => { c.textContent = money(priced.filter(l => l.state === "ready").reduce((s, l) => s + Math.round(l.total || 0), 0)); });
     };
     Q("[data-pick]").forEach((i) => { i.onchange = () => { if (i.checked) S.excluded.delete(+i.dataset.pick); else S.excluded.add(+i.dataset.pick); updateSend(); }; });
     updateSend();
-    Q("[data-send-box]").forEach(b => b.onclick = () => prepareResponse());
+    side.oninput=side.onchange=()=>queueMicrotask(updateSend);
+    Q("[data-send-box]").forEach(b => {
+      b.onclick = () => {
+        const next=nextField();
+        if(next)return focusMissing(next);
+        return prepareResponse();
+      };
+      // WebKit can suppress the click while the form is scrolling beneath the fixed dock.
+      let touch;
+      b.ontouchstart=e=>{ touch=e.touches.length===1 ? e.touches[0] : null; };
+      b.ontouchcancel=()=>{touch=null;};
+      b.ontouchend=e=>{
+        const start=touch, end=e.changedTouches[0]; touch=null;
+        if(!start||!end||b.disabled||!e.cancelable||e.touches.length||start.identifier!==end.identifier)return;
+        if(Math.hypot(start.clientX-end.clientX,start.clientY-end.clientY)>10)return;
+        if(!b.contains(document.elementFromPoint(end.clientX,end.clientY)))return;
+        e.preventDefault();
+        b.click();
+      };
+    });
     Q("[data-pf]").forEach((b) => { b.onclick = () => uploadPf(+b.dataset.pf); });
     Q("[data-open-pf]").forEach((b) => { b.onclick = () => openUrl(`/sp/bundle/${b.dataset.openPf}/pf-url`); });
     Q("[data-gen-pf]").forEach((b) => { b.onclick = () => bundlePfDialog(+b.dataset.genPf); });
@@ -1934,7 +2034,7 @@
     } catch (e) { return say(e.message); }
     const send = !!(canSend && ids?.length && r.ready && !pending().length && ids.every((id) => lineOf(id)?.state === "ready"));
     const miss = r.missing.length ? `<div class="tp-note warn">⛔ هنوز کامل نیست — خانه‌های قرمز را پر کنید${r.missing.some((m) => /^(qty|price):/.test(m)) ? " (مقدار یا قیمتِ بعضی اقلام هم مانده)" : ""}؛ سپس «ارسال» را بزنید.</div>` : "";
-    const tail = send ? `<p>پاسخ ${fa(r.line_ids.length)} ردیف برای کارشناس ارسال شود؟${S.pfFile ? ` همراه فایل «${esc(S.pfFile.name)}»` : ""}</p>` : "";
+    const tail = send ? `<p class="rfq-warning">هنوز ارسال نشده است. برای ثبت، «تأیید و ارسال» را بزنید.</p><p>پاسخ ${fa(r.line_ids.length)} ردیف برای کارشناس ارسال شود؟${S.pfFile ? ` همراه فایل «${esc(S.pfFile.name)}»` : ""}</p>` : "";
     const declined = r.line_ids.map(lineOf).filter((l) => l?.unavailable);
     const notice = declined.length ? `<p>اعلام عدم تأمین همراه پیشنهاد: ${declined.map((l) => esc(tag(l, 80))).join("، ")}</p>` : "";
     const amounts = r.totals;
@@ -1943,7 +2043,7 @@
         <strong>${esc(l.s_title || l.title)}${l.model_no ? " · مدل " + fa(l.model_no) : ""}</strong>
         <div>${qty(l.qty)} ${esc(l.unit || "")} × ${money(l.price)} ریال</div>
         ${l.prices ? `<div>${esc(pricesLine(l.prices))}</div>` : ""}
-        <small>${esc(termsLine(termsFor(l)))}</small>
+        <div>${offerSummary(l)}</div><small>${esc(termsLine(termsFor(l)))}</small>
         ${l.note ? `<p>${esc(l.note)}</p>` : ""}</div>`).join("")}
       <div><small>خالص ${money(amounts.sum)} + مالیات ${money(amounts.vat)}</small>
         <strong>جمع نهایی · ${money(amounts.grand)} ریال</strong>

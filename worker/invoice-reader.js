@@ -12,9 +12,18 @@ function content(block) {
   if(block.type==="image")return {type:"input_image",image_url:url,detail:"high"};
   return s.type==="base64" ? {type:"input_file",filename:"invoice.pdf",file_data:url} : {type:"input_file",file_url:url};
 }
+const UNIT_SYN = { "کیلو": "کیلوگرم", "کیلو گرم": "کیلوگرم", "kg": "کیلوگرم", "کیلوگرم": "کیلوگرم", "گرم": "گرم", "g": "گرم", "تن": "تن", "ton": "تن",
+  "متر": "متر", "m": "متر", "لیتر": "لیتر", "l": "لیتر", "lit": "لیتر", "عدد": "عدد", "pcs": "عدد", "مترمربع": "متر مربع", "متر مربع": "متر مربع" };
+export const unitKey = (u) => { const k = String(u??"").trim().toLowerCase().replace(/ك/g,"ک").replace(/ي/g,"ی").replace(/[‌‏‎]/g," ").replace(/\.$/, ""); return UNIT_SYN[k] || UNIT_SYN[k.replace(/\s/g, "")] || k.replace(/\s/g, ""); };
+const knownUnits=new Set(Object.values(UNIT_SYN));
+export function differentUnits(a,b){
+  const x=unitKey(a),y=unitKey(b);
+  return x!==y && knownUnits.has(x) && knownUnits.has(y);
+}
 const amount=x=>Number(x?.value??x);
 export function checkTotals(result){
-  for(const row of result.lines||[]){
+  for(const row of Array.isArray(result.lines)?result.lines:[]){
+    if(!row||typeof row!=="object")continue;
     const q=amount(row.qty),p=amount(row.unit_price),sum=amount(row.total_price);
     if(!(q>0&&p>0&&sum>0)||Math.abs(q*p-sum)<=.5)continue;
     row.note=[row.note,"مقدار × فی با جمع سطر نمی‌خواند. اصل سند بررسی شود."].filter(Boolean).join(" ");
@@ -30,7 +39,7 @@ export async function readInvoice(env, body) {
   if(!key)throw new HttpError("کلید اول‌اِی‌آی ثبت نشده است.",503);
   const tool=body.tools[0];
   const payload={
-    model:INVOICE_MODEL,store:false,max_output_tokens:Math.max(8000,body.max_tokens),
+    model:INVOICE_MODEL,store:false,max_output_tokens:Math.max(8000,body.max_tokens||0),
     instructions:body.system+"\n"+reading,
     input:[{role:"user",content:body.messages[0].content.map(content)}],
     tools:[{type:"function",name:tool.name,description:tool.description,parameters:tool.input_schema,strict:false}],
@@ -44,7 +53,7 @@ export async function readInvoice(env, body) {
     throw new HttpError("سرویس خوانش پیش‌فاکتور پاسخ نداد. دوباره تلاش کنید.",r?.status===429?429:502,{providerStatus:r?.status});
   }
   const d=await r.json().catch(()=>null);
-  const calls=d?.output?.filter(c=>c.type==="function_call"&&c.name===tool.name)||[];
+  const calls=(Array.isArray(d?.output)?d.output:[]).filter(c=>c?.type==="function_call"&&c.name===tool.name)||[];
   let input;
   if(d?.status==="completed"&&calls.length===1){
     try{input=JSON.parse(calls[0].arguments);}catch{}

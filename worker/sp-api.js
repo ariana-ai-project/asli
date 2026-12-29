@@ -68,8 +68,9 @@ async function later(ctx, fn) {
   if (ctx && typeof ctx.waitUntil === "function") ctx.waitUntil(p); else await p;
 }
 
+import { avalKey } from "./expert-voice.js";
 async function readDraftFile(request, env, thread) {
-  if (!env.ANTHROPIC_API_KEY) throw new HttpError("خوانش پیش‌فاکتور در دسترس نیست. فرم را دستی تکمیل کنید.", 503);
+  if (!avalKey(env) && !env.ANTHROPIC_API_KEY) throw new HttpError("خوانش پیش‌فاکتور در دسترس نیست. فرم را دستی تکمیل کنید.", 503);
   const used = () => new HttpError("از امکان خوانش این استعلام قبلاً استفاده کرده‌اید. فرم را دستی تکمیل کنید.", 409, { draft_read_used: true });
   if (await C.draftReadUsed(env, thread)) throw used();
   if (!request.body) throw new HttpError("فایلی دریافت نشد.", 422);
@@ -93,6 +94,10 @@ async function readDraftFile(request, env, thread) {
   try {
     return await runAiCheck(env, { lines, terms: {}, mime, draftFile: btoa(binary) });
   } catch (e) {
+    if (e instanceof HttpError && [429,502,503,504].includes(e.status)) {
+      await env.DB.prepare("DELETE FROM sp_draft_reads WHERE supplier_id=? AND request_key=?").bind(thread.supplier_id,C.draftReadKey(thread)).run();
+      throw e;
+    }
     throw new HttpError(e instanceof HttpError ? e.message : "خوانش فایل کامل نشد. فرم را دستی تکمیل کنید.",
       e instanceof HttpError ? e.status : 502, { draft_read_used: true });
   }

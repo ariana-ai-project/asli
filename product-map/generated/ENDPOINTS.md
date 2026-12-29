@@ -244,7 +244,6 @@
 | `POST /proformas` | expert.quotes | w/api.js › route |
 | `POST /proformas/{}/apply` | expert.quotes | w/api.js › route |
 | `POST /proformas/{}/extract` | expert.quotes | w/api.js › route |
-| `POST /proformas/sample-check` | expert.quotes | w/api.js › route |
 | `POST /proformas/upload` | expert.quotes | w/api.js › route |
 | `POST /push/subscribe` | notify.push | w/api.js › route |
 | `POST /push/test` | notify.push | w/api.js › route |

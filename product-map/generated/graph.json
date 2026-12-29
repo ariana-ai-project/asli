@@ -1410,7 +1410,6 @@
     "GET /proformas/{}/file",
     "GET /sp/x/quote/{}",
     "POST /proformas",
-    "POST /proformas/sample-check",
     "POST /proformas/upload",
     "POST /proformas/{}/apply",
     "POST /proformas/{}/extract",
@@ -1427,6 +1426,7 @@
     "backend/tamin-poshtibani/tests/execution-ready.test.mjs",
     "backend/tamin-poshtibani/tests/extract.test.mjs",
     "backend/tamin-poshtibani/tests/final-call.test.mjs",
+    "backend/tamin-poshtibani/tests/invoice-reader.test.mjs",
     "backend/tamin-poshtibani/tests/item-models.test.mjs",
     "backend/tamin-poshtibani/tests/phase4.test.mjs",
     "backend/tamin-poshtibani/tests/quote-preview.test.mjs",
@@ -1437,15 +1437,12 @@
    ],
    "tables": {
     "w": [
-     "assignments",
      "events",
      "phone_channel_log",
      "phone_channels",
      "proformas",
      "quote_edits",
-     "quotes",
-     "sp_tg",
-     "sp_threads"
+     "quotes"
     ],
     "r": [
      "assignments",
@@ -1456,9 +1453,6 @@
      "quotes",
      "requests",
      "sp_lines",
-     "sp_msgs",
-     "sp_phones",
-     "sp_tg",
      "sp_threads"
     ]
    },
@@ -2677,14 +2671,26 @@
    ],
    "tables": {
     "w": [
+     "assignments",
      "push_out",
      "push_subs",
-     "settings"
+     "settings",
+     "sp_tg",
+     "sp_threads"
     ],
     "r": [
+     "assignments",
+     "experts",
+     "items",
      "push_out",
      "push_subs",
-     "settings"
+     "quotes",
+     "settings",
+     "sp_lines",
+     "sp_msgs",
+     "sp_phones",
+     "sp_tg",
+     "sp_threads"
     ]
    },
    "related": []
@@ -2813,6 +2819,7 @@
     "backend/tamin-poshtibani/tests/cr-registry.test.mjs",
     "backend/tamin-poshtibani/tests/cr-turn.test.mjs",
     "backend/tamin-poshtibani/tests/final-call.test.mjs",
+    "backend/tamin-poshtibani/tests/invoice-reader.test.mjs",
     "backend/tamin-poshtibani/tests/item-models.test.mjs",
     "backend/tamin-poshtibani/tests/layer-locks.test.mjs",
     "backend/tamin-poshtibani/tests/login.test.mjs",
@@ -4988,6 +4995,15 @@
     ]
    },
    {
+    "prefix": "offer",
+    "handlers": [
+     "worker/sp-bot.js#onCallback"
+    ],
+    "producers": [
+     "worker/sp-bot.js#lineCardSend"
+    ]
+   },
+   {
     "prefix": "op",
     "handlers": [
      "worker/sp-bot.js#onCallback"
@@ -5962,8 +5978,11 @@
     "notify.push"
    ],
    "uses": [
+    "worker/expert-assistant.js#assistantRoute",
+    "worker/expert-voice.js#voiceRoute",
     "worker/push.js#pushSubscribe",
-    "worker/push.js#pushTo"
+    "worker/push.js#pushTo",
+    "worker/sp-api.js#spRoute"
    ],
    "tables": {
     "r": [],
@@ -9685,31 +9704,11 @@
     "expert.quotes"
    ],
    "uses": [
+    "worker/expert-voice.js#avalKey",
     "worker/http.js#HttpError",
     "worker/proforma.js#proformaOf",
     "worker/proforma.js#runExtraction",
     "worker/storage.js#storage"
-   ],
-   "tables": {
-    "r": [],
-    "w": []
-   }
-  },
-  {
-   "key": "POST /proformas/sample-check",
-   "file": "worker/api.js",
-   "fn": "route",
-   "features": [
-    "expert.quotes"
-   ],
-   "uses": [
-    "worker/expert-assistant.js#assistantRoute",
-    "worker/expert-voice.js#limitAssistant",
-    "worker/expert-voice.js#voiceRoute",
-    "worker/extract.js#extractProforma",
-    "worker/http.js#HttpError",
-    "worker/sp-ai.js#runAiCheck",
-    "worker/sp-api.js#spRoute"
    ],
    "tables": {
     "r": [],
@@ -15268,6 +15267,17 @@
    ],
    "imports": [
     "backend/tamin-poshtibani/tests/run.mjs"
+   ]
+  },
+  {
+   "file": "backend/tamin-poshtibani/tests/invoice-reader.test.mjs",
+   "features": [
+    "expert.quotes",
+    "sup.panel"
+   ],
+   "imports": [
+    "worker/invoice-reader.js",
+    "worker/sp-ai.js"
    ]
   },
   {

@@ -9,13 +9,13 @@
 
 ## فایل‌های این قابلیت (صاحب)
 - `worker/extract.js` — ExtractError، MODEL، PROMPT_VERSION، REFUSAL_FA، SCHEMA، SYSTEM، extractProforma، toRial، userContent
-- `worker/invoice-reader.js` — INVOICE_MODEL، checkTotals، readInvoice
+- `worker/invoice-reader.js` — INVOICE_MODEL، checkTotals، differentUnits، readInvoice، unitKey
 - `worker/proforma.js` — applyExtraction، extractFor، idList، lineUnitPrice، proformaOf، runExtraction، saveExtraction
 - `worker/quote-preview.js` — quotePreview
 - `worker/quote-rules.js` — ENUMS، INVOICE_AI، INVOICE_DEFAULT، LABELS، OPTIONAL، PER_LINE، PER_SUPPLIER، REQUIRED، VAT_RATE، canSave، emptyOptional، missingRequired، netOf، normalizeDtime، toNumber، validDtime، validateQuote
 - `worker/quote-src.js` — EXTERNAL، PLACEHOLDER_SRC، QUOTE_EDITS_DDL، SRC_FA، SRC_FIELDS، legacyOf، manualStamp، mergeSrc، overrides، srcMap، srcView، stamp
 
-## مسیرهای سرور (13)
+## مسیرهای سرور (12)
 | مسیر | پاسخ‌گو | ماژول‌هایی که صدا می‌زند | در تست |
 |---|---|---|---|
 | `DELETE /quotes/{}` | w/api.js › route | — | ✓ |
@@ -24,8 +24,7 @@
 | `GET /sp/x/quote/{}` | w/sp-api.js › spRoute | w/sp-core.js#threadFor | ✓ |
 | `POST /proformas` | w/api.js › route | — | — |
 | `POST /proformas/{}/apply` | w/api.js › route | w/proforma.js#applyExtraction، w/proforma.js#proformaOf | ✓ |
-| `POST /proformas/{}/extract` | w/api.js › route | w/proforma.js#proformaOf، w/proforma.js#runExtraction، w/storage.js#storage | — |
-| `POST /proformas/sample-check` | w/api.js › route | w/expert-assistant.js#assistantRoute، w/expert-voice.js#limitAssistant، w/expert-voice.js#voiceRoute، w/extract.js#extractProforma، w/sp-ai.js#runAiCheck، w/sp-api.js#spRoute | — |
+| `POST /proformas/{}/extract` | w/api.js › route | w/expert-voice.js#avalKey، w/proforma.js#proformaOf، w/proforma.js#runExtraction، w/storage.js#storage | — |
 | `POST /proformas/upload` | w/api.js › route | w/storage.js#MAX_BYTES، w/storage.js#storage، w/storage.js#storageKey | — |
 | `POST /quotes` | w/api.js › route | — | ✓ |
 | `POST /quotes/preview` | w/api.js › route | w/quote-preview.js#quotePreview | ✓ |
@@ -47,11 +46,11 @@
 متغیرهای Worker (نام): AI_MODEL، ANTHROPIC_API_BASE، ANTHROPIC_API_KEY، COMPANY
 
 ## جدول‌ها
-نوشتن: assignments، events، phone_channel_log، phone_channels، proformas، quote_edits، quotes، sp_tg، sp_threads
-خواندن: experts، items، requests، sp_lines، sp_msgs، sp_phones
+نوشتن: events، phone_channel_log، phone_channels، proformas، quote_edits، quotes
+خواندن: assignments، experts، items، requests، sp_lines، sp_threads
 هم‌نویس‌های همین جدول‌ها: bot.team، engine.records، expert.finalcall، infra.core، manager.desk، sup.panel
 
-## تست‌ها (14)
+## تست‌ها (15)
 - ai-phase2.test.mjs
 - ai-phase3.test.mjs
 - apply.test.mjs
@@ -59,6 +58,7 @@
 - execution-ready.test.mjs
 - extract.test.mjs
 - final-call.test.mjs
+- invoice-reader.test.mjs
 - item-models.test.mjs
 - phase4.test.mjs
 - quote-preview.test.mjs
@@ -68,7 +68,7 @@
 - support.test.mjs
 
 ```
-node --test backend/tamin-poshtibani/tests/ai-phase2.test.mjs backend/tamin-poshtibani/tests/ai-phase3.test.mjs backend/tamin-poshtibani/tests/apply.test.mjs backend/tamin-poshtibani/tests/discovered.test.mjs backend/tamin-poshtibani/tests/execution-ready.test.mjs backend/tamin-poshtibani/tests/extract.test.mjs backend/tamin-poshtibani/tests/final-call.test.mjs backend/tamin-poshtibani/tests/item-models.test.mjs backend/tamin-poshtibani/tests/phase4.test.mjs backend/tamin-poshtibani/tests/quote-preview.test.mjs backend/tamin-poshtibani/tests/quote-rules.test.mjs backend/tamin-poshtibani/tests/review-fixes.test.mjs backend/tamin-poshtibani/tests/supplier.test.mjs backend/tamin-poshtibani/tests/support.test.mjs
+node --test backend/tamin-poshtibani/tests/ai-phase2.test.mjs backend/tamin-poshtibani/tests/ai-phase3.test.mjs backend/tamin-poshtibani/tests/apply.test.mjs backend/tamin-poshtibani/tests/discovered.test.mjs backend/tamin-poshtibani/tests/execution-ready.test.mjs backend/tamin-poshtibani/tests/extract.test.mjs backend/tamin-poshtibani/tests/final-call.test.mjs backend/tamin-poshtibani/tests/invoice-reader.test.mjs backend/tamin-poshtibani/tests/item-models.test.mjs backend/tamin-poshtibani/tests/phase4.test.mjs backend/tamin-poshtibani/tests/quote-preview.test.mjs backend/tamin-poshtibani/tests/quote-rules.test.mjs backend/tamin-poshtibani/tests/review-fixes.test.mjs backend/tamin-poshtibani/tests/supplier.test.mjs backend/tamin-poshtibani/tests/support.test.mjs
 ```
 
 ## مرتبط
