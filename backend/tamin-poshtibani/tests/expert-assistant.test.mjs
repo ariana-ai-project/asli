@@ -37,7 +37,11 @@ test("assistant voice, authenticated, bounded, dedicated AvalAI key only",async 
   assert.equal(calls.length,0);
   assert.equal((await (await api("models")).json()).count,1);
   assert.equal((await (await api("listen",new Uint8Array(300),"9012","audio/webm")).json()).text,"سلام");
-  assert.equal((await api("listen?model=gpt-4o-transcribe&turn=1",new Uint8Array(300),"9012","audio/wav")).status,200);
+  for(const id of ["gpt-4o-transcribe","scribe_v3","groq.whisper-large-v3-turbo","groq.whisper-large-v3","gpt-transcribe","gpt-live-transcribe"]){
+    const res=await api("listen?model="+id+"&turn=1",new Uint8Array(300),"9012","audio/wav");
+    assert.equal(res.status,200);
+    assert.equal((await res.json()).model,id);
+  }
   assert.equal(await (await api("speak",{text:"سلام"})).text(),"audio");
   assert.equal((await chatCompletion(env,[])).reply,"سلام");
   assert.ok(calls.every(u=>u.startsWith("https://api.avalai.ir/v1/")));

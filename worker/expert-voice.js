@@ -2,7 +2,11 @@ import { HttpError } from "./http.js";
 import { normalizeModelBase } from "./model-provider.js";
 
 export const CHAT = "deepseek-v4.1-flash";
-const STT = ["scribe_v2","gpt-4o-transcribe","gpt-4o-mini-transcribe","whisper-1"];
+const STT = [
+  "scribe_v2","gpt-4o-transcribe","gpt-4o-mini-transcribe","whisper-1",
+  "scribe_v3","gpt-transcribe","groq.whisper-large-v3-turbo","groq.whisper-large-v3",
+  "gpt-live-transcribe"
+];
 export const ARAN = "PEdcOLzbXYhL8IKOswXB"; // ElevenLabs Aran – Parsi
 const TTS = ["eleven_v4_turbo","eleven_v3","gpt-4o-mini-tts"];
 const limits = new Map();
@@ -94,7 +98,7 @@ export async function voiceRoute(request,env,ex,path,url,{json,readJson}) {
   if(path==="/expert-assistant/models" && request.method==="GET") {
     const data=await (await aval(env,"models")).json();
     const ids=(data.data || []).map(x=>x.id).filter(x=>typeof x==="string");
-    return json({count:ids.length, realtime:ids.filter(x=>/realtime|scribe/i.test(x)).slice(0,60), invoiceModel:ids.includes("gpt-5.4"), models:ids.filter(x=>/deepseek.*flash|transcribe|whisper|tts|eleven_|scribe_v/i.test(x)).slice(0,200)});
+    return json({count:ids.length, realtime:ids.filter(x=>/realtime|scribe|live[-_]|[-_]live|audio|whisper|speech[-_]to[-_]text/i.test(x)).slice(0,60), invoiceModel:ids.includes("gpt-5.4"), models:ids.filter(x=>/deepseek.*flash|transcribe|whisper|tts|eleven_|scribe_v/i.test(x)).slice(0,200)});
   }
   if(path==="/expert-assistant/listen" && request.method==="POST") {
     const model=url.searchParams.get("model") || STT[0];
@@ -104,7 +108,7 @@ export async function voiceRoute(request,env,ex,path,url,{json,readJson}) {
     form.set("language","fa"); form.set("model",model);
     // Keep this vocabulary independent of the current expert, speech and intent.
     // In particular, do not prime the recognizer with approvals or recipient data.
-    if(url.searchParams.get("turn")==="1"&&model.startsWith("gpt-")){
+    if(url.searchParams.get("turn")==="1"&&model.startsWith("gpt-4o")){
       form.set("prompt","گفت‌وگو به فارسی دربارهٔ پنل کارشناس خرید. واژگان: کارتابل، درخواست، قلم، تب، بررسی سوابق، لایه ویژگی، ساختار، جستجوی هوشمند، استعلامات، پیش‌فاکتور، جدول کمیسیون، نامه، مکاتبات، تأمین‌کننده، وندور لیست، حساب کاربری.");
     }
     const d=await (await aval(env,"audio/transcriptions",form)).json().catch(()=>null);
